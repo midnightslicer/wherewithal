@@ -1830,6 +1830,11 @@ form[aria-busy="true"] .btn {
 .tray-item .item-main { flex: 1 1 8rem; }
 .tray-item.is-pending { border-style: dashed; }
 .tray-item.is-picked { box-shadow: 0 0 0 2px var(--accent); }
+/* On touch a card is tapped, not dragged: no grip to suggest otherwise. */
+@media (pointer: coarse) {
+  .tray-item { cursor: pointer; }
+  .tray-item .sort-handle { display: none; }
+}
 
 /* The menu fallback: tap "File", pick a place. */
 .file-menu { position: relative; }
@@ -1967,7 +1972,13 @@ form[aria-busy="true"] .btn {
 }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 .file-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
-.file-sheet-title { margin: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-sheet-title { margin: 0; font-weight: 600; display: flex; gap: 0.5rem; min-width: 0; }
+.file-sheet-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-sheet-amount { flex: none; font-variant-numeric: tabular-nums; }
+.file-sheet-remember { margin: -0.25rem 0 0.75rem; font-size: 0.875rem; }
+.file-sheet-backdrop[hidden] { display: none; }
+.file-sheet-backdrop { position: fixed; inset: 0; z-index: 39; background: var(--backdrop); animation: fade-in var(--medium) var(--ease-out); }
+@keyframes fade-in { from { opacity: 0; } }
 .file-sheet-zones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
 .sheet-zone {
   display: grid;

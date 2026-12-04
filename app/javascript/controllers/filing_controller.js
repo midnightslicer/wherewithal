@@ -3,10 +3,10 @@ import { Turbo } from "@hotwired/turbo-rails"
 import { markEntered, clearEntered } from "../lib/entered"
 
 // The Month page: pick a transaction up from the tray and drop it on a
-// category (or Income, or Transfer) to file it. The pointer handling is
-// Wishlists' sortable_controller.js: mouse or pen press and move; on touch,
-// the grip lifts at once and anywhere else lifts after a short hold so a
-// swipe still scrolls; near the top or bottom edge the page scrolls.
+// category (or Income, or Transfer) to file it. With a mouse or pen, press
+// and move to drag it (near the top or bottom edge the page scrolls). On
+// touch there's no dragging at all, since it fights with scrolling: a tap
+// opens the sheet of places (below) and a second tap files it.
 //
 // Instead of a gap in the list, the place under the pointer lights up.
 // Let go over one and the card files there straight away (it leaves the
@@ -17,25 +17,20 @@ import { markEntered, clearEntered } from "../lib/entered"
 // pick it up, then tap a place, or use arrow keys to choose and Enter to
 // drop. Each card also has a "File" menu for when there's no JavaScript.
 //
-// On a phone the places are a long scroll below the tray, so picking a
-// card up opens a sheet of them along the bottom of the screen: drag the
-// card onto one, or tap one.
+// On a phone the places are a long scroll below the tray, so tapping a
+// card opens a sheet of them along the bottom of the screen: tap one.
 const MOVE_THRESHOLD = 4
-const HOLD_DELAY = 280
-const HOLD_SLOP = 8
 const SETTLE_MS = 180
 const SCROLL_EDGE = 70
 const SCROLL_SPEED = 14
 const LIFT_ABOVE = 56 // px the shrunken card floats above a finger on a phone
 
 export default class extends Controller {
-  static targets = ["item", "zone", "remember", "count", "sheet", "sheetTitle"]
+  static targets = ["item", "zone", "remember", "count", "sheet", "sheetTitle", "sheetAmount", "backdrop"]
   static values = { status: String }
 
   connect() {
-    this.onTouchMove = (e) => { if (this.drag) e.preventDefault() }
     this.onContextMenu = (e) => { if (this.drag || this.pending) e.preventDefault() }
-    this.element.addEventListener("touchmove", this.onTouchMove, { passive: false })
     this.element.addEventListener("contextmenu", this.onContextMenu)
     // On <html>, which a morph refresh leaves alone: the CSS hides the no-JavaScript menus.
     document.documentElement.classList.add("has-filing")
@@ -43,7 +38,6 @@ export default class extends Controller {
   }
 
   disconnect() {
-    this.element.removeEventListener("touchmove", this.onTouchMove)
     this.element.removeEventListener("contextmenu", this.onContextMenu)
     clearEntered(this, "tray-entered")
     this.cancelPress()
@@ -53,37 +47,26 @@ export default class extends Controller {
 
   // ----- Dragging -----
 
-  // pointerdown on a tray card.
+  // pointerdown on a tray card. Mouse and pen only: a touch is left to
+  // scroll the page, or to become a tap (tap, below).
   press(event) {
-    if (this.drag || this.pending || event.button !== 0) return
+    if (this.drag || this.pending || event.button !== 0 || event.pointerType === "touch") return
     const item = event.currentTarget
-    const onGrip = event.target.closest(".sort-handle")
-    if (!onGrip && event.target.closest("a, button, input, select, textarea, form, summary, details")) return
+    if (!event.target.closest(".sort-handle") && event.target.closest("a, button, input, select, textarea, form, summary, details")) return
 
     const start = { x: event.clientX, y: event.clientY }
-    const touch = event.pointerType === "touch"
-    if (!touch) event.preventDefault()
-    if (touch && onGrip) {
-      this.suppressClick = true
-      this.lift(item, event, start)
-      return
-    }
-
+    event.preventDefault()
     const pointerId = event.pointerId
     const move = (e) => {
       if (e.pointerId !== pointerId) return
-      const distance = Math.hypot(e.clientX - start.x, e.clientY - start.y)
-      if (touch) {
-        if (distance > HOLD_SLOP) this.cancelPress()
-      } else if (distance > MOVE_THRESHOLD) {
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > MOVE_THRESHOLD) {
         this.cancelPress()
         this.suppressClick = true
         this.lift(item, e, start)
       }
     }
     const up = (e) => { if (e.pointerId === pointerId) this.cancelPress() }
-    const timer = touch ? setTimeout(() => { this.cancelPress(); this.suppressClick = true; this.lift(item, event, start) }, HOLD_DELAY) : null
-    this.pending = { move, up, timer }
+    this.pending = { move, up, timer: null }
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
     window.addEventListener("pointercancel", up)
@@ -290,6 +273,11 @@ export default class extends Controller {
     })
   }
 
+  // The tray's "Remember" and the sheet's are one choice.
+  syncRemember(event) {
+    this.rememberTargets.forEach((box) => { box.checked = event.target.checked })
+  }
+
   // ----- The phone's sheet of places -----
 
   narrow() {
@@ -298,9 +286,10 @@ export default class extends Controller {
 
   openSheet(item) {
     if (!this.hasSheetTarget || !this.narrow()) return
-    const amount = item.querySelector(".amount")?.textContent.trim()
-    this.sheetTitleTarget.textContent = `File ${this.payee(item)}${amount ? ` (${amount})` : ""}`
+    this.sheetTitleTarget.textContent = `File ${this.payee(item)}`
+    if (this.hasSheetAmountTarget) this.sheetAmountTarget.textContent = item.querySelector(".amount")?.textContent.trim() || ""
     this.sheetTarget.hidden = false
+    if (this.hasBackdropTarget) this.backdropTarget.hidden = false
     this.sheetOpen = true
     document.documentElement.classList.add("has-sheet")
   }
@@ -309,6 +298,7 @@ export default class extends Controller {
     if (!this.sheetOpen) return
     this.sheetOpen = false
     this.sheetTarget.hidden = true
+    if (this.hasBackdropTarget) this.backdropTarget.hidden = true
     document.documentElement.classList.remove("has-sheet")
   }
 
