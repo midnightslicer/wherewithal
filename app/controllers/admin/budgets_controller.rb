@@ -12,7 +12,7 @@ module Admin
     end
 
     def create
-      @budget = Budget.new(budget_params)
+      @budget = Budget.new(budget_params.merge(started_by: current_user))
       if @budget.save
         @budget.budget_memberships.create!(user: current_user)
         redirect_to admin_root_path, notice: "Created #{@budget.name}. You're on it, so it's in your budget switcher."

@@ -22,7 +22,7 @@
           <% if @members.size > 1 %>
             <div class="item-actions">
               <%= button_to person == current_user ? "Leave" : "Take off", budget_member_path(membership), method: :delete, class: "btn btn-quiet btn-small",
-                            form: { data: { turbo_confirm: person == current_user ? "Leave #{@budget.name_was}? You'll lose access to it.#{" It's your only budget, and only an admin can start a new one." if current_user.budgets.count == 1 && !current_user.can_start_budgets?}" : "Take #{person.display_name} off #{@budget.name_was}?" } } %>
+                            form: { data: { turbo_confirm: person == current_user ? "Leave #{@budget.name_was}? You'll lose access to it.#{" It's your only budget, and you can't start another." if current_user.budgets.count == 1 && !current_user.can_start_budgets?}" : "Take #{person.display_name} off #{@budget.name_was}?" } } %>
             </div>
           <% end %>
         </li>

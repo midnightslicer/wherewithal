@@ -60,6 +60,8 @@ class Invitation < ApplicationRecord
     User.find_by(email: email) if email.present?
   end
 
+  def from_admin? = invited_by&.admin? || false
+
   def own_budget?
     budget_id.nil?
   end

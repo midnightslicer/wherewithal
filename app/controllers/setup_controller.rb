@@ -75,7 +75,7 @@ class SetupController < ApplicationController
     User.transaction do
       raise ActiveRecord::Rollback if User.exists? || !@user.save
 
-      budget = Budget.create!(name: @budget_name)
+      budget = Budget.create!(name: @budget_name, started_by: @user)
       @user.budget_memberships.create!(budget: budget)
       # Links in emails need the public address; this is the one the admin
       # is using right now. Editable in Admin > Settings; APP_URL overrides.

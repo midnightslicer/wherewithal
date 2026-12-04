@@ -61,6 +61,7 @@ class InvitationsController < ApplicationController
       raise ActiveRecord::Rollback unless @budget.save
 
       BudgetMembership.find_or_create_by!(user: current_user, budget: @budget)
+      current_user.invited_by_admin! if @invitation.from_admin?
       joined = true
     end
     unless joined
@@ -80,7 +81,7 @@ class InvitationsController < ApplicationController
 
   # The invitation's budget, or a new one of their own, named on the form.
   def invited_budget
-    @invitation.budget || Budget.new(name: params[:budget_name].to_s.strip)
+    @invitation.budget || Budget.new(name: params[:budget_name].to_s.strip, started_by: current_user || @user)
   end
 
   def build_user
@@ -103,6 +104,7 @@ class InvitationsController < ApplicationController
         raise ActiveRecord::Rollback
       end
       BudgetMembership.create!(user: @user, budget: @budget)
+      @user.invited_by_admin! if @invitation.from_admin?
       created = true
     end
     @user.errors.add(:base, "This invitation has already been used.") unless created || @user.errors.any?

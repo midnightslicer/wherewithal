@@ -27,9 +27,19 @@ class User < ApplicationRecord
 
   scope :by_name, -> { order(:first_name, :last_name) }
 
-  # Budgets are made only by admins (here, in Admin, or by inviting someone
-  # to start their own), so the admin decides how many there are.
-  def can_start_budgets? = admin?
+  # Who may start budgets, so they can't multiply without the admin: admins
+  # as many as they like; someone an admin invited, up to BUDGET_ALLOWANCE
+  # (the one they set up with included); people they invite, none. Leaving
+  # a budget doesn't give a start back (started_budgets keeps counting it).
+  BUDGET_ALLOWANCE = 5
+
+  def may_start_budgets? = admin? || budget_allowance.positive?
+  def can_start_budgets? = admin? || started_budgets.count < budget_allowance
+
+  # Joining through an invitation an admin sent.
+  def invited_by_admin!
+    update!(budget_allowance: BUDGET_ALLOWANCE) if budget_allowance < BUDGET_ALLOWANCE
+  end
 
   # What most places show: just the first name ("Sam filed Kroger").
   def display_name = first_name
@@ -47,6 +57,7 @@ class User < ApplicationRecord
 
   has_many :budget_memberships, dependent: :destroy
   has_many :budgets, through: :budget_memberships
+  has_many :started_budgets, class_name: "Budget", foreign_key: :started_by_id, inverse_of: :started_by, dependent: :nullify
   has_many :passkeys, dependent: :destroy
   has_many :push_subscriptions, dependent: :delete_all
   has_many :notification_preferences, dependent: :delete_all

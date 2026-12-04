@@ -5,7 +5,43 @@ require "test_helper"
 class BudgetLimitsTest < ActionDispatch::IntegrationTest
   setup { @smiths = budgets(:smiths) }
 
-  test "only admins can start a budget" do
+  test "someone an admin invited can start #{User::BUDGET_ALLOWANCE} budgets, counting the one they set up; their invitees none" do
+    invitation = Invitation.create!(invited_by: users(:admin)) # a budget of their own
+    post join_invitation_path(invitation.raw_token), params: { budget_name: "Brother's", user: {
+      first_name: "Bro", email: "bro@example.com", password: "a-long-password-1", password_confirmation: "a-long-password-1" } }
+    bro = User.find_by!(email: "bro@example.com")
+    assert_equal [ User::BUDGET_ALLOWANCE, [ "Brother's" ] ], [ bro.budget_allowance, bro.started_budgets.map(&:name) ]
+
+    (User::BUDGET_ALLOWANCE - 1).times do |n|
+      assert_difference -> { Budget.count } do
+        post budget_path, params: { budget: { name: "Side #{n}" } }
+      end
+    end
+    assert_equal User::BUDGET_ALLOWANCE, bro.started_budgets.count
+
+    # The limit stays out of sight until it's reached.
+    get root_path
+    assert_select ".user-menu a[href=?]", new_budget_path
+    assert_no_difference -> { Budget.count } do
+      post budget_path, params: { budget: { name: "One too many" } }
+    end
+    assert_match "You've started #{User::BUDGET_ALLOWANCE} budgets", flash[:alert]
+
+    # Leaving one doesn't give a start back.
+    bro.budget_memberships.joins(:budget).find_by!(budgets: { name: "Side 0" }).destroy!
+    assert_not bro.reload.can_start_budgets?
+
+    # Who he invites can't start any.
+    friend_invite = Budget.find_by!(name: "Brother's").invitations.create!(invited_by: bro)
+    delete destroy_user_session_path
+    post join_invitation_path(friend_invite.raw_token), params: { user: {
+      first_name: "Pal", email: "pal@example.com", password: "a-long-password-1", password_confirmation: "a-long-password-1" } }
+    assert_equal 0, User.find_by!(email: "pal@example.com").budget_allowance
+    get new_budget_path
+    assert_response :not_found
+  end
+
+  test "only admins and their invitees can start a budget" do
     sign_in users(:member)
     get root_path
     assert_select ".user-menu a[href=?]", new_budget_path, count: 0

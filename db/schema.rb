@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_000300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_000400) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -131,6 +131,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000300) do
     t.boolean "assistant_sorts_new", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "started_by_id"
+    t.index ["started_by_id"], name: "index_budgets_on_started_by_id"
   end
 
   create_table "categories", force: :cascade do |t|
@@ -288,6 +290,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000300) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "last_name"
+    t.integer "budget_allowance", default: 0, null: false
     t.index ["admin"], name: "index_users_on_admin"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
@@ -308,6 +311,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000300) do
   add_foreign_key "bank_transactions", "users", column: "filed_by_id", on_delete: :nullify
   add_foreign_key "budget_memberships", "budgets"
   add_foreign_key "budget_memberships", "users"
+  add_foreign_key "budgets", "users", column: "started_by_id", on_delete: :nullify
   add_foreign_key "categories", "budgets"
   add_foreign_key "filing_rules", "budgets"
   add_foreign_key "filing_rules", "categories", on_delete: :cascade

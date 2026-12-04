@@ -29,9 +29,12 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
 ## How it works
 
 - **Budgets.** A budget is the shared thing (a family, a couple, a
-  business). Only admins make budgets: in Admin, by starting one, or by
-  inviting someone to start their own (they name it while setting up
-  their account). Everyone else can't start one. Anyone on a budget can
+  business). Admins start as many as they like (in Admin, from the
+  menu, or by inviting someone to start their own, named while setting up
+  their account). Someone an admin invited may start
+  `User::BUDGET_ALLOWANCE` (5, the one they set up with included; leaving
+  one doesn't give it back); the people *they* invite can't start any, so
+  budgets can't multiply without an admin. Anyone on a budget can
   invite people onto it, up to `Budget::MAX_PEOPLE` (21: whoever started
   it and 20 more), open invitations included. The limit isn't shown anywhere; people
   only hear of it if they reach it. Someone left on no budget

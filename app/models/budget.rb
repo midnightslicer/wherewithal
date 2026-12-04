@@ -32,6 +32,8 @@ class Budget < ApplicationRecord
 
   normalizes :time_zone, with: ->(zone) { zone.strip.presence }
 
+  belongs_to :started_by, class_name: "User", optional: true, inverse_of: :started_budgets
+
   # Whoever starts a budget can bring up to 20 more people onto it.
   # Open invitations hold a place, so the cap can't be passed by inviting
   # many at once.
