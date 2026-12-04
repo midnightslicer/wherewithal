@@ -30,19 +30,17 @@ class BudgetLimitsTest < ActionDispatch::IntegrationTest
     (Budget::MAX_PEOPLE - taken - 1).times { |n| @smiths.invitations.create!(email: "kid#{n}@example.com", invited_by: users(:member)) }
 
     get budget_path
-    assert_select ".plan-total", "Room for 1 more person"
+    assert_no_match(/Room for|more people|a budget can have/, response.body) # the limit isn't shown
     post budget_invitations_path, params: { invitation: { email: "last@example.com" } }
     assert_redirected_to budget_invitation_path(@smiths.invitations.order(:id).last)
     assert @smiths.reload.full?
 
-    get budget_path
-    assert_select ".form-hint", /That's everyone a budget can have/
     get new_budget_invitation_path
     assert_redirected_to budget_path
     assert_no_difference -> { Invitation.count } do
       post budget_invitations_path, params: { invitation: { email: "one-more@example.com" } }
     end
-    assert_match "already has #{Budget::MAX_PEOPLE} people", flash[:alert]
+    assert_match "is full: a budget can have #{Budget::MAX_PEOPLE} people", flash[:alert]
 
     # Taking an invitation back makes room again.
     delete budget_invitation_path(@smiths.invitations.order(:id).last)

@@ -46,12 +46,8 @@
       </ul>
     <% end %>
     <div class="form-actions">
-      <% if @budget.full? %>
-        <p class="form-hint">That's everyone a budget can have (<%= Budget::MAX_PEOPLE %>, counting open invitations). Take back an invitation or take someone off to invite another.</p>
-      <% else %>
-        <%= link_to icon_label(:user_plus, "Invite someone onto #{@budget.name_was}"), new_budget_invitation_path, class: "btn" %>
-        <span class="plan-total">Room for <%= pluralize(@budget.places_left, "more person", plural: "more people") %></span>
-      <% end %>
+      <%# The limit (Budget::MAX_PEOPLE) isn't shown: it's only said if someone reaches it. %>
+      <%= link_to icon_label(:user_plus, "Invite someone onto #{@budget.name_was}"), new_budget_invitation_path, class: "btn" %>
     </div>
   </section>
 

@@ -46,7 +46,7 @@ class BudgetInvitationsController < ApplicationController
   def refuse_when_full
     return unless current_budget.full?
 
-    redirect_to budget_path, alert: "#{current_budget.name} already has #{Budget::MAX_PEOPLE} people, counting open invitations. " \
+    redirect_to budget_path, alert: "#{current_budget.name} is full: a budget can have #{Budget::MAX_PEOPLE} people, counting open invitations. " \
                                     "Take back an invitation or take someone off to make room. Nobody was invited."
   end
 end

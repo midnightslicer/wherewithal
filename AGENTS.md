@@ -33,7 +33,8 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   inviting someone to start their own (they name it while setting up
   their account). Everyone else can't start one. Anyone on a budget can
   invite people onto it, up to `Budget::MAX_PEOPLE` (21: whoever started
-  it and 20 more), open invitations included. Someone left on no budget
+  it and 20 more), open invitations included. The limit isn't shown anywhere; people
+  only hear of it if they reach it. Someone left on no budget
   sees who to ask (`budgets#none`). Everyone on a budget can do
   everything on it.
 - **Banks: Mercury only.** Each budget has any number of Mercury
