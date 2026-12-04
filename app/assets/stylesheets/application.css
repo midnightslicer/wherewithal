@@ -1975,7 +1975,54 @@ form[aria-busy="true"] .btn {
 .file-sheet-title { margin: 0; font-weight: 600; display: flex; gap: 0.5rem; min-width: 0; }
 .file-sheet-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-sheet-amount { flex: none; font-variant-numeric: tabular-nums; }
-.file-sheet-remember { margin: -0.25rem 0 0.75rem; font-size: 0.875rem; }
+/* Remember, in the sheet: a row of its own with a switch, saying what it
+   will do for this payee. */
+.file-sheet-remember {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 0.875rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  cursor: pointer;
+}
+.file-sheet-remember:has(.switch:checked) { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-soft); }
+.file-sheet-remember-text { display: grid; gap: 0.125rem; min-width: 0; }
+.file-sheet-remember-text strong { font-size: 0.9375rem; }
+.file-sheet-remember-text small { color: var(--text-muted); font-size: 0.8125rem; line-height: 1.35; }
+/* A switch: a checkbox drawn as a track and knob (beats the app's own
+   checkbox look, hence input[type] in every selector). */
+input[type="checkbox"].switch {
+  display: block;
+  position: relative;
+  width: 2.75rem;
+  height: 1.625rem;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  transition: background-color var(--fast) ease;
+}
+input[type="checkbox"].switch::before { content: none; }
+input[type="checkbox"].switch::after {
+  content: "";
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: translate var(--fast) var(--ease-spring);
+}
+input[type="checkbox"].switch:checked { background: var(--accent); }
+input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
+/* On a phone the sheet's switch is the one: the tray header stays quiet. */
+@media (max-width: 719px) { .tray-remember { display: none; } }
 .file-sheet-backdrop[hidden] { display: none; }
 .file-sheet-backdrop { position: fixed; inset: 0; z-index: 38; background: var(--backdrop); animation: fade-in var(--medium) var(--ease-out); }
 @keyframes fade-in { from { opacity: 0; } }

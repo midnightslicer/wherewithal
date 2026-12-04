@@ -46,11 +46,11 @@
     <div class="tray-header">
       <h2 id="tray-title"><%= icon(:inbox) %> To sort <span class="count" data-filing-target="count"><%= @tray_total %></span></h2>
       <% if @tray.any? %>
-        <label class="inline-check"><%= check_box_tag :remember, "1", true, data: { filing_target: "remember", action: "filing#syncRemember" } %> Remember for next time</label>
+        <label class="inline-check tray-remember"><%= check_box_tag :remember, "1", true, data: { filing_target: "remember", action: "filing#syncRemember" } %> Remember for next time</label>
       <% end %>
     </div>
     <% if @tray.any? %>
-      <p class="sort-hint"><%= icon(:grip) %> <span><span class="hint-wide">Drag each one onto where it belongs.</span><span class="hint-narrow">Tap one to choose where it goes.</span> With “Remember” ticked, later ones from the same place go there by themselves.</span></p>
+      <p class="sort-hint"><%= icon(:grip) %> <span><span class="hint-wide">Drag each one onto where it belongs.</span><span class="hint-narrow">Tap one to choose where it goes.</span><span class="hint-wide"> With “Remember” ticked, later ones from the same place go there by themselves.</span></span></p>
       <% if assistant_here? %>
         <%= button_to icon_label(:sparkles, "Sort the tray for me"), sort_assistant_path, class: "btn btn-quiet btn-small", form_class: "tray-assist" %>
       <% end %>
@@ -144,7 +144,16 @@
       <p class="file-sheet-title"><span data-filing-target="sheetTitle">Where does it go?</span> <strong class="file-sheet-amount" data-filing-target="sheetAmount"></strong></p>
       <button type="button" class="btn btn-quiet btn-small" data-action="filing#drop">Never mind</button>
     </div>
-    <label class="inline-check file-sheet-remember"><%= check_box_tag :remember_here, "1", true, data: { filing_target: "remember", action: "filing#syncRemember" } %> Remember for next time</label>
+    <%# The sheet's copy of the tray's Remember (kept in step), as a switch
+        that says what it will do for this payee. %>
+    <label class="file-sheet-remember">
+      <span class="file-sheet-remember-text">
+        <strong>Remember for next time</strong>
+        <small data-filing-target="rememberHint">Later ones from the same place file themselves.</small>
+      </span>
+      <%= check_box_tag :remember_here, "1", true, role: "switch", class: "switch",
+                        data: { filing_target: "remember", action: "filing#syncRemember" } %>
+    </label>
     <div class="file-sheet-zones">
       <div class="sheet-zone is-income" data-filing-target="zone" data-as="income" data-label="Income"><%= icon(:download) %> Income</div>
       <div class="sheet-zone" data-filing-target="zone" data-as="transfer" data-label="Transfer"><%= icon(:transfer) %> Transfer</div>

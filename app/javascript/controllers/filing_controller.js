@@ -26,7 +26,7 @@ const SCROLL_SPEED = 14
 const LIFT_ABOVE = 56 // px the shrunken card floats above a finger on a phone
 
 export default class extends Controller {
-  static targets = ["item", "zone", "remember", "count", "sheet", "sheetTitle", "sheetAmount", "backdrop"]
+  static targets = ["item", "zone", "remember", "count", "sheet", "sheetTitle", "sheetAmount", "backdrop", "rememberHint"]
   static values = { status: String }
 
   connect() {
@@ -276,6 +276,17 @@ export default class extends Controller {
   // The tray's "Remember" and the sheet's are one choice.
   syncRemember(event) {
     this.rememberTargets.forEach((box) => { box.checked = event.target.checked })
+    this.sayRemember()
+  }
+
+  // Under the sheet's switch: what it'll do for this payee.
+  sayRemember() {
+    if (!this.hasRememberHintTarget) return
+    const on = this.hasRememberTarget && this.rememberTarget.checked
+    const payee = this.sheetPayee || "the same place"
+    this.rememberHintTarget.textContent = on
+      ? `Later ones from ${payee} will go to the same place by themselves.`
+      : `Just this one. Later ones from ${payee} will wait here to be sorted.`
   }
 
   // ----- The phone's sheet of places -----
@@ -287,6 +298,8 @@ export default class extends Controller {
   openSheet(item) {
     if (!this.hasSheetTarget || !this.narrow()) return
     this.sheetTitleTarget.textContent = `File ${this.payee(item)}`
+    this.sheetPayee = this.payee(item)
+    this.sayRemember()
     if (this.hasSheetAmountTarget) this.sheetAmountTarget.textContent = item.querySelector(".amount")?.textContent.trim() || ""
     this.sheetTarget.hidden = false
     if (this.hasBackdropTarget) this.backdropTarget.hidden = false
