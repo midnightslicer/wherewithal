@@ -62,7 +62,10 @@ class FilingsController < ApplicationController
         flash.now[:notice] = message
         render turbo_stream: [
           turbo_stream.prepend("flash", helpers.flash_message(message, :notice)),
-          turbo_stream.refresh
+          # The tray sends Turbo's request id, so the live refresh this
+          # filing broadcasts to the budget is skipped on this page; this
+          # one (with no id, so it isn't skipped too) is the only refresh.
+          turbo_stream.refresh(request_id: nil)
         ]
       end
       format.html { redirect_back_or_to root_path, notice: message, status: :see_other }

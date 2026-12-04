@@ -1830,6 +1830,7 @@ form[aria-busy="true"] .btn {
 .tray-item .item-main { flex: 1 1 8rem; }
 .tray-item.is-pending { border-style: dashed; }
 .tray-item.is-picked { box-shadow: 0 0 0 2px var(--accent); }
+.tray-cue { display: none; }
 /* On touch a card is tapped, not dragged: no grip to suggest otherwise. */
 @media (pointer: coarse) {
   .tray-item { cursor: pointer; }
@@ -2140,3 +2141,32 @@ form[aria-busy="true"] .btn {
 .income-lean { border-color: var(--status-in_progress-border); background: var(--status-in_progress-bg); }
 .income-lean .icon { color: var(--status-in_progress); flex: none; margin-top: 0.15rem; }
 .item-meta.is-trimmed { color: var(--status-in_progress); }
+
+/* ---------- Phone: the tray says what a tap does ---------- */
+@media (max-width: 719px) {
+  /* A "File ^" button on every card: a tap opens the sheet from below. */
+  .has-filing .tray-cue {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    flex: none;
+    min-height: 2rem;
+    padding: 0 0.5rem 0 0.625rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tray-cue .icon { width: 1rem; height: 1rem; }
+  .tray-item .amount { margin-left: auto; }
+  /* Pressing a card answers at once. */
+  .tray-item { transition: scale var(--fast) var(--ease-out), background-color var(--fast) ease; }
+  .tray-item:active:not(.is-picked) { scale: 0.98; background: var(--surface-sunken); }
+  /* The card being filed stays lit above the dimmed page, tied to the sheet. */
+  .tray-item.is-picked { position: relative; z-index: 41; background: var(--surface); }
+  .tray-item.is-picked .tray-cue { background: var(--accent); color: var(--accent-fg); }
+}

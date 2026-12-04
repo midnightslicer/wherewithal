@@ -316,15 +316,18 @@ export default class extends Controller {
     if (zone.dataset.categoryId) body.append("category_id", zone.dataset.categoryId)
     body.append("remember", this.hasRememberTarget && this.rememberTarget.checked ? "1" : "0")
 
-    // Out of the tray at once; the server's answer refreshes the rest.
-    item.remove()
+    // Out of the tray at once (on a phone it folds away, so what's below
+    // slides up instead of jumping); the server's answer refreshes the rest.
+    const gone = this.narrow() ? this.collapse(item) : (item.remove(), Promise.resolve())
     zone.classList.add("is-landed")
     setTimeout(() => zone.classList.remove("is-landed"), 600)
     if (this.hasCountTarget) this.countTarget.textContent = Math.max(0, Number(this.countTarget.textContent) - 1)
     this.announce(`Filed ${this.payee(item)} under ${zone.dataset.label}.`)
 
     try {
-      const response = await fetch(item.dataset.url, {
+      // Turbo's fetch tags the request, so the budget's live refresh that
+      // this filing sets off is skipped here: the answer's refresh is enough.
+      const response = await Turbo.fetch(item.dataset.url, {
         method: "POST",
         body,
         headers: {
@@ -334,11 +337,28 @@ export default class extends Controller {
         credentials: "same-origin"
       })
       if (!response.ok) throw new Error(response.status)
-      Turbo.renderStreamMessage(await response.text())
+      const stream = await response.text()
+      await gone
+      Turbo.renderStreamMessage(stream)
     } catch {
       this.announce("Couldn't file that. Reloading…")
       window.location.reload()
     }
+  }
+
+  // Folds a filed card away: height, padding and the list's gap shrink to
+  // nothing, then it's removed. Resolves when it's gone.
+  collapse(item) {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const gap = parseFloat(getComputedStyle(item.parentElement).rowGap) || 0
+    const height = item.getBoundingClientRect().height
+    item.style.overflow = "hidden"
+    item.style.pointerEvents = "none"
+    const animation = item.animate([
+      { height: `${height}px`, opacity: 1, marginBottom: "0px" },
+      { height: "0px", opacity: 0, paddingTop: "0px", paddingBottom: "0px", borderTopWidth: "0px", borderBottomWidth: "0px", marginBottom: `${-gap}px` }
+    ], { duration: reduce ? 0 : 220, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" })
+    return animation.finished.catch(() => {}).then(() => item.remove())
   }
 
   payee(item) {

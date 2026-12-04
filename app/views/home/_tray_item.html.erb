@@ -13,6 +13,9 @@
     </div>
   </div>
   <%= signed_money(transaction.amount_cents) %>
+  <%# On a phone: says what a tap does (opens the sheet of places). %>
+  <button type="button" class="tray-cue" aria-label="File <%= transaction.payee %>"
+          data-action="click->filing#pick"><span>File</span><%= icon(:chevron_up) %></button>
   <details class="file-menu">
     <summary class="btn btn-quiet btn-small">File</summary>
     <%= form_with url: transaction_filing_path(transaction), method: :post, class: "file-menu-form" do |f| %>
