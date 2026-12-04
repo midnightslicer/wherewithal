@@ -160,3 +160,15 @@
 
   <p class="visually-hidden" id="filing-status" role="status"></p>
 </div>
+
+<%# On a phone, syncing with the bank is an occasional thing: a small
+    button at the bottom instead of the header's (hidden there). %>
+<% if @connections.any? %>
+  <div class="bank-sync">
+    <%= button_to bank_refresh_path, class: "btn btn-small", disabled: @refresh.running? || !@refresh.early_available?,
+                                     title: refresh_hint(@refresh) do %>
+      <%= icon(:refresh) %> <%= @refresh.running? ? "Syncing…" : "Sync bank" %>
+    <% end %>
+    <small><%= synced_text(current_budget) %>.<% unless @refresh.early_available? || @refresh.running? %> Next sync <%= refresh_time(@refresh.next_automatic_at) %>.<% end %></small>
+  </div>
+<% end %>
