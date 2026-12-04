@@ -2186,3 +2186,16 @@ form[aria-busy="true"] .btn {
   }
   .bank-sync small { font-size: 0.75rem; max-width: 22rem; }
 }
+
+/* Activity for one category: how it's doing, above its transactions. */
+.category-summary { display: grid; gap: 0.5rem; margin: 0 0 1rem; max-width: 32rem; }
+.category-summary p { margin: 0; color: var(--text-muted); }
+.category-summary p strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.category-summary .btn { justify-self: start; }
+
+/* On a phone the whole category card opens its transactions (filing there
+   happens in the sheet, so the cards aren't drop targets you tap). */
+@media (max-width: 719px) {
+  .envelope { position: relative; }
+  .envelope-name::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+}

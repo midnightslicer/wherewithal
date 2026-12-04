@@ -1,9 +1,9 @@
-<% content_for :title, "Activity" %>
+<% content_for :title, @category ? "#{@category.name} · Activity" : "Activity" %>
 <%= render "shared/live" %>
 
 <div class="page-header">
   <div>
-    <h1>Activity</h1>
+    <h1><%= @category ? @category.name : "Activity" %></h1>
     <p class="month-nav">
       <%= link_to icon_label(:chevron_left, @month.prev_month.strftime("%B")), bank_transactions_path(request.query_parameters.merge(month: month_param(@month.prev_month))), class: "btn btn-quiet btn-small" %>
       <strong><%= @month.strftime("%B %Y") %></strong>
@@ -17,6 +17,19 @@
   </div>
 </div>
 
+<% if @category %>
+  <div class="category-summary">
+    <% if @line %>
+      <p>
+        <strong><%= money(@line.spent_cents) %></strong> spent of <%= money(@line.planned_cents) %> planned ·
+        <span class="<%= 'is-negative' if @line.over? %>"><%= @line.over? ? "#{money(-@line.left_cents)} over" : "#{money(@line.left_cents)} left" %></span>
+      </p>
+      <div class="checklist-progress" style="--progress: <%= @line.progress %>%"></div>
+    <% end %>
+    <%= link_to icon_label(:x, "All activity"), bank_transactions_path(request.query_parameters.except("category")), class: "btn btn-quiet btn-small" %>
+  </div>
+<% end %>
+
 <nav class="filter-chips" aria-label="Show">
   <% { "all" => "Everything", "unsorted" => "To sort", "rule" => "Filed by a rule", "assistant" => "Filed by the assistant" }.each do |key, label| %>
     <%= link_to label, bank_transactions_path(request.query_parameters.merge(show: key == "all" ? nil : key)),
@@ -26,6 +39,7 @@
     <%= form_with url: bank_transactions_path, method: :get, class: "inline-form", data: { controller: "autosubmit" } do |f| %>
       <%= hidden_field_tag :month, month_param(@month) %>
       <%= hidden_field_tag :show, params[:show] if params[:show].present? %>
+      <%= hidden_field_tag :category, @category.id if @category %>
       <%= f.label :account, "Account", class: "visually-hidden" %>
       <%= f.select :account, options_for_select([ [ "All accounts", "" ] ] + @accounts.map { [ _1.label, _1.id ] }, @account&.id),
                    {}, data: { action: "autosubmit#submit" } %>
@@ -64,6 +78,9 @@
   <div class="empty-state">
     <span class="banner-icon"><%= icon(:receipt) %></span>
     <h2>Nothing here</h2>
-    <p><%= @filter == "all" ? "No transactions in #{@month.strftime('%B')} yet." : "Nothing matches in #{@month.strftime('%B')}." %></p>
+    <p><%= if @category && @filter == "all" then "Nothing filed under #{@category.name} in #{@month.strftime('%B')} yet."
+            elsif @filter == "all" then "No transactions in #{@month.strftime('%B')} yet."
+            else "Nothing matches in #{@month.strftime('%B')}."
+            end %></p>
   </div>
 <% end %>

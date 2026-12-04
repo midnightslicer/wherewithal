@@ -63,4 +63,21 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select "h1", Date.current.prev_month.strftime("%B %Y")
     assert_select ".tray-item", 1 # the tray is everything unsorted, whichever month you're looking at
   end
+
+  test "a category's card opens the transactions filed under it" do
+    get root_path
+    assert_select ".envelope-name[href=?]", bank_transactions_path(month: Date.current.strftime("%Y-%m"), category: categories(:rent).id)
+
+    get bank_transactions_path(category: categories(:rent).id)
+    assert_select "h1", "Rent"
+    assert_select ".category-summary", /\$1,650 spent of \$1,650 planned/
+    assert_select ".item-list .item-card", 1
+    assert_select ".item-name", "Oak Street Apartments"
+
+    get bank_transactions_path(category: categories(:groceries).id)
+    assert_select ".empty-state", /Nothing filed under Groceries/
+
+    get bank_transactions_path(category: categories(:joneses_payroll).id)
+    assert_response :not_found
+  end
 end

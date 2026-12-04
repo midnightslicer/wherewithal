@@ -1,5 +1,6 @@
 # Activity: every transaction in a month, newest first, filterable by
-# account and by where it's filed, each refilable from its own page.
+# account, by how it was filed and by category (a category's card on the
+# Month page opens its list), each refilable from its own page.
 class BankTransactionsController < ApplicationController
   include BudgetScoped
 
@@ -13,6 +14,11 @@ class BankTransactionsController < ApplicationController
     if (account = @accounts.find { _1.id.to_s == params[:account].to_s })
       @account = account
       scope = scope.where(bank_account: account)
+    end
+    if params[:category].present?
+      @category = current_budget.all_categories.find_by(id: params[:category]) or return not_found
+      scope = scope.where(filed_as: "category", category: @category)
+      @line = current_budget.plan(@month).lines.find { _1.category == @category }
     end
     @filter = params[:show].presence_in(%w[unsorted rule assistant]) || "all"
     scope = case @filter

@@ -3,7 +3,7 @@
 <div class="envelope drop-zone<%= ' is-over-plan' if line.over? %><%= ' is-must-pay' if category.essential? %>"
      id="<%= dom_id(category) %>" data-filing-target="zone" data-as="category" data-category-id="<%= category.id %>" data-label="<%= category.name %>">
   <div class="envelope-head">
-    <%= link_to category.name, bank_transactions_path(month: month_param(month)), class: "envelope-name" %>
+    <%= link_to category.name, bank_transactions_path(month: month_param(month), category: category.id), class: "envelope-name" %>
     <span class="envelope-left"><%= line.over? ? "#{money(-line.left_cents)} over" : "#{money(line.left_cents)} left" %></span>
   </div>
   <div class="checklist-progress" style="--progress: <%= line.progress %>%"></div>
