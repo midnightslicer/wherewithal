@@ -27,6 +27,10 @@ class User < ApplicationRecord
 
   scope :by_name, -> { order(:first_name, :last_name) }
 
+  # Budgets are made only by admins (here, in Admin, or by inviting someone
+  # to start their own), so the admin decides how many there are.
+  def can_start_budgets? = admin?
+
   # What most places show: just the first name ("Sam filed Kroger").
   def display_name = first_name
 

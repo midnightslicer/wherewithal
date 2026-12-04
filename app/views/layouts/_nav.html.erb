@@ -39,7 +39,9 @@
           <%# Always there: if it isn't set up, the page is where to set it up. %>
           <%= link_to icon_label(:sparkles, "Assistant"), assistant_path %>
         <% end %>
-        <%= link_to icon_label(:plus, "Start another budget"), new_budget_path %>
+        <% if current_user.can_start_budgets? %>
+          <%= link_to icon_label(:plus, "Start another budget"), new_budget_path %>
+        <% end %>
         <%= link_to icon_label(:user, "Your account"), account_root_path %>
         <%= link_to icon_label(:bell, "Notifications"), account_notifications_path %>
         <% if current_user.admin? %>

@@ -1,0 +1,10 @@
+<% content_for :title, "No budget" %>
+<div class="empty-state">
+  <span class="banner-icon"><%= icon(:wallet) %></span>
+  <h2>You're not on a budget</h2>
+  <% admins = User.where(admin: true).by_name.limit(3).map(&:full_name) %>
+  <p>
+    New budgets are set up by <%= admins.any? ? admins.to_sentence(two_words_connector: " or ", last_word_connector: ", or ") : "the person who runs #{app_name}" %>.
+    Ask them, or someone on a budget, for an invitation. The link they send brings you straight in.
+  </p>
+</div>

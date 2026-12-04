@@ -58,6 +58,7 @@ Rails.application.routes.draw do
   # The budget itself: name, clock, who's on it, inviting someone onto it,
   # the assistant's access; starting another one; switching.
   resource :budget, only: [ :show, :update, :new, :create ]
+  get "budget/none", to: "budgets#none", as: :no_budget
   post "switch_budget", to: "budgets#switch", as: :switch_budget
   resources :budget_invitations, only: [ :new, :create, :show, :destroy ], path: "budget/invitations"
   resources :budget_members, only: :destroy, path: "budget/members"

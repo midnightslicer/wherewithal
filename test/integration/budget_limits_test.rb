@@ -1,0 +1,59 @@
+require "test_helper"
+
+# The admin decides how many budgets there are; each budget holds up to
+# Budget::MAX_PEOPLE people.
+class BudgetLimitsTest < ActionDispatch::IntegrationTest
+  setup { @smiths = budgets(:smiths) }
+
+  test "only admins can start a budget" do
+    sign_in users(:member)
+    get root_path
+    assert_select ".user-menu a[href=?]", new_budget_path, count: 0
+    get new_budget_path
+    assert_response :not_found
+    assert_no_difference -> { Budget.count } do
+      post budget_path, params: { budget: { name: "Side hustle" } }
+    end
+    assert_response :not_found
+
+    sign_in users(:admin)
+    get root_path
+    assert_select ".user-menu a[href=?]", new_budget_path
+    assert_difference -> { Budget.count } do
+      post budget_path, params: { budget: { name: "Side hustle" } }
+    end
+  end
+
+  test "a budget takes up to #{Budget::MAX_PEOPLE} people, open invitations included" do
+    sign_in users(:member)
+    taken = @smiths.places_taken # the two people on it
+    (Budget::MAX_PEOPLE - taken - 1).times { |n| @smiths.invitations.create!(email: "kid#{n}@example.com", invited_by: users(:member)) }
+
+    get budget_path
+    assert_select ".plan-total", "Room for 1 more person"
+    post budget_invitations_path, params: { invitation: { email: "last@example.com" } }
+    assert_redirected_to budget_invitation_path(@smiths.invitations.order(:id).last)
+    assert @smiths.reload.full?
+
+    get budget_path
+    assert_select ".form-hint", /That's everyone a budget can have/
+    get new_budget_invitation_path
+    assert_redirected_to budget_path
+    assert_no_difference -> { Invitation.count } do
+      post budget_invitations_path, params: { invitation: { email: "one-more@example.com" } }
+    end
+    assert_match "already has #{Budget::MAX_PEOPLE} people", flash[:alert]
+
+    # Taking an invitation back makes room again.
+    delete budget_invitation_path(@smiths.invitations.order(:id).last)
+    assert_not @smiths.reload.full?
+  end
+
+  test "an admin can't put a full budget past the limit either" do
+    (Budget::MAX_PEOPLE - @smiths.places_taken).times { |n| @smiths.invitations.create!(email: "p#{n}@example.com") }
+    invitation = Invitation.new(budget: @smiths, email: "extra@example.com")
+    assert_not invitation.save
+    assert_match "already has #{Budget::MAX_PEOPLE} people", invitation.errors.full_messages.first
+    assert Invitation.new(email: "own@example.com").save # a budget of their own is always fine
+  end
+end

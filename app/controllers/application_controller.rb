@@ -73,7 +73,9 @@ class ApplicationController < ActionController::Base
   end
 
   def require_budget!
-    redirect_to new_budget_path unless current_budget
+    return if current_budget
+
+    redirect_to current_user&.can_start_budgets? ? new_budget_path : no_budget_path
   end
 
   # Not there, or not yours to see: the 404 page (public/404.html) for a

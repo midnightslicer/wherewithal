@@ -8,6 +8,8 @@ class BudgetInvitationsController < ApplicationController
     redirect_to budget_path, alert: "That's a lot of invitations. Wait a while and try again."
   }
 
+  before_action :refuse_when_full, only: [ :new, :create ]
+
   def new
     @invitation = current_budget.invitations.new
   end
@@ -37,5 +39,14 @@ class BudgetInvitationsController < ApplicationController
     invitation = current_budget.invitations.find_by(id: params[:id]) or return not_found
     invitation.destroy
     redirect_to budget_path, notice: "Took back the invitation#{" for #{invitation.email}" if invitation.email}.", status: :see_other
+  end
+
+  private
+
+  def refuse_when_full
+    return unless current_budget.full?
+
+    redirect_to budget_path, alert: "#{current_budget.name} already has #{Budget::MAX_PEOPLE} people, counting open invitations. " \
+                                    "Take back an invitation or take someone off to make room. Nobody was invited."
   end
 end

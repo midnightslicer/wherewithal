@@ -74,13 +74,15 @@ class SecurityTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a member without a budget sees a message, not a redirect loop" do
+  test "a member without a budget sees who to ask, not a redirect loop" do
     @member.budget_memberships.destroy_all
     sign_in @member
     get root_path
-    assert_redirected_to new_budget_path
+    assert_redirected_to no_budget_path
     follow_redirect!
     assert_response :success
+    assert_select "h2", "You're not on a budget"
+    assert_select "p", /Admin User/
   end
 
   test "pages carry a content security policy" do

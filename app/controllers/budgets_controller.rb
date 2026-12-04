@@ -1,10 +1,18 @@
 # The current budget's own page (name, clock, who's on it, inviting
-# someone onto it), starting another budget,
-# and switching between the ones you're on. Everyone on a budget can do
-# all of it: sharing a budget means managing it together.
+# someone onto it), starting another budget (admins only: they decide how
+# many budgets there are), and switching between the ones you're on.
+# Everyone on a budget can do the rest: sharing a budget means managing it
+# together.
 class BudgetsController < ApplicationController
   before_action :authenticate_user!
   before_action :require_budget!, only: [ :show, :update ]
+  before_action -> { not_found unless current_user.can_start_budgets? }, only: [ :new, :create ]
+
+  # Not on any budget (left the last one, or was taken off it), and not an
+  # admin who could start one: who to ask.
+  def none
+    redirect_to root_path if current_budget
+  end
 
   def show
     load_page

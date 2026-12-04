@@ -12,6 +12,8 @@ class Invitation < ApplicationRecord
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_nil: true
   validates :token, presence: true, uniqueness: true
 
+  validate :budget_has_room, on: :create
+
   before_validation :generate_token, on: :create
   before_validation :set_expires_at, on: :create
 
@@ -81,6 +83,13 @@ class Invitation < ApplicationRecord
 
     @raw_token = SecureRandom.urlsafe_base64(32)
     self.token = Digest::SHA256.hexdigest(@raw_token)
+  end
+
+  def budget_has_room
+    return unless budget&.full?
+
+    errors.add(:base, "#{budget.name} already has #{Budget::MAX_PEOPLE} people, counting open invitations. " \
+                      "Take back an invitation or take someone off to make room.")
   end
 
   def set_expires_at

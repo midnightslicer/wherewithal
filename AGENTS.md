@@ -29,9 +29,13 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
 ## How it works
 
 - **Budgets.** A budget is the shared thing (a family, a couple, a
-  business). People join one by invitation; anyone invited can also start
-  budgets of their own, and switch between the ones they're on. Everyone on
-  a budget can do everything on it.
+  business). Only admins make budgets: in Admin, by starting one, or by
+  inviting someone to start their own (they name it while setting up
+  their account). Everyone else can't start one. Anyone on a budget can
+  invite people onto it, up to `Budget::MAX_PEOPLE` (21: whoever started
+  it and 20 more), open invitations included. Someone left on no budget
+  sees who to ask (`budgets#none`). Everyone on a budget can do
+  everything on it.
 - **Banks: Mercury only.** Each budget has any number of Mercury
   connections (`MercuryConnection`, one read-only API token each, encrypted)
   and through them any number of accounts (`BankAccount`; untick "In the

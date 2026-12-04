@@ -32,6 +32,18 @@ class Budget < ApplicationRecord
 
   normalizes :time_zone, with: ->(zone) { zone.strip.presence }
 
+  # Whoever starts a budget can bring up to 20 more people onto it.
+  # Open invitations hold a place, so the cap can't be passed by inviting
+  # many at once.
+  MAX_PEOPLE = 21
+
+  def places_taken
+    budget_memberships.count + invitations.where(accepted_at: nil).where("expires_at > ?", Time.current).count
+  end
+
+  def places_left = [ MAX_PEOPLE - places_taken, 0 ].max
+  def full? = places_left.zero?
+
   # Members sorted by display name.
   def members_by_name
     users.by_name

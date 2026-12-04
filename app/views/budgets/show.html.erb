@@ -22,7 +22,7 @@
           <% if @members.size > 1 %>
             <div class="item-actions">
               <%= button_to person == current_user ? "Leave" : "Take off", budget_member_path(membership), method: :delete, class: "btn btn-quiet btn-small",
-                            form: { data: { turbo_confirm: person == current_user ? "Leave #{@budget.name_was}? You'll lose access to it." : "Take #{person.display_name} off #{@budget.name_was}?" } } %>
+                            form: { data: { turbo_confirm: person == current_user ? "Leave #{@budget.name_was}? You'll lose access to it.#{" It's your only budget, and only an admin can start a new one." if current_user.budgets.count == 1 && !current_user.can_start_budgets?}" : "Take #{person.display_name} off #{@budget.name_was}?" } } %>
             </div>
           <% end %>
         </li>
@@ -46,7 +46,12 @@
       </ul>
     <% end %>
     <div class="form-actions">
-      <%= link_to icon_label(:user_plus, "Invite someone onto #{@budget.name_was}"), new_budget_invitation_path, class: "btn" %>
+      <% if @budget.full? %>
+        <p class="form-hint">That's everyone a budget can have (<%= Budget::MAX_PEOPLE %>, counting open invitations). Take back an invitation or take someone off to invite another.</p>
+      <% else %>
+        <%= link_to icon_label(:user_plus, "Invite someone onto #{@budget.name_was}"), new_budget_invitation_path, class: "btn" %>
+        <span class="plan-total">Room for <%= pluralize(@budget.places_left, "more person", plural: "more people") %></span>
+      <% end %>
     </div>
   </section>
 
