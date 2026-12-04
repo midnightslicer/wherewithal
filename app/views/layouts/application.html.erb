@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <%# safe_join: content_for is already escaped; a plain join would escape it twice. %>
+    <title><%= safe_join([content_for(:title), app_name].compact, " · ") %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="application-name" content="<%= app_name %>">
+    <%# The browser bar colour: --surface, light then dark, from the signed-in person's theme (ThemeHelper). %>
+    <meta name="theme-color" content="<%= theme_surface(:light) %>" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="<%= theme_surface(:dark) %>" media="(prefers-color-scheme: dark)">
+    <%# Nothing here is for search engines. %>
+    <meta name="robots" content="noindex, nofollow">
+    <%# same-origin, not no-referrer: no-referrer makes form posts send
+        "Origin: null", which Rails's CSRF check refuses. %>
+    <meta name="referrer" content="same-origin">
+    <%# To come with the PWA and push (AGENTS.md, Build order): the manifest
+        link, apple-mobile-web-app metas, push-key / push-user metas and
+        action_cable_meta_tag, as in Whereabouts' layout. %>
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= yield :head %>
+
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+    <%# Includes all stylesheet files in app/assets/stylesheets %>
+    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+    <%# Their profile colour, as accent and tint tokens (after the stylesheet, so it wins). %>
+    <%= theme_tokens_tag %>
+    <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
+  </head>
+
+  <body>
+    <nav class="nav">
+      <div class="nav-inner">
+        <%= render "layouts/nav" %>
+      </div>
+    </nav>
+
+    <%# Flashes float over the page in the bottom corner, so they never push
+        it around; each goes away by itself (toast_controller.js). %>
+    <div class="overlay-stack">
+      <div class="flash-stack" id="flash">
+        <%= flash_message(notice, :notice) if notice %>
+        <%= flash_message(alert, :alert) if alert %>
+      </div>
+    </div>
+
+    <main class="container">
+      <%= yield %>
+    </main>
+
+    <%= render "layouts/tab_bar" %>
+  </body>
+</html>

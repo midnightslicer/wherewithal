@@ -1,0 +1,10 @@
+<%# The brand is the way home (on a phone, so is the tab bar's first page).
+    The account menu (avatar, Your account, Admin, Sign out) arrives with
+    sign-in: copy it from Hearth's rails/views/layouts/_nav.html.erb. %>
+<%= link_to root_path, class: "nav-brand", "aria-current": ("page" if current_page?(root_path)) do %><%= icon(:wallet) %><span><%= app_name %></span><% end %>
+<%# On a phone these move to the tab bar along the bottom (layouts/_tab_bar). %>
+<div class="nav-links">
+  <% nav_pages.drop(1).each do |label, icon_name, path, current| %>
+    <%= link_to icon_label(icon_name, label), path, "aria-current": ("page" if current) %>
+  <% end %>
+</div>
