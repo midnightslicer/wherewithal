@@ -37,6 +37,10 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   and through them any number of accounts (`BankAccount`; untick "In the
   budget" to leave one out). Personal and business Mercury use the same
   API; `/organization`'s `kind` says which.
+- **Cash.** Each budget can have one `BankAccount` with `account_type`
+  "cash" and no Mercury connection; people type its transactions in
+  (`CashEntry`, `CashTransactionsController`), filed at once. ATM
+  withdrawals are filed as Transfer, so cash counts once, when spent.
 - **Refreshing.** `BankRefresh`: every budget is read every two hours
   (`BankRefreshJob`, checked every 5 minutes by `config/recurring.yml`),
   and each round allows **one** early refresh ("Refresh now"), which starts

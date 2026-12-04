@@ -14,6 +14,8 @@ sends notifications.
   you can count on, or on what came in the month before. Lean months trim
   the plan from the bottom, extra income is one tap to plan on, and any
   month can be set by hand.
+- Cash too: type in what was spent (or received) in cash, and file the
+  ATM withdrawal as a transfer so it counts once.
 - New transactions wait in a tray; drag each onto where it goes (or tap it
   on a phone). Tick "Remember" and later ones from the same place file
   themselves.
