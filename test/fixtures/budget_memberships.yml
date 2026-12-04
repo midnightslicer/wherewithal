@@ -1,0 +1,11 @@
+admin_smiths:
+  user: admin
+  budget: smiths
+
+member_smiths:
+  user: member
+  budget: smiths
+
+outsider_joneses:
+  user: outsider
+  budget: joneses

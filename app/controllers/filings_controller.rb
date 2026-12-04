@@ -1,0 +1,71 @@
+# Filing one transaction: dropped on a category (or Income, or Transfer)
+# from the tray or the Activity page, or chosen from its menu. With
+# "Do this every time" ticked (`remember`), later ones from the same payee
+# are filed the same way on arrival (FilingRule).
+#
+# The tray posts with fetch and wants a turbo stream back: the flash and
+# the refreshed tray and category cards, so the drop lands at once.
+class FilingsController < ApplicationController
+  include BudgetScoped
+
+  before_action :set_transaction
+
+  def create
+    as, category_id = target
+    category = current_budget.categories.find_by(id: category_id) if as == "category"
+    return not_found if as == "category" && category.nil?
+    return head(:unprocessable_content) unless BankTransaction::FILED_AS.include?(as)
+
+    @transaction.file!(as: as, category: category, by: current_user)
+    remembered = remember? && FilingRule.learn(@transaction, by: current_user)
+    also = remembered ? FilingRule.apply(current_budget, current_budget.unsorted_transactions.to_a) : 0
+    BudgetAlerts.new(current_budget).after_filing
+    current_budget.broadcast_refresh
+
+    message = "Filed #{@transaction.payee} under #{@transaction.filing_label}."
+    message += " #{helpers.pluralize(also, 'other')} from them went there too." if also.positive?
+    message += " Later ones will go there too." if remembered && also.zero?
+    respond(message)
+  end
+
+  # Back to the tray.
+  def destroy
+    @transaction.unfile!
+    current_budget.broadcast_refresh
+    respond("#{@transaction.payee} is back in the tray.")
+  end
+
+  private
+
+  def set_transaction
+    @transaction = current_budget.bank_transactions.find_by(id: params[:id]) or not_found
+  end
+
+  # Either `as` (+ `category_id`) from a drop, or `to` ("category-12",
+  # "income", "transfer") from the menu.
+  def target
+    if params[:to].present?
+      as, id = params[:to].to_s.split("-", 2)
+      [ as, id ]
+    else
+      [ params[:as].to_s, params[:category_id] ]
+    end
+  end
+
+  def remember?
+    ActiveModel::Type::Boolean.new.cast(params[:remember])
+  end
+
+  def respond(message)
+    respond_to do |format|
+      format.turbo_stream do
+        flash.now[:notice] = message
+        render turbo_stream: [
+          turbo_stream.prepend("flash", helpers.flash_message(message, :notice)),
+          turbo_stream.refresh
+        ]
+      end
+      format.html { redirect_back_or_to root_path, notice: message, status: :see_other }
+    end
+  end
+end

@@ -1,0 +1,31 @@
+<h1>You're invited to join <%= @app_name %>!</h1>
+
+<p>
+  <%= @inviter&.full_name || "The admin" %> has invited you to join the
+  <% if @budget %>budget <strong><%= @budget.name %></strong><% else %>and start a budget of your own<% end %> on <%= @app_name %>.
+</p>
+
+<% if @note.present? %>
+  <blockquote><%= @note %></blockquote>
+<% end %>
+
+<p>
+  This invitation expires in 7 days and can only be used once.
+</p>
+
+<p>
+  <%= link_to(@budget ? "Join #{@budget.name}" : "Join #{@app_name}", @join_url) %>
+</p>
+
+<p>
+  Or paste this link into your browser:<br>
+  <%= @join_url %>
+</p>
+
+<p><strong>Get it on your phone</strong> (once you've joined):</p>
+<ul>
+  <li><strong>iPhone:</strong> open the link in Safari, tap Share, then Add to Home Screen. Open <%= @app_name %> from your
+    Home Screen, go to Notifications in the account menu, and turn them on.</li>
+  <li><strong>Android:</strong> open the link in your browser and choose Install app or Add to Home screen from its menu, then turn notifications on under
+    Notifications in the account menu.</li>
+</ul>

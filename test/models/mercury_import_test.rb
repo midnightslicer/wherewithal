@@ -1,0 +1,78 @@
+require "test_helper"
+
+class MercuryImportTest < ActiveSupport::TestCase
+  setup do
+    @budget = budgets(:smiths)
+    @connection = @budget.mercury_connections.create!(name: "Business", api_token: "abc123", added_by: users(:admin))
+    @routes = {
+      "/organization" => { "organization" => { "kind" => "business", "legalBusinessName" => "Smith Farms LLC",
+                                               "dbas" => [ { "dbaName" => "Smith Farms", "dbaIsDefault" => true } ] } },
+      "/accounts" => { "accounts" => [ { "id" => "acct-1", "name" => "Mercury Checking", "accountNumber" => "123456789",
+                                         "kind" => "checking", "status" => "active", "currentBalance" => 1500.25, "availableBalance" => 1400 } ],
+                       "page" => {} },
+      "/credit" => { "accounts" => [ { "id" => "credit-1", "status" => "active", "currentBalance" => 210.5, "availableBalance" => 9789.5 } ] },
+      "/transactions" => { "transactions" => [
+        { "id" => "t-1", "accountId" => "acct-1", "amount" => -42.17, "status" => "sent", "kind" => "debitCardTransaction",
+          "counterpartyName" => "KROGER 512", "bankDescription" => "KROGER #512 SPRINGFIELD", "postedAt" => 1.day.ago.iso8601,
+          "createdAt" => 2.days.ago.iso8601 },
+        { "id" => "t-2", "accountId" => "credit-1", "amount" => -9.99, "status" => "pending", "counterpartyName" => "Netflix",
+          "createdAt" => 1.day.ago.iso8601 },
+        { "id" => "t-3", "accountId" => "acct-unknown", "amount" => 2000, "status" => "sent", "counterpartyName" => "Payroll",
+          "createdAt" => 1.day.ago.iso8601 }
+      ], "page" => {} }
+    }
+  end
+
+  test "reads the organization, accounts, credit and transactions" do
+    FakeMercury.new(@routes).install do |mercury|
+      import = MercuryImport.new(@connection).run
+      assert import.ok?, import.error
+      assert_equal 3, import.new_count
+      assert_equal "Bearer secret-token:abc123", mercury.requests.first.first["Authorization"]
+      start = mercury.requests.map(&:last).find { _1.path.end_with?("/transactions") }.query
+      assert_includes start, "start=#{Date.current.prev_month.beginning_of_month.iso8601}"
+    end
+
+    @connection.reload
+    assert_equal [ "business", "Smith Farms" ], [ @connection.organization_kind, @connection.label ]
+    checking = @connection.bank_accounts.find_by!(mercury_id: "acct-1")
+    assert_equal [ "6789", 150_025 ], [ checking.last_four, checking.current_balance_cents ]
+    assert_equal -21_050, @connection.bank_accounts.find_by!(mercury_id: "credit-1").current_balance_cents
+    assert_equal "Other Mercury account", @connection.bank_accounts.find_by!(mercury_id: "acct-unknown").name
+
+    kroger = @budget.bank_transactions.find_by!(mercury_id: "t-1")
+    assert_equal [ -4217, "KROGER 512", "sent" ], [ kroger.amount_cents, kroger.payee, kroger.status ]
+  end
+
+  test "reading again updates what changed, keeps the filing, and never duplicates" do
+    FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
+    netflix = @budget.bank_transactions.find_by!(mercury_id: "t-2")
+    netflix.file!(as: "category", category: categories(:groceries), by: users(:admin))
+
+    @routes["/transactions"]["transactions"][1].merge!("status" => "sent", "amount" => -10.99)
+    import = FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
+    assert_equal 0, import.new_count
+    netflix.reload
+    assert_equal [ "sent", -1099, categories(:groceries) ], [ netflix.status, netflix.amount_cents, netflix.category ]
+    assert_equal 3, @budget.bank_transactions.where(mercury_id: %w[t-1 t-2 t-3]).count
+  end
+
+  test "new transactions a rule matches are filed on arrival" do
+    @budget.filing_rules.create!(match: "netflix", filed_as: "category", category: categories(:groceries))
+    FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
+    assert_equal "rule", @budget.bank_transactions.find_by!(mercury_id: "t-2").filed_via
+  end
+
+  test "a refused token says so in plain words and marks the connection" do
+    import = FakeMercury.new("/organization" => 401).install { MercuryImport.new(@connection).run }
+    assert_not import.ok?
+    assert_match "didn't accept", import.error
+    assert @connection.reload.failing?
+  end
+
+  test "a personal token refused at /credit just has no credit accounts" do
+    @routes["/credit"] = 404
+    import = FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
+    assert import.ok?, import.error
+  end
+end

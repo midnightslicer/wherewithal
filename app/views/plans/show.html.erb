@@ -1,0 +1,101 @@
+<% content_for :title, "Plan" %>
+<%= render "shared/live" %>
+
+<div class="page-header">
+  <div>
+    <h1>Plan</h1>
+    <p>Fill it in from the top: what comes in, then the bills that have to be paid, then everything else around what's left.</p>
+  </div>
+</div>
+
+<div class="plan-steps">
+  <%# 1. Income %>
+  <section class="panel" aria-labelledby="income-title">
+    <h2 id="income-title"><%= icon(:download) %> 1. What comes in</h2>
+    <% if @income_sources.any? %>
+      <ul class="item-list">
+        <% @income_sources.each do |source| %>
+          <li class="item-card" id="<%= dom_id(source) %>">
+            <div class="item-main">
+              <p class="item-name"><%= link_to source.name, edit_income_source_path(source), class: "card-link", "aria-label": "Change #{source.name}" %></p>
+              <div class="item-meta"><span><%= income_source_text(source) %></span></div>
+            </div>
+            <% if source.varies? %>
+              <strong class="amount"><%= money(source.planned_cents_in(@plan.month)) %> <small>this month</small></strong>
+            <% else %>
+              <strong class="amount">≈ <%= money(source.monthly_cents) %>/mo</strong>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="empty-hint">Put in each paycheck: one check, and how often it comes. Contract or commission work? Choose “It varies” and plan on a month you can count on.</p>
+    <% end %>
+    <% if @plan.varies? %>
+      <%= render "shared/income_history", history: current_budget.income_history, pickable: false %>
+      <p class="form-hint">Income that varies: a lean month fills the plan from the top (must-pays, then percentages, then everything else, in this order) and trims what doesn't fit, for that month only.</p>
+    <% end %>
+    <div class="form-actions">
+      <%= link_to icon_label(:plus, "Add income"), new_income_source_path, class: "btn" %>
+      <span class="plan-total">
+        <% if @plan.set_by_hand %>
+          <%= @plan.month.strftime("%B") %>: <strong><%= money(@plan.income_planned_cents) %></strong>
+          <%= link_to "set by hand", edit_month_income_path(month_param(@plan.month)) %>
+        <% else %>
+          <% if @plan.varies? %>
+            <%= @plan.month.strftime("%B") %>: <strong><%= money(@plan.income_planned_cents) %></strong>
+          <% else %>
+            About <strong><%= money(@plan.income_planned_cents) %></strong> a month
+          <% end %>
+          · <%= link_to "Change #{@plan.month.strftime('%B')}", edit_month_income_path(month_param(@plan.month)) %>
+        <% end %>
+      </span>
+    </div>
+  </section>
+
+  <%# 2. Must pay %>
+  <section class="panel" aria-labelledby="must-title">
+    <h2 id="must-title"><%= icon(:shield) %> 2. Must pay</h2>
+    <p class="form-hint">The bills that aren't up for debate: rent, power, gas, internet, insurance.</p>
+    <%= render "plans/category_list", lines: @plan.must_pay, group: "must" %>
+    <div class="form-actions">
+      <%= link_to icon_label(:plus, "Add a must-pay"), new_category_path(essential: 1), class: "btn" %>
+      <span class="plan-total">After these: <strong class="<%= 'is-negative' if @plan.after_must_pay_cents.negative? %>"><%= money(@plan.after_must_pay_cents) %></strong> to plan</span>
+    </div>
+  </section>
+
+  <%# 3. Percentages %>
+  <section class="panel" aria-labelledby="percent-title">
+    <h2 id="percent-title"><%= icon(:percent) %> 3. Percentages of income</h2>
+    <p class="form-hint">Saving, giving, fun money: a share of whatever comes in.</p>
+    <%= render "plans/category_list", lines: @plan.percentages, group: "percent" %>
+    <div class="form-actions">
+      <%= link_to icon_label(:plus, "Add a percentage"), new_category_path(percent: 1), class: "btn" %>
+    </div>
+  </section>
+
+  <%# 4. Everything else %>
+  <section class="panel" aria-labelledby="else-title">
+    <h2 id="else-title"><%= icon(:tag) %> 4. Everything else</h2>
+    <p class="form-hint">Groceries, subscriptions, eating out: a set amount each month.</p>
+    <%= render "plans/category_list", lines: @plan.everything_else, group: "else" %>
+    <div class="form-actions">
+      <%= link_to icon_label(:plus, "Add a category"), new_category_path, class: "btn" %>
+    </div>
+  </section>
+</div>
+
+<div class="month-totals">
+  <div class="total"><span class="total-label">Coming in</span><strong><%= money(@plan.income_planned_cents) %></strong></div>
+  <div class="total">
+    <span class="total-label">Planned</span><strong><%= money(@plan.planned_cents) %></strong>
+    <% if @plan.trimmed_cents.positive? %><small><%= money(@plan.trimmed_cents) %> trimmed this month</small><% end %>
+  </div>
+  <div class="total">
+    <span class="total-label">Left to plan</span>
+    <strong class="<%= 'is-negative' if @plan.left_to_plan_cents.negative? %>"><%= money(@plan.left_to_plan_cents) %></strong>
+    <small><%= @plan.left_to_plan_cents.negative? ? "More planned than comes in" : (@plan.left_to_plan_cents.zero? ? "Every dollar has a job" : "Not given a job yet") %></small>
+  </div>
+</div>
+
+<p class="visually-hidden" id="plan-order-status" role="status"></p>

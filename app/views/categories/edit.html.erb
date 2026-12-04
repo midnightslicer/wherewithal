@@ -1,0 +1,10 @@
+<% content_for :title, "Change #{@category.name_was}" %>
+<h1>Change <%= @category.name_was %></h1>
+<%= render "categories/form", category: @category %>
+
+<div class="danger-zone">
+  <h2>Take it off the plan</h2>
+  <p>Transactions already filed under it keep its name in past months; new ones can't go there.</p>
+  <%= button_to "Take #{@category.name_was} off the plan", category_path(@category), method: :delete, class: "btn btn-danger",
+                form: { data: { turbo_confirm: "Take #{@category.name_was} off the plan?" } } %>
+</div>

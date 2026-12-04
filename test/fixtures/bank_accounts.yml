@@ -1,0 +1,17 @@
+smiths_checking:
+  budget: smiths
+  mercury_connection: smiths_personal
+  mercury_id: acct-smiths-checking
+  name: Checking
+  kind: checking
+  account_type: deposit
+  last_four: "4821"
+  current_balance_cents: 482317
+
+joneses_checking:
+  budget: joneses
+  mercury_connection: joneses_business
+  mercury_id: acct-joneses-checking
+  name: Operating
+  account_type: deposit
+  current_balance_cents: 999999

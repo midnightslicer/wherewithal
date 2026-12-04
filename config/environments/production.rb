@@ -56,8 +56,7 @@ Rails.application.configure do
   # as a fallback, and AppMailDelivery reads them at send time, so changes
   # apply without a restart. Links in emails use APP_URL or the URL recorded
   # during setup (see config/initializers/mailer.rb).
-  # Not ported yet: turn this on with AppMailDelivery (see AGENTS.md, Build order).
-  # config.action_mailer.delivery_method = :app_smtp
+  config.action_mailer.delivery_method = :app_smtp
   config.action_mailer.raise_delivery_errors = true
 
   # Enable locale fallbacks for I18n (makes lookups for any locale fall back to

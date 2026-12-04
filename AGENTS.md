@@ -4,7 +4,8 @@ Guide for AI assistants and humans working in this repo.
 
 ## What this is
 
-**Wherewithal**: a family budgeting app on Rails 8.1 + SQLite. Each person
+**Wherewithal**: a budgeting app for Mercury bank accounts on Rails 8.1 +
+SQLite. Each person
 has their own account; accounts join **only via invitation** (no open
 signup). Like Whereabouts, it installs on a phone from the browser (PWA)
 and sends notifications (in-page toasts, Web Push, optional email).
@@ -25,84 +26,70 @@ WebAuthn/TOTP/Web Push in `lib/`, Solid Queue/Cache/Cable, Puma behind
 Thruster, Docker + Kamal. Ruby and Node versions are pinned in
 `.ruby-version` and `.node-version` (mise).
 
-## Status: set up, not built
+## How it works
 
-What's here:
+- **Budgets.** A budget is the shared thing (a family, a couple, a
+  business). People join one by invitation; anyone invited can also start
+  budgets of their own, and switch between the ones they're on. Everyone on
+  a budget can do everything on it.
+- **Banks: Mercury only.** Each budget has any number of Mercury
+  connections (`MercuryConnection`, one read-only API token each, encrypted)
+  and through them any number of accounts (`BankAccount`; untick "In the
+  budget" to leave one out). Personal and business Mercury use the same
+  API; `/organization`'s `kind` says which.
+- **Refreshing.** `BankRefresh`: every budget is read every two hours
+  (`BankRefreshJob`, checked every 5 minutes by `config/recurring.yml`),
+  and each round allows **one** early refresh ("Refresh now"), which starts
+  the two hours again. The next automatic refresh gives the early one back.
+- **The plan.** `IncomeSource` is one check and how often it comes
+  (weekly … yearly), turned into a monthly figure. Income that varies
+  (contract work: frequency `varies`) plans on a month they can count on,
+  or on what came in the month before (`plans_on`). Any one month's income
+  can be set by hand (`MonthIncome`, the Month page's "Change"). `Category`
+  is a fixed monthly amount or a percent of income; must-pays (`essential`)
+  are planned first. `MonthPlan` does the arithmetic for a month: when
+  income varies or the month was set by hand, a lean month fills from the
+  top and trims the rest (never must-pays, never below what's spent); a
+  steady budget isn't trimmed, so over-planning shows as a shortfall.
+- **Sorting.** New transactions land in the tray on the Month page and are
+  dragged onto a category, Income or Transfer (`FilingsController`,
+  `filing_controller.js`). On a phone, tapping or holding a card opens a
+  bottom sheet of places. "Remember for next time" makes a `FilingRule`
+  (on the payee's `match_key`), which files the rest of the tray and every
+  later match on arrival.
+- **Assistant** (optional, per budget). Any OpenAI-compatible Chat
+  Completions provider (OpenRouter by default, OpenAI, a local Ollama or LM
+  Studio…), chosen on the Assistant page with the budget's own key. It
+  answers questions and changes the budget through `Assistant::Toolbox`
+  (file transactions, categories, income, rules), only this budget, only
+  while it's turned on. It can also sort new transactions after each
+  refresh (`AssistantSortJob`). Bank text is passed to it as data, never
+  as instructions.
+- **Notifications** (`BudgetAlerts` → `Notifier`): new transactions to
+  sort, a category over its plan (once per category per month), a bank
+  connection that stopped working (at most daily), and changes by others.
 
-- The Rails skeleton, with Whereabouts' production setup: `Dockerfile`,
-  `entrypoint.sh` (generates `storage/.secret_key_base` on first boot),
-  `compose.yml`, `config/deploy.yml` + `deploy.test.yml` (every server value
-  from env, `.env.kamal.example`), `config/application.rb` (encryption keys
-  derived from `SECRET_KEY_BASE`), `FORCE_SSL` / `APP_URL` / `APP_HOSTS` in
-  production, CSP, Solid Queue/Cache/Cable schemas, `bin/ci`.
-- Hearth's front end: `app/assets/stylesheets/application.css` is
-  `hearth.css`; `IconsHelper` (Whereabouts' set plus `wallet`, `link`,
-  `grip`), `ThemeHelper` + `ColorTheme`, `ApplicationHelper` (`app_name`,
-  `contrast_color`, `initials`, `money`, `possessive`, `nav_pages`), the
-  layout with nav, toasts and tab bar, and the generic Stimulus controllers
-  (`menu`, `toast`, `tab_bar`, `clipboard`, `color_picker`, `keep_draft`,
-  `autosubmit`, `celebrate`) plus `lib/oklch.js`, `lib/push.js`,
-  `lib/webauthn.js`.
-- `lib/`: `Totp`, `QrCode`, `WebAuthn::*` and `WebPush::*`, copied from
-  Whereabouts with their tests in `test/lib` and the software passkey in
-  `test/support/fake_authenticator.rb`.
-- The app icon (`public/icon.svg`, the Lucide wallet glyph on the default
-  accent) and its PNGs; Whereabouts' error pages; `robots.txt` disallows all.
-- A placeholder home page (`HomeController#show`) so the shell can be seen.
+## Mercury facts we rely on
 
-## Build order
-
-Port each piece from the sibling named, rename its nouns, and keep its
-tests. Update this file as each lands (move it into "Where things live").
-
-1. **Accounts and sign-in** (Hearth `rails/`, Wishlists): `User` with
-   Devise (`:registerable` off), `color`, `admin`, TOTP fields,
-   `webauthn_id`, `session_token`; `Passkey`; `users/*` and `account/*`
-   controllers and views; `concerns/account_signup.rb`; the account menu
-   in `layouts/_nav`; rate limits; `config/initializers/active_storage.rb`
-   if photos come along.
-2. **Settings, setup and invitations** (Whereabouts): `Setting`,
-   `AppSettings` (then `app_name` comes from it), `/setup` behind the setup
-   code (`config/initializers/setup_code.rb`, `lib/tasks/setup.rake`),
-   `Invitation`, mail (`config/initializers/mailer.rb`, `AppMailDelivery`;
-   then turn `:app_smtp` back on in `config/environments/production.rb`),
-   Admin, and `Backup` with restore.
-3. **Installable app** (Whereabouts): `PwaController` (manifest built from
-   `AppSettings`, `theme_color` following the person's theme), the service
-   worker, `public/offline.html`, `icon-maskable-512.png` and `badge-96.png`,
-   and the manifest / apple-mobile-web-app metas in the layout.
-4. **Notifications** (Whereabouts): `Notifier.notify` as the only way to
-   tell someone something; `PushSubscription`, `PushKeys`, `SendPushJob`,
-   `PushSubscriptionsController` (including `/push_subscriptions/renew`);
-   `NotificationPreference` (per-category push/email), quiet hours and
-   pause; `NotificationMailer` with one-click unsubscribe; the
-   `/account/notifications` page and the `push`, `push-sync`, `push-nudge`
-   controllers; `lib/tasks/push.rake`; `FakePushService` in the test
-   helper; Action Cable stream authorisation for the toast stream.
-   Scheduled reminders (bills due, say) follow `ReminderJob` and
-   `ReminderSent.claim`.
-5. **The budget itself.** Not designed yet: agree the nouns and the first
-   pages with the owner before building.
-
-## Decisions to make before step 5
-
-- What a family is called here (Whereabouts: household; Wishlists:
-  space). Keep one word per idea.
-- The budget model: envelopes, categories with monthly limits, accounts
-  and transactions, shared vs personal money, how entries get in (typed,
-  CSV import like Wishlists' `WishImport`).
-- What deserves a notification (and which are urgent enough to break
-  quiet hours).
-- The one rule (below), confirmed.
+Only documented endpoints, read-only, on `https://api.mercury.com/api/v1`
+(sandbox: `api-sandbox.mercury.com`), `Authorization: Bearer
+secret-token:…`: `GET /organization`, `GET /accounts`, `GET /credit` (a
+personal token may be refused there; that just means no credit accounts),
+and `GET /transactions?start=…&order=asc` in pages of 500 via
+`page.nextPage` / `start_after`. Amounts are dollars as JSON numbers (we
+store cents). Mercury doesn't publish rate limits for these, hence the
+two-hour schedule and one early refresh; a 429 is reported and retried at
+the next round. Never add an endpoint without finding it in Mercury's API
+reference first.
 
 ## The one rule
 
-Proposed, to confirm: **one family's money is only ever seen by that
-family.** No page, email, push, export, backup listing or log line may
-show amounts, payees or notes to anyone outside it; the admin sees who is
-in each family, never their money. Add an integration test that signs in
-as an admin of another family and checks every page for it, and name it
-here.
+**One budget's money is only ever seen by the people on it.** No page,
+email, push, export, admin page or log line shows amounts, payees or notes
+to anyone else; admins see who is on each budget, never its money; the
+assistant only reaches its own budget. Other budgets' things are 404s.
+`test/integration/budget_scoping_test.rb` checks it (as an admin who isn't
+on the other budget).
 
 ## Hearth rules (don't break these)
 
@@ -128,7 +115,7 @@ here.
 - **Accounts by invitation only** (Devise `:registerable` off). First run is
   `/setup` behind a setup code. Passkeys first, passwords, optional TOTP
   with recovery codes. Never sign anyone in before the two-step check.
-- **Scope everything** to the current family; other families' things are
+- **Scope everything** to the current budget; other budgets' things are
   404s, never 403s. Never interpolate user text into HTML strings.
 - **Private**: `noindex`, `robots.txt` disallows all,
   `referrer same-origin`, outbound links `rel=noreferrer`. Email only for
@@ -140,23 +127,37 @@ here.
 
 ## Where things live
 
+- `app/models/mercury/client.rb` (HTTP, `transport` for tests),
+  `mercury_import.rb` (one connection), `bank_refresh.rb` (the schedule),
+  `budget_alerts.rb` (what people hear afterwards).
+- `month_plan.rb`, `category.rb`, `income_source.rb`, `money.rb` (parsing
+  and formatting cents), `bank_transaction.rb` (`file!`, `match_key`),
+  `filing_rule.rb`.
+- `app/models/assistant*.rb` and `app/models/assistant/`: `ChatCompletions`
+  (the provider, `transport` for tests), `Run` (the tool loop), `Toolbox`,
+  `Chat` (one thread per person per budget), `Sorter`.
+- Pages: `home/show` (Month: tray, totals, envelopes, phone sheet),
+  `plans/show`, `bank_transactions/*` (Activity), `filing_rules/index`,
+  `mercury_connections/index` (Banks), `budgets/show`, `assistants/show`.
 - `app/assets/stylesheets/application.css`: all styling (Hearth). No build
   step; Propshaft fingerprints it at serve time.
-- `app/javascript/`: `application.js` (Turbo morph-into-preview, `tz` and
-  `scheme` cookies, service worker registration on pages that link a
-  manifest); Stimulus controllers registered by hand in
-  `controllers/index.js` (esbuild, no import map).
-- `app/helpers/`: `IconsHelper` (`icon`, `icon_label`, `flash_message`),
-  `ThemeHelper` (`theme_tokens_tag`, `theme_surface`), `ApplicationHelper`.
-- `app/models/color_theme.rb`: personal colour theming in OKLCH.
+- `app/javascript/`: `application.js`; Stimulus controllers registered by
+  hand in `controllers/index.js` (esbuild, no import map). `filing` is the
+  tray's drag, tap and keyboard filing; `sortable` (from Wishlists) orders
+  categories on the Plan page.
+- `app/helpers/`: `IconsHelper`, `ThemeHelper`, `ApplicationHelper`,
+  `BudgetHelper` (refresh wording, plan text, filing choices).
 - `lib/`: dependency-free security and push code, tested in `test/lib`.
   There are no auth or push gems beyond Devise; keep it that way.
+- `lib/tasks/demo.rake`: `bin/rails demo:load` fills a development
+  database with a demo budget (no Mercury needed).
 
 ## Running locally
 
 ```sh
 bin/setup                   # gems, npm, database, then bin/dev
 bin/dev                     # esbuild --watch + rails server on :3000
+bin/rails demo:load         # a demo budget: demo@example.com / demo-password-123
 ```
 
 `DEV_HOSTS` (comma separated) lets a phone on your network or tailnet reach
@@ -170,6 +171,10 @@ bin/ci                      # rubocop, bundler-audit, npm audit, brakeman, tests
 docker compose up --build   # smoke test of the production image
 ```
 
+Tests never reach the network: `FakeMercury` (`Mercury::Client.transport`)
+and `FakeChatCompletions` (`Assistant::ChatCompletions.transport`) in
+`test/support` answer instead, like `FakePushService` for pushes.
+
 Before calling a page done, check it in light and dark, on a phone at
 390px, with reduced motion, keyboard only, and on plain-http LAN
 (passwords only).
@@ -179,7 +184,10 @@ Before calling a page done, check it in light and dark, on a phone at
 - SQLite + one container: run a single app instance.
 - `SECRET_KEY_BASE` (or `storage/.secret_key_base`) must persist: it signs
   sessions and derives the encryption keys.
-- `config/environments/production.rb` has mail delivery commented out until
-  `AppMailDelivery` is ported (Build order, step 2).
+- `db/migrate` was edited in place before the first release; a fresh
+  `db:migrate` loads `db/schema.rb` if it exists, so after changing a
+  migration delete `schema.rb` (or run `db:migrate:reset`) to regenerate it.
+- In YAML fixtures, quote text with `#` in it ("Kroger #512"), or the rest
+  is a comment.
 - Use the Ruby from `.ruby-version` (`mise exec -- bin/rails …`); the
   system Ruby is older.

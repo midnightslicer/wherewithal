@@ -1,0 +1,7 @@
+<% content_for :title, "Join #{@invitation.budget&.name || app_name}" %>
+<h1>You already have an account</h1>
+<p class="page-intro">
+  <strong><%= @invitation.email %></strong> is already registered here. Sign in and you'll come straight back
+  to <%= @invitation.own_budget? ? "start your budget" : safe_join(["join ", tag.strong(@invitation.budget.name)]) %>.
+</p>
+<%= link_to "Sign in", new_user_session_path, class: "btn btn-primary" %>

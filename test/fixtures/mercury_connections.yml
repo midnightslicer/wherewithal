@@ -1,0 +1,15 @@
+smiths_personal:
+  budget: smiths
+  added_by: admin
+  name: Personal
+  api_token: secret-token:smiths
+  environment: production
+  organization_kind: personal
+  organization_name: Personal
+
+joneses_business:
+  budget: joneses
+  added_by: outsider
+  name: Business
+  api_token: secret-token:joneses
+  environment: production

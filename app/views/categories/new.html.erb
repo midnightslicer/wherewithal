@@ -1,0 +1,3 @@
+<% content_for :title, "Add a category" %>
+<h1><%= @category.essential? ? "Add a must-pay" : (@category.percent? ? "Add a percentage" : "Add a category") %></h1>
+<%= render "categories/form", category: @category %>

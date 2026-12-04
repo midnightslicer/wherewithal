@@ -1,0 +1,33 @@
+kroger:
+  budget: smiths
+  bank_account: smiths_checking
+  mercury_id: txn-kroger
+  amount_cents: -12345
+  status: sent
+  counterparty_name: "Kroger #512"
+  occurred_at: <%= Time.current.beginning_of_month.change(hour: 12).to_fs(:db) %>
+  occurred_on: <%= Date.current.beginning_of_month %>
+
+rent_paid:
+  budget: smiths
+  bank_account: smiths_checking
+  mercury_id: txn-rent
+  amount_cents: -165000
+  status: sent
+  counterparty_name: Oak Street Apartments
+  occurred_at: <%= Time.current.beginning_of_month.change(hour: 12).to_fs(:db) %>
+  occurred_on: <%= Date.current.beginning_of_month %>
+  filed_as: category
+  category: rent
+  filed_via: person
+  filed_by: admin
+
+joneses_secret:
+  budget: joneses
+  bank_account: joneses_checking
+  mercury_id: txn-joneses
+  amount_cents: -777777
+  status: sent
+  counterparty_name: Jones Secret Vendor
+  occurred_at: <%= Time.current.beginning_of_month.change(hour: 12).to_fs(:db) %>
+  occurred_on: <%= Date.current.beginning_of_month %>

@@ -1,0 +1,16 @@
+<% content_for :title, "Start another budget" %>
+<h1>Start another budget</h1>
+<p class="page-intro">For a business, say, or anything you want kept apart. You'll be the only one on it until you invite someone, and you switch between budgets from the menu.</p>
+<%= render "shared/form_errors", object: @budget %>
+<div class="form-card">
+  <%= form_with model: @budget, url: budget_path do |f| %>
+    <div class="form-field">
+      <%= f.label :name, "Name" %>
+      <%= f.text_field :name, required: true, maxlength: 80, autofocus: true, placeholder: "e.g. Side business" %>
+    </div>
+    <div class="form-actions">
+      <%= f.submit "Start it", class: "btn btn-primary" %>
+      <%= link_to "Never mind", current_budget ? root_path : account_root_path, class: "btn btn-quiet" %>
+    </div>
+  <% end %>
+</div>

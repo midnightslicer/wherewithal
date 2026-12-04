@@ -1,0 +1,14 @@
+<% content_for :title, "Invitation" %>
+<h1>Invitation to <%= current_budget.name %></h1>
+<% if @join_url %>
+  <p class="page-intro">Send them this link. It works once, until <%= l(@invitation.expires_at.to_date, format: :long) %>. It won't be shown again.</p>
+  <div class="copy-field" data-controller="clipboard">
+    <input type="text" readonly value="<%= @join_url %>" data-clipboard-target="source" aria-label="Invitation link">
+    <button type="button" class="btn" data-action="clipboard#copy" data-clipboard-target="button">Copy</button>
+  </div>
+<% else %>
+  <p class="page-intro">The link was only shown when it was made. If it's lost, take this invitation back and make a new one.</p>
+<% end %>
+<div class="form-actions">
+  <%= link_to "Done", budget_path, class: "btn btn-primary" %>
+</div>

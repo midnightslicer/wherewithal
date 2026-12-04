@@ -1,10 +1,52 @@
-<%# The brand is the way home (on a phone, so is the tab bar's first page).
-    The account menu (avatar, Your account, Admin, Sign out) arrives with
-    sign-in: copy it from Hearth's rails/views/layouts/_nav.html.erb. %>
-<%= link_to root_path, class: "nav-brand", "aria-current": ("page" if current_page?(root_path)) do %><%= icon(:wallet) %><span><%= app_name %></span><% end %>
-<%# On a phone these move to the tab bar along the bottom (layouts/_tab_bar). %>
-<div class="nav-links">
-  <% nav_pages.drop(1).each do |label, icon_name, path, current| %>
-    <%= link_to icon_label(icon_name, label), path, "aria-current": ("page" if current) %>
+<%# The brand is the way to this month (on a phone, so is the tab bar's Month). %>
+<%= link_to (user_signed_in? ? root_path : new_user_session_path), class: "nav-brand", title: ("This month" if user_signed_in?),
+            "aria-current": ("page" if user_signed_in? && current_page?(root_path)) do %><%= icon(:wallet) %><span><%= app_name %></span><% end %>
+<% if current_user %>
+  <%# On a phone these move to the tab bar along the bottom (layouts/_tab_bar). %>
+  <div class="nav-links">
+    <% nav_pages.drop(1).each do |label, icon_name, path, current| %>
+      <%= link_to icon_label(icon_name, label), path, "aria-current": ("page" if current) %>
+    <% end %>
+  </div>
+  <% budgets = current_user.budgets.order(:name).to_a %>
+  <% if budgets.size > 1 %>
+    <%= form_with url: switch_budget_path, method: :post, class: "budget-switch", data: { controller: "autosubmit" } do |f| %>
+      <%= f.label :budget_id, "Budget", class: "visually-hidden" %>
+      <%= f.select :budget_id, options_from_collection_for_select(budgets, :id, :name, current_budget&.id), {}, data: { action: "change->autosubmit#submit" } %>
+    <% end %>
   <% end %>
-</div>
+  <%# Your photo (or initials) is the way into your account: a <details>
+      menu, so it opens without JS; the menu controller closes it on an
+      outside click or Escape. %>
+  <div class="nav-user">
+    <details class="user-menu" data-controller="menu" data-action="click@document->menu#outside keydown.esc@document->menu#close">
+      <summary class="user-menu-button" title="<%= current_user.display_name %>"
+               <%= "aria-current=page" if request.path.start_with?("/account", "/admin", "/budget", "/assistant") %>>
+        <span class="person-avatar nav-avatar" aria-hidden="true"
+              style="--user-color: <%= current_user.color %>; --user-fg: <%= contrast_color(current_user.color) %>"><%= avatar_content(current_user) %></span>
+        <span class="visually-hidden">Account menu for <%= current_user.display_name %></span>
+        <%= icon(:chevron_down) %>
+      </summary>
+      <div class="user-menu-panel">
+        <div class="user-menu-header">
+          <strong><%= current_user.full_name %></strong>
+          <% if current_budget %><small><%= current_budget.name %></small><% end %>
+        </div>
+        <% if current_budget %>
+          <%= link_to icon_label(:users, "Budget & people"), budget_path %>
+          <%# Banks are set up once and rarely visited, so they live here, not in the tab bar. %>
+          <%= link_to icon_label(:landmark, "Banks"), bank_accounts_path %>
+          <%# Always there: if it isn't set up, the page is where to set it up. %>
+          <%= link_to icon_label(:sparkles, "Assistant"), assistant_path %>
+        <% end %>
+        <%= link_to icon_label(:plus, "Start another budget"), new_budget_path %>
+        <%= link_to icon_label(:user, "Your account"), account_root_path %>
+        <%= link_to icon_label(:bell, "Notifications"), account_notifications_path %>
+        <% if current_user.admin? %>
+          <%= link_to icon_label(:shield, "Admin"), admin_root_path %>
+        <% end %>
+        <%= button_to destroy_user_session_path, method: :delete do %><%= icon_label(:log_out, "Sign out") %><% end %>
+      </div>
+    </details>
+  </div>
+<% end %>

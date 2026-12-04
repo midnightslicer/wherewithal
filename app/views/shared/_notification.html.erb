@@ -1,0 +1,18 @@
+<%# One in-page notification, appended into #notifications by Notifier while
+    the app is open; the toast controller dismisses it after a while.
+    Locals: title (budget name), body, tag, path (optional), alert (may also
+    show as a system notification where push isn't available). %>
+<div class="flash toast" role="status" data-controller="toast" data-tag="<%= tag %>"
+     data-toast-alert-value="<%= local_assigns[:alert] ? "true" : "false" %>" data-toast-title-value="<%= title %>"
+     data-toast-body-value="<%= body %>" data-toast-path-value="<%= local_assigns[:path] %>"
+     data-action="mouseenter->toast#hold mouseleave->toast#start focusin->toast#hold focusout->toast#start">
+  <%= icon(:bell) %>
+  <div class="toast-body">
+    <% if title.present? %><small><%= title %></small><% end %>
+    <span><%= body %></span>
+  </div>
+  <% if local_assigns[:path].present? %>
+    <%= link_to "Open", path, class: "btn btn-small" %>
+  <% end %>
+  <button type="button" class="btn btn-quiet btn-icon" data-action="toast#dismiss" aria-label="Dismiss"><%= icon(:x) %></button>
+</div>

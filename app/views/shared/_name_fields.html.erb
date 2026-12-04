@@ -1,0 +1,14 @@
+<%# First and last name, side by side. Most places show just the first;
+    the last tells people apart where that matters (User#full_name).
+    Locals: form, example (a first name for the placeholder). %>
+<div class="form-row is-even">
+  <div class="form-field">
+    <%= form.label :first_name, "First name" %>
+    <%= form.text_field :first_name, placeholder: "e.g. #{example}", required: true, maxlength: 60, autocomplete: "given-name" %>
+  </div>
+  <div class="form-field">
+    <%= form.label :last_name, "Last name" %>
+    <%= form.text_field :last_name, maxlength: 60, autocomplete: "family-name", "aria-describedby": "last-name-hint" %>
+  </div>
+</div>
+<p class="form-hint name-hint" id="last-name-hint">Last name is optional. Most places show just your first name.</p>

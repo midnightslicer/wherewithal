@@ -1,0 +1,321 @@
+# This file is auto-generated from the current state of the database. Instead
+# of editing this file, please use the migrations feature of Active Record to
+# incrementally modify your database, and then regenerate this schema definition.
+#
+# This file is the source Rails uses to define your schema when running `bin/rails
+# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to
+# be faster and is potentially less error prone than running all of your
+# migrations from scratch. Old migrations may fail to apply correctly if those
+# migrations use external dependencies or application code.
+#
+# It's strongly recommended that you check this file into your version control system.
+
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_000200) do
+  create_table "active_storage_attachments", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
+    t.bigint "blob_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
+    t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
+  end
+
+  create_table "active_storage_blobs", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "filename", null: false
+    t.string "content_type"
+    t.text "metadata"
+    t.string "service_name", null: false
+    t.bigint "byte_size", null: false
+    t.string "checksum"
+    t.datetime "created_at", null: false
+    t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
+  end
+
+  create_table "active_storage_variant_records", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.string "variation_digest", null: false
+    t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "alerts_sent", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.string "key", null: false
+    t.datetime "created_at", null: false
+    t.index ["budget_id", "key"], name: "index_alerts_sent_on_budget_id_and_key", unique: true
+  end
+
+  create_table "assistant_messages", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.integer "user_id", null: false
+    t.string "role", null: false
+    t.json "content", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_id", "user_id", "id"], name: "index_assistant_messages_on_budget_id_and_user_id_and_id"
+  end
+
+  create_table "bank_accounts", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.integer "mercury_connection_id", null: false
+    t.string "mercury_id", null: false
+    t.string "name", null: false
+    t.string "nickname"
+    t.string "kind"
+    t.string "account_type", default: "deposit", null: false
+    t.string "status"
+    t.string "last_four"
+    t.integer "current_balance_cents"
+    t.integer "available_balance_cents"
+    t.boolean "included", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_id"], name: "index_bank_accounts_on_budget_id"
+    t.index ["mercury_connection_id", "mercury_id"], name: "index_bank_accounts_on_mercury_connection_id_and_mercury_id", unique: true
+    t.index ["mercury_connection_id"], name: "index_bank_accounts_on_mercury_connection_id"
+  end
+
+  create_table "bank_transactions", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.integer "bank_account_id", null: false
+    t.string "mercury_id", null: false
+    t.integer "amount_cents", null: false
+    t.string "status", null: false
+    t.string "kind"
+    t.string "counterparty_name"
+    t.string "bank_description"
+    t.string "note"
+    t.string "mercury_category"
+    t.datetime "occurred_at", null: false
+    t.date "occurred_on", null: false
+    t.datetime "posted_at"
+    t.string "filed_as"
+    t.integer "category_id"
+    t.integer "filed_by_id"
+    t.string "filed_via"
+    t.datetime "filed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bank_account_id"], name: "index_bank_transactions_on_bank_account_id"
+    t.index ["budget_id", "filed_as", "occurred_on"], name: "idx_on_budget_id_filed_as_occurred_on_2cba989810"
+    t.index ["budget_id", "mercury_id"], name: "index_bank_transactions_on_budget_id_and_mercury_id", unique: true
+    t.index ["budget_id", "occurred_on"], name: "index_bank_transactions_on_budget_id_and_occurred_on"
+    t.index ["category_id"], name: "index_bank_transactions_on_category_id"
+    t.index ["filed_by_id"], name: "index_bank_transactions_on_filed_by_id"
+  end
+
+  create_table "budget_memberships", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "budget_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_id"], name: "index_budget_memberships_on_budget_id"
+    t.index ["user_id", "budget_id"], name: "index_budget_memberships_on_user_id_and_budget_id", unique: true
+    t.index ["user_id"], name: "index_budget_memberships_on_user_id"
+  end
+
+  create_table "budgets", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "time_zone"
+    t.datetime "synced_at"
+    t.datetime "sync_started_at"
+    t.boolean "manual_refresh_available", default: true, null: false
+    t.string "sync_error"
+    t.string "assistant_base_url"
+    t.text "assistant_api_key"
+    t.string "assistant_model"
+    t.boolean "assistant_enabled", default: false, null: false
+    t.boolean "assistant_sorts_new", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "categories", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.string "name", null: false
+    t.boolean "essential", default: false, null: false
+    t.string "plan_type", default: "amount", null: false
+    t.integer "amount_cents", default: 0, null: false
+    t.integer "percent_bps", default: 0, null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_id", "position"], name: "index_categories_on_budget_id_and_position"
+    t.index ["budget_id"], name: "index_categories_on_budget_id"
+  end
+
+  create_table "filing_rules", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.string "match", null: false
+    t.string "filed_as", null: false
+    t.integer "category_id"
+    t.integer "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_id", "match"], name: "index_filing_rules_on_budget_id_and_match", unique: true
+    t.index ["category_id"], name: "index_filing_rules_on_category_id"
+    t.index ["created_by_id"], name: "index_filing_rules_on_created_by_id"
+  end
+
+  create_table "income_sources", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.string "name", null: false
+    t.integer "amount_cents", null: false
+    t.string "frequency", default: "monthly", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "plans_on", default: "amount", null: false
+    t.index ["budget_id"], name: "index_income_sources_on_budget_id"
+  end
+
+  create_table "invitations", force: :cascade do |t|
+    t.integer "budget_id"
+    t.integer "invited_by_id"
+    t.string "email"
+    t.string "note"
+    t.string "token", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "accepted_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_id"], name: "index_invitations_on_budget_id"
+    t.index ["email"], name: "index_invitations_on_email"
+    t.index ["invited_by_id"], name: "index_invitations_on_invited_by_id"
+    t.index ["token"], name: "index_invitations_on_token", unique: true
+  end
+
+  create_table "mercury_connections", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.integer "added_by_id"
+    t.string "name", null: false
+    t.text "api_token"
+    t.string "environment", default: "production", null: false
+    t.string "organization_kind"
+    t.string "organization_name"
+    t.datetime "synced_at"
+    t.string "last_error"
+    t.datetime "failed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["added_by_id"], name: "index_mercury_connections_on_added_by_id"
+    t.index ["budget_id"], name: "index_mercury_connections_on_budget_id"
+  end
+
+  create_table "month_incomes", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.date "month", null: false
+    t.integer "amount_cents", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_id", "month"], name: "index_month_incomes_on_budget_id_and_month", unique: true
+    t.index ["budget_id"], name: "index_month_incomes_on_budget_id"
+  end
+
+  create_table "notification_preferences", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "category", null: false
+    t.boolean "push", null: false
+    t.boolean "email", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "category"], name: "index_notification_preferences_on_user_id_and_category", unique: true
+  end
+
+  create_table "passkeys", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "external_id", null: false
+    t.binary "public_key", null: false
+    t.integer "algorithm", null: false
+    t.integer "sign_count", default: 0, null: false
+    t.string "transports"
+    t.boolean "backed_up", default: false, null: false
+    t.string "name", null: false
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_passkeys_on_external_id", unique: true
+    t.index ["user_id"], name: "index_passkeys_on_user_id"
+  end
+
+  create_table "push_subscriptions", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.text "endpoint", null: false
+    t.text "p256dh", null: false
+    t.text "auth", null: false
+    t.string "user_agent"
+    t.datetime "last_used_at"
+    t.string "last_error"
+    t.datetime "failed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["endpoint"], name: "index_push_subscriptions_on_endpoint", unique: true
+    t.index ["user_id"], name: "index_push_subscriptions_on_user_id"
+  end
+
+  create_table "settings", force: :cascade do |t|
+    t.string "key", null: false
+    t.text "value"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_settings_on_key", unique: true
+  end
+
+  create_table "users", force: :cascade do |t|
+    t.string "email", default: "", null: false
+    t.string "encrypted_password", default: "", null: false
+    t.string "reset_password_token"
+    t.datetime "reset_password_sent_at"
+    t.datetime "remember_created_at"
+    t.string "remember_token"
+    t.string "first_name"
+    t.string "color", default: "#6366f1", null: false
+    t.boolean "admin", default: false, null: false
+    t.text "otp_secret"
+    t.datetime "otp_enabled_at"
+    t.integer "otp_last_used_step"
+    t.text "otp_recovery_codes"
+    t.string "webauthn_id"
+    t.string "session_token"
+    t.integer "quiet_hours_start"
+    t.integer "quiet_hours_end"
+    t.datetime "notifications_paused_until"
+    t.string "last_seen_version"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "last_name"
+    t.index ["admin"], name: "index_users_on_admin"
+    t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
+    t.index ["webauthn_id"], name: "index_users_on_webauthn_id", unique: true
+  end
+
+  add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "alerts_sent", "budgets", on_delete: :cascade
+  add_foreign_key "assistant_messages", "budgets"
+  add_foreign_key "assistant_messages", "users"
+  add_foreign_key "bank_accounts", "budgets"
+  add_foreign_key "bank_accounts", "mercury_connections"
+  add_foreign_key "bank_transactions", "bank_accounts"
+  add_foreign_key "bank_transactions", "budgets"
+  add_foreign_key "bank_transactions", "categories", on_delete: :nullify
+  add_foreign_key "bank_transactions", "users", column: "filed_by_id", on_delete: :nullify
+  add_foreign_key "budget_memberships", "budgets"
+  add_foreign_key "budget_memberships", "users"
+  add_foreign_key "categories", "budgets"
+  add_foreign_key "filing_rules", "budgets"
+  add_foreign_key "filing_rules", "categories", on_delete: :cascade
+  add_foreign_key "filing_rules", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "income_sources", "budgets"
+  add_foreign_key "invitations", "budgets"
+  add_foreign_key "invitations", "users", column: "invited_by_id"
+  add_foreign_key "mercury_connections", "budgets"
+  add_foreign_key "mercury_connections", "users", column: "added_by_id", on_delete: :nullify
+  add_foreign_key "month_incomes", "budgets"
+  add_foreign_key "notification_preferences", "users"
+  add_foreign_key "passkeys", "users"
+  add_foreign_key "push_subscriptions", "users"
+end

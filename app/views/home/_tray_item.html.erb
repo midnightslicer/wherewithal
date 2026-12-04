@@ -1,0 +1,25 @@
+<%# One transaction waiting to be filed. %>
+<li class="item-card tray-item<%= ' is-pending' if transaction.pending? %>" id="<%= dom_id(transaction) %>"
+    data-filing-target="item" data-url="<%= transaction_filing_path(transaction) %>"
+    data-action="pointerdown->filing#press click->filing#tap">
+  <button type="button" class="sort-handle" aria-label="Pick up <%= transaction.payee %>"
+          data-action="keydown->filing#key click->filing#pick"><%= icon(:grip) %></button>
+  <div class="item-main">
+    <p class="item-name"><%= transaction.payee %></p>
+    <div class="item-meta">
+      <span><%= l(transaction.occurred_on, format: :short) %></span>
+      <% if transaction.bank_account %><span><%= transaction.bank_account.label %></span><% end %>
+      <% if transaction.pending? %><span class="status-chip status-in_progress">Pending</span><% end %>
+    </div>
+  </div>
+  <%= signed_money(transaction.amount_cents) %>
+  <details class="file-menu">
+    <summary class="btn btn-quiet btn-small">File</summary>
+    <%= form_with url: transaction_filing_path(transaction), method: :post, class: "file-menu-form" do |f| %>
+      <%= f.label :to, "File #{transaction.payee} under", for: "to_#{transaction.id}" %>
+      <%= f.select :to, filing_choices(categories), {}, id: "to_#{transaction.id}" %>
+      <label class="inline-check"><%= f.check_box :remember, { checked: true }, "1", "0" %> Remember for next time</label>
+      <%= f.submit "File it", class: "btn btn-primary btn-small" %>
+    <% end %>
+  </details>
+</li>

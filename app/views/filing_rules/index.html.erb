@@ -1,0 +1,35 @@
+<% content_for :title, "Rules" %>
+<div class="page-header">
+  <div>
+    <h1>Rules</h1>
+    <p>Where <%= current_budget.name %> files things by itself. A rule is made whenever someone files a transaction with “Remember” ticked.</p>
+  </div>
+  <div class="header-actions"><%= link_to "Back to Activity", bank_transactions_path, class: "btn btn-quiet" %></div>
+</div>
+
+<% if @rules.any? %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>From</th><th>Goes to</th><th>Made by</th><th></th></tr></thead>
+      <tbody>
+        <% @rules.each do |rule| %>
+          <tr id="<%= dom_id(rule) %>">
+            <td><%= rule.match %></td>
+            <td><%= rule.label %></td>
+            <td><%= rule.created_by&.display_name || "The assistant" %></td>
+            <td class="table-actions">
+              <%= button_to "Forget", filing_rule_path(rule), method: :delete, class: "btn btn-quiet btn-small" %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <p class="form-hint">Forgetting a rule leaves what it already filed where it is.</p>
+<% else %>
+  <div class="empty-state">
+    <span class="banner-icon"><%= icon(:repeat) %></span>
+    <h2>No rules yet</h2>
+    <p>File a transaction with “Remember” ticked and later ones from the same place go there by themselves.</p>
+  </div>
+<% end %>

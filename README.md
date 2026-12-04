@@ -1,8 +1,25 @@
 # Wherewithal
 
-A small, private budgeting app for a family, run on your own server.
-Everyone gets an account (invite-only, no open signup), it installs on a
-phone from the browser, and it can send notifications.
+A small, private budgeting app for Mercury bank accounts (personal or
+business), run on your own server. Everyone gets an account
+(invite-only, no open signup); several people can share a budget, and
+anyone can start their own. It installs on a phone from the browser and
+sends notifications.
+
+- Connect any number of Mercury accounts with read-only API tokens. They
+  refresh every two hours, with one early refresh per round.
+- Plan the month from your income (one check and how often it comes):
+  must-pays first, then percentages, then everything else.
+- Contract or commission income? Choose "It varies" and plan on a month
+  you can count on, or on what came in the month before. Lean months trim
+  the plan from the bottom, extra income is one tap to plan on, and any
+  month can be set by hand.
+- New transactions wait in a tray; drag each onto where it goes (or tap it
+  on a phone). Tick "Remember" and later ones from the same place file
+  themselves.
+- Optional assistant: bring your own AI from any OpenAI-compatible
+  provider (OpenRouter, OpenAI, Ollama, LM Studio…), set per budget. It can
+  answer questions, sort the tray and change the plan when asked.
 
 It is the third app in the **Hearth** family, after
 [Whereabouts](https://github.com/midnightslicer/whereabouts) (a family
@@ -10,11 +27,6 @@ status board) and [Wishlists](https://github.com/midnightslicer/wishlists)
 (family wishlists that keep the surprise), and looks, talks and ships the
 same way. The design system is
 [Hearth](https://github.com/midnightslicer/hearth).
-
-> **Status: just set up.** The Rails app, the Hearth look, the deploy
-> setup and the dependency-free security and push libraries are in place.
-> Sign-in, setup, invitations, the installable app, notifications and the
-> budget itself are still to be built; `AGENTS.md` has the order.
 
 Built with Rails 8.1 and SQLite. Styling is plain CSS. Ships as one Docker
 container; deploy it with Docker Compose or Kamal.
@@ -26,6 +38,7 @@ Needs the Ruby in `.ruby-version` and the Node in `.node-version`.
 ```sh
 bin/setup                 # gems, npm packages, database, then bin/dev
 bin/dev                   # JS watcher + rails server on http://localhost:3000
+bin/rails demo:load       # a demo budget: demo@example.com / demo-password-123
 bin/rails test
 bin/ci                    # rubocop, audits, brakeman, tests, seeds
 ```

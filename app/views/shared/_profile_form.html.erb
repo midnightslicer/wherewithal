@@ -1,0 +1,16 @@
+<%# The profile form: photo, name, colour (ProfileUpdate). Locals: user, url. %>
+  <div class="form-card">
+    <%= form_with model: user, url: url, method: :patch do |f| %>
+      <%= render "shared/photo_picker", form: f, attribute: :avatar, preview: avatar_content(user), autosave: true,
+                 style: "--user-color: #{user.color}; --user-fg: #{contrast_color(user.color)}",
+                 hint: "You can crop it before it saves. It's shrunk on your device first, so big photos are fine. Without one, your initials show." %>
+      <%= render "shared/name_fields", form: f, example: "Sam" %>
+      <fieldset class="form-field">
+        <legend>Color</legend>
+        <%= render "shared/color_picker", form: f %>
+      </fieldset>
+      <div class="form-actions">
+        <%= f.button type: "submit", class: "btn btn-primary" do %><%= icon_label(:save, "Save profile") %><% end %>
+      </div>
+    <% end %>
+  </div>

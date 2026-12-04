@@ -26,3 +26,42 @@ application.register("tab-bar", TabBarController)
 
 import ToastController from "./toast_controller"
 application.register("toast", ToastController)
+
+import AutoRefreshController from "./auto_refresh_controller"
+application.register("auto-refresh", AutoRefreshController)
+
+import ChangelogController from "./changelog_controller"
+application.register("changelog", ChangelogController)
+
+import FilingController from "./filing_controller"
+application.register("filing", FilingController)
+
+import PasskeyLoginController from "./passkey_login_controller"
+application.register("passkey-login", PasskeyLoginController)
+
+import PasskeyRegisterController from "./passkey_register_controller"
+application.register("passkey-register", PasskeyRegisterController)
+
+import PasskeySignupController from "./passkey_signup_controller"
+application.register("passkey-signup", PasskeySignupController)
+
+import PhotoUploadController from "./photo_upload_controller"
+application.register("photo-upload", PhotoUploadController)
+
+import PushController from "./push_controller"
+application.register("push", PushController)
+
+import PushNudgeController from "./push_nudge_controller"
+application.register("push-nudge", PushNudgeController)
+
+import PushSyncController from "./push_sync_controller"
+application.register("push-sync", PushSyncController)
+
+import SortableController from "./sortable_controller"
+application.register("sortable", SortableController)
+
+import AmountPickController from "./amount_pick_controller"
+application.register("amount-pick", AmountPickController)
+
+import IncomeFormController from "./income_form_controller"
+application.register("income-form", IncomeFormController)

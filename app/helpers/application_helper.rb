@@ -1,10 +1,4 @@
 module ApplicationHelper
-  # The app's name, for titles and the nav. AppSettings will take this over
-  # (an admin can rename the app at setup) once settings are ported.
-  def app_name
-    "Wherewithal"
-  end
-
   # Returns white or near-black depending on the luminance of a hex color,
   # used to keep text legible on colored accents (exposed as --user-fg).
   def contrast_color(hex)
@@ -28,9 +22,33 @@ module ApplicationHelper
     parts.first(2).map { |part| part[0] }.join.upcase
   end
 
-  # Money is whole cents: "$24.99", or "$25" when there are none.
-  def money(cents)
-    number_to_currency(cents / 100.0, precision: (cents % 100).zero? ? 0 : 2)
+  # What goes inside a .person-avatar disc: their photo, else initials.
+  def avatar_content(user)
+    user.avatar_saved? ? photo_tag(user.avatar) : initials(user.full_name)
+  end
+
+  # A stored photo (SmallPhoto) as an <img>. The signed link is made once
+  # per page however many times the same face shows.
+  def photo_tag(attachment)
+    (@photo_tags ||= {})[attachment.blob_id] ||=
+      image_tag(rails_blob_path(attachment, only_path: true), alt: "", loading: "lazy", decoding: "async")
+  end
+
+  # Money is whole cents: "$24.99", or "$25" when there are none. Negative
+  # amounts keep their sign ("-$12"); pass `abs: true` to drop it.
+  def money(cents, abs: false)
+    cents = cents.to_i
+    cents = cents.abs if abs
+    number_to_currency(cents / 100.0, precision: (cents % 100).zero? ? 0 : 2, negative_format: "-%u%n")
+  end
+
+  # Money in green with a +, money out plain: how a transaction reads.
+  def signed_money(cents)
+    if cents.positive?
+      tag.span("+#{money(cents)}", class: "amount amount-in")
+    else
+      tag.span(money(cents, abs: true), class: "amount amount-out")
+    end
   end
 
   # "Sarah's", "James'".
@@ -42,8 +60,18 @@ module ApplicationHelper
   # [label, icon, path, current?]. Home is the brand on desktop. Keep it to
   # three or four.
   def nav_pages
+    return [] unless current_budget
+
     [
-      [ "Home", :house, root_path, current_page?(root_path) ]
+      [ "Month", :wallet, root_path, current_page?(root_path) ],
+      [ "Plan", :list, plan_path, request.path.start_with?("/plan", "/categories", "/income") ],
+      [ "Activity", :receipt, bank_transactions_path, request.path.start_with?("/activity", "/rules") ]
     ]
+  end
+
+  # The assistant is set up and turned on for this budget (its members
+  # bring their own: Assistant).
+  def assistant_here?
+    current_budget && Assistant.available_for?(current_budget)
   end
 end

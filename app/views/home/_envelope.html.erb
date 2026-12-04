@@ -1,0 +1,11 @@
+<%# A category for the month: a drop target for the tray. %>
+<% category = line.category %>
+<div class="envelope drop-zone<%= ' is-over-plan' if line.over? %><%= ' is-must-pay' if category.essential? %>"
+     id="<%= dom_id(category) %>" data-filing-target="zone" data-as="category" data-category-id="<%= category.id %>" data-label="<%= category.name %>">
+  <div class="envelope-head">
+    <%= link_to category.name, bank_transactions_path(month: month_param(month)), class: "envelope-name" %>
+    <span class="envelope-left"><%= line.over? ? "#{money(-line.left_cents)} over" : "#{money(line.left_cents)} left" %></span>
+  </div>
+  <div class="checklist-progress" style="--progress: <%= line.progress %>%"></div>
+  <small><%= money(line.spent_cents) %> of <%= money(line.planned_cents) %><%= " · trimmed from #{money(line.wanted_cents)}" if line.trimmed? %><%= " · #{plan_text(category)}" if category.percent? && !line.trimmed? %></small>
+</div>

@@ -1,11 +1,66 @@
 require "test_helper"
 
 class HomeTest < ActionDispatch::IntegrationTest
-  test "the home page renders in the Hearth shell and stays out of search engines" do
+  setup { sign_in users(:member) }
+
+  test "the month page has the tray and every place to drop into, and stays out of search engines" do
     get root_path
     assert_response :success
     assert_select "nav.nav .nav-brand", text: /Wherewithal/
     assert_select "meta[name=robots][content='noindex, nofollow']"
-    assert_select "meta[name=referrer][content=same-origin]"
+    assert_select ".tray-item", 1
+    assert_select ".tray-item .item-name", "Kroger #512"
+    assert_select ".envelope[data-as=category]", 3
+    assert_select ".drop-zone[data-as=income]"
+    assert_select ".drop-zone[data-as=transfer]"
+    assert_select ".file-sheet .sheet-zone", 5 # the phone's sheet: income, transfer and the three categories
+  end
+
+  test "dropping a transaction on a category files it and answers with a turbo stream" do
+    kroger = bank_transactions(:kroger)
+    post transaction_filing_path(kroger), params: { as: "category", category_id: categories(:groceries).id, remember: "1" },
+                                          headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    assert_response :success
+    assert_equal "text/vnd.turbo-stream.html", response.media_type
+    assert_match "Filed Kroger #512 under Groceries", response.body
+    assert_match %(action="refresh"), response.body
+
+    kroger.reload
+    assert_equal [ "category", categories(:groceries), users(:member), "person" ], [ kroger.filed_as, kroger.category, kroger.filed_by, kroger.filed_via ]
+    rule = budgets(:smiths).filing_rules.sole
+    assert_equal [ "kroger", categories(:groceries) ], [ rule.match, rule.category ]
+  end
+
+  test "the menu files too, without JavaScript, and remembering is optional" do
+    post transaction_filing_path(bank_transactions(:kroger)), params: { to: "transfer", remember: "0" }
+    assert_redirected_to root_path
+    assert_equal "transfer", bank_transactions(:kroger).reload.filed_as
+    assert_empty budgets(:smiths).filing_rules
+  end
+
+  test "a remembered payee files the rest of the tray, and the next one on arrival" do
+    smiths = budgets(:smiths)
+    second = smiths.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "txn-kroger-2", amount_cents: -500,
+                                              status: "sent", counterparty_name: "KROGER #977", occurred_at: Time.current, occurred_on: Date.current)
+    post transaction_filing_path(bank_transactions(:kroger)), params: { as: "category", category_id: categories(:groceries).id, remember: "1" }
+    assert_equal categories(:groceries), second.reload.category
+    assert_equal "rule", second.filed_via
+  end
+
+  test "putting one back in the tray" do
+    delete transaction_filing_path(bank_transactions(:rent_paid))
+    assert_nil bank_transactions(:rent_paid).reload.filed_as
+  end
+
+  test "an unknown filing is refused" do
+    post transaction_filing_path(bank_transactions(:kroger)), params: { as: "nonsense" }
+    assert_response :unprocessable_content
+  end
+
+  test "looking back at another month" do
+    get root_path(month: Date.current.prev_month.strftime("%Y-%m"))
+    assert_response :success
+    assert_select "h1", Date.current.prev_month.strftime("%B %Y")
+    assert_select ".tray-item", 1 # the tray is everything unsorted, whichever month you're looking at
   end
 end

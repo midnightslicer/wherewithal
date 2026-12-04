@@ -1,0 +1,79 @@
+<% content_for :title, @budget.name_was %>
+<%= render "shared/live" %>
+
+<div class="page-header">
+  <div>
+    <h1><%= @budget.name_was %></h1>
+    <p>Everyone on it shares its bank accounts, plan and transactions, and can change all of it. Nobody else can see any of it.</p>
+  </div>
+</div>
+
+<div class="profile-panels">
+  <section class="panel" aria-labelledby="people-title">
+    <h2 id="people-title"><%= icon(:users) %> Who's on it</h2>
+    <ul class="item-list">
+      <% @members.each do |membership| %>
+        <% person = membership.user %>
+        <li class="item-card" id="<%= dom_id(membership) %>">
+          <span class="person-avatar" style="--user-color: <%= person.color %>; --user-fg: <%= contrast_color(person.color) %>"><%= avatar_content(person) %></span>
+          <div class="item-main">
+            <p class="item-name"><%= person.full_name %><%= " (you)" if person == current_user %></p>
+          </div>
+          <% if @members.size > 1 %>
+            <div class="item-actions">
+              <%= button_to person == current_user ? "Leave" : "Take off", budget_member_path(membership), method: :delete, class: "btn btn-quiet btn-small",
+                            form: { data: { turbo_confirm: person == current_user ? "Leave #{@budget.name_was}? You'll lose access to it." : "Take #{person.display_name} off #{@budget.name_was}?" } } %>
+            </div>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+
+    <% if @invitations.any? %>
+      <h3 class="section-title">Invited</h3>
+      <ul class="item-list">
+        <% @invitations.each do |invitation| %>
+          <li class="item-card">
+            <div class="item-main">
+              <p class="item-name"><%= invitation.email.presence || "Someone with the link" %></p>
+              <div class="item-meta"><span>Invited by <%= invitation.invited_by&.display_name || "someone" %>; the link works until <%= l(invitation.expires_at.to_date, format: :long) %></span></div>
+            </div>
+            <div class="item-actions">
+              <%= button_to "Take back", budget_invitation_path(invitation), method: :delete, class: "btn btn-quiet btn-small" %>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <div class="form-actions">
+      <%= link_to icon_label(:user_plus, "Invite someone onto #{@budget.name_was}"), new_budget_invitation_path, class: "btn" %>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="settings-title">
+    <h2 id="settings-title"><%= icon(:sliders) %> Name and clock</h2>
+    <%= render "shared/form_errors", object: @budget %>
+    <%= form_with model: @budget, url: budget_path, method: :patch do |f| %>
+      <div class="form-field">
+        <%= f.label :name, "Name" %>
+        <%= f.text_field :name, required: true, maxlength: 80 %>
+      </div>
+      <% suggested = @budget.time_zone || ActiveSupport::TimeZone::MAPPING.key(cookies[:tz].to_s) || cookies[:tz].presence %>
+      <div class="form-field">
+        <%= f.label :time_zone, "Time zone" %>
+        <%= f.time_zone_select :time_zone, ActiveSupport::TimeZone.us_zones, { default: suggested, include_blank: "Not set" } %>
+        <small>Months start and end on this clock for everyone on the budget.</small>
+      </div>
+      <div class="form-actions">
+        <%= f.submit "Save", class: "btn btn-primary" %>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="panel">
+    <h2><%= icon(:repeat) %> More</h2>
+    <p><%= link_to "Rules", filing_rules_path %>: <%= pluralize(@rules_count, "payee") %> filed automatically.</p>
+    <p><%= link_to "Assistant", assistant_path %>: <%= Assistant.available_for?(@budget) ? "on, using #{@budget.assistant_model}" : "off" %>.</p>
+    <p><%= link_to "Banks", bank_accounts_path %>: the Mercury accounts it reads.</p>
+  </section>
+</div>

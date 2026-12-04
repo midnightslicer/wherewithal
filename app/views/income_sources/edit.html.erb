@@ -1,0 +1,9 @@
+<% content_for :title, "Change #{@income_source.name_was}" %>
+<h1>Change <%= @income_source.name_was %></h1>
+<%= render "income_sources/form", income_source: @income_source %>
+
+<div class="danger-zone">
+  <h2>Take it off</h2>
+  <%= button_to "Take #{@income_source.name_was} off your income", income_source_path(@income_source), method: :delete, class: "btn btn-danger",
+                form: { data: { turbo_confirm: "Take #{@income_source.name_was} off your income?" } } %>
+</div>

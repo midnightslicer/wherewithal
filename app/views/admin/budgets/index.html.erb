@@ -1,0 +1,37 @@
+<% content_for :title, "Budgets" %>
+<%= render "admin/tabs" %>
+<h1>Budgets</h1>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Name</th><th>Members</th><th></th></tr>
+  </thead>
+  <tbody>
+    <% @budgets.each do |budget| %>
+      <tr>
+        <td><%= link_to budget.name, edit_admin_budget_path(budget) %></td>
+        <td><%= budget.try(:members_count) || budget.users.count %></td>
+        <td class="table-actions">
+          <%= link_to "Members", edit_admin_budget_path(budget), class: "btn btn-quiet btn-small" %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<h2>Add a budget</h2>
+<p class="page-intro">You'll be on it. To give another family a budget of their own, invite them instead: they name it when they join.</p>
+<%= render "shared/form_errors", object: @budget %>
+<div class="form-card">
+  <%= form_with model: @budget, url: admin_budgets_path do |f| %>
+    <div class="form-field">
+      <%= f.label :name, "Name" %>
+      <%= f.text_field :name, placeholder: "e.g. Side business", required: true, maxlength: 80 %>
+    </div>
+    <div class="form-actions">
+      <%= f.submit "Create budget", class: "btn btn-primary" %>
+    </div>
+  <% end %>
+</div>

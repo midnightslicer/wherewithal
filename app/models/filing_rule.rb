@@ -1,0 +1,38 @@
+# "File everything from <payee> under <category>": learned when someone
+# drags a transaction and leaves "Do this every time" ticked. New
+# transactions from the same payee are filed by it on arrival
+# (MercuryImport), marked "by rule" so anyone can see and change it.
+class FilingRule < ApplicationRecord
+  belongs_to :budget
+  belongs_to :category, optional: true
+  belongs_to :created_by, class_name: "User", optional: true
+
+  validates :match, presence: true, uniqueness: { scope: :budget_id }
+  validates :filed_as, inclusion: { in: BankTransaction::FILED_AS }
+  validate { errors.add(:category, "must be chosen") if filed_as == "category" && category.nil? }
+
+  # Remembers (or changes) where this payee's transactions go.
+  def self.learn(transaction, by:)
+    rule = transaction.budget.filing_rules.find_or_initialize_by(match: transaction.match_key)
+    rule.update!(filed_as: transaction.filed_as, category: transaction.category, created_by: by)
+    rule
+  end
+
+  # Files whichever unsorted transactions a rule matches. Returns how many.
+  def self.apply(budget, transactions)
+    rules = budget.filing_rules.includes(:category).index_by(&:match)
+    return 0 if rules.empty?
+
+    transactions.count do |transaction|
+      rule = rules[transaction.match_key]
+      next false unless rule && !transaction.sorted?
+
+      transaction.file!(as: rule.filed_as, category: rule.category, by: nil, via: "rule")
+      true
+    end
+  end
+
+  def label
+    filed_as == "category" ? category&.name : filed_as.capitalize
+  end
+end

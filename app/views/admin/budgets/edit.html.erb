@@ -1,0 +1,63 @@
+<% content_for :title, @budget.name %>
+<%= render "admin/tabs" %>
+<h1><%= @budget.name %></h1>
+
+<%= render "shared/form_errors", object: @budget %>
+
+<p class="page-intro">Who's on this budget. Their accounts, plan and transactions are theirs: admins never see them here.</p>
+
+<section class="account-section">
+  <h2>Members</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Email</th><th></th></tr></thead>
+      <tbody>
+        <% @members.each do |membership| %>
+          <tr>
+            <td><%= membership.user.full_name %></td>
+            <td><%= membership.user.email %></td>
+            <td class="table-actions">
+              <%= button_to "Take off", admin_budget_membership_path(@budget, membership), method: :delete,
+                            class: "btn btn-danger btn-small",
+                            form: { data: { turbo_confirm: "Take #{membership.user.full_name} off #{@budget.name}? Their account stays." } } %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <p><%= link_to "Invite someone to #{@budget.name}", new_admin_invitation_path(budget_id: @budget.id), class: "btn" %></p>
+</section>
+
+<section class="account-section">
+  <h2>Name & time zone</h2>
+  <div class="form-card">
+    <%= form_with model: @budget, url: admin_budget_path(@budget), method: :patch do |f| %>
+      <div class="form-field">
+        <%= f.label :name, "Name" %>
+        <%= f.text_field :name, required: true, maxlength: 80 %>
+      </div>
+      <%# Preselect the admin's own zone (from their browser) when none is set
+          yet, so saving it is one click. %>
+      <% suggested = @budget.time_zone ||
+           ActiveSupport::TimeZone::MAPPING.key(cookies[:tz].to_s) || cookies[:tz].presence %>
+      <div class="form-field">
+        <%= f.label :time_zone, "Time zone" %>
+        <%= f.time_zone_select :time_zone, ActiveSupport::TimeZone.us_zones, { default: suggested, include_blank: "Not set (each phone uses its own)" } %>
+        <small>
+          Months start and end on this clock, for everyone on the budget, wherever their phone is.
+          <% unless @budget.time_zone %><strong>Not set yet:</strong> save to use the one picked here.<% end %>
+        </small>
+      </div>
+      <div class="form-actions">
+        <%= f.submit "Save", class: "btn btn-primary" %>
+      </div>
+    <% end %>
+  </div>
+</section>
+
+<section class="account-section">
+  <h2>Delete</h2>
+  <%= button_to "Delete budget", admin_budget_path(@budget), method: :delete, class: "btn btn-danger",
+                form: { data: { turbo_confirm: "Delete #{@budget.name}, its plan, bank connections and every transaction? This can't be undone." } } %>
+</section>

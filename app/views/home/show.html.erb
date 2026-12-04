@@ -1,12 +1,160 @@
+<% content_for :body_class, "is-wide" %>
+<% content_for :title, @plan.label %>
+<%= render "shared/live" %>
+
 <div class="page-header">
   <div>
-    <h1>Wherewithal</h1>
-    <p>Your family's budget, kept on your own server.</p>
+    <h1><%= @plan.label %></h1>
+    <p class="month-nav">
+      <%= link_to icon_label(:chevron_left, @plan.previous.strftime("%B")), root_path(month: month_param(@plan.previous)), class: "btn btn-quiet btn-small" %>
+      <% unless @plan.current? %>
+        <%= link_to "This month", root_path, class: "btn btn-quiet btn-small" %>
+        <%= link_to icon_label(:chevron_right, @plan.following.strftime("%B")), root_path(month: month_param(@plan.following)), class: "btn btn-quiet btn-small" %>
+      <% end %>
+    </p>
   </div>
+  <% if @connections.any? %>
+    <div class="header-actions refresh-status">
+      <%= button_to bank_refresh_path, class: "btn", disabled: @refresh.running? || !@refresh.early_available?,
+                                       title: refresh_hint(@refresh) do %>
+        <%= icon(:refresh) %> <%= @refresh.running? ? "Refreshing…" : "Refresh" %>
+      <% end %>
+      <small><%= synced_text(current_budget) %>.<span class="refresh-more"> <%= refresh_hint(@refresh) %></span></small>
+    </div>
+  <% end %>
 </div>
 
-<div class="empty-state">
-  <span class="banner-icon"><%= icon(:wallet) %></span>
-  <h2>Nothing here yet</h2>
-  <p>The budget pages are on their way. This page is a stand-in so the look and the deploy can be checked first.</p>
+<% if @connections.empty? %>
+  <div class="empty-state">
+    <span class="banner-icon"><%= icon(:landmark) %></span>
+    <h2>Connect a Mercury account to begin</h2>
+    <p>Transactions come in from Mercury every two hours. Connect one (personal or business) and they'll show up here to sort.</p>
+    <%= link_to icon_label(:plus, "Connect Mercury"), bank_accounts_path, class: "btn btn-primary" %>
+  </div>
+<% end %>
+
+<% if current_budget.sync_error.present? %>
+  <p class="flash flash-alert" role="alert"><%= icon(:alert_circle) %> <%= current_budget.sync_error %> <%= link_to "See Banks", bank_accounts_path %></p>
+<% end %>
+
+<%= render "shared/notifications_banner" %>
+
+<div class="month-board" data-controller="filing" data-filing-status-value="filing-status">
+  <%# The tray: what's come in and isn't filed yet. Pick one up and drop it
+      on a category (filing_controller.js), or use its "File under" menu. %>
+  <section class="tray" aria-labelledby="tray-title">
+    <div class="tray-header">
+      <h2 id="tray-title"><%= icon(:inbox) %> To sort <span class="count" data-filing-target="count"><%= @tray_total %></span></h2>
+      <% if @tray.any? %>
+        <label class="inline-check"><%= check_box_tag :remember, "1", true, data: { filing_target: "remember" } %> Remember for next time</label>
+      <% end %>
+    </div>
+    <% if @tray.any? %>
+      <p class="sort-hint"><%= icon(:grip) %> <span><span class="hint-wide">Drag each one onto where it belongs.</span><span class="hint-narrow">Tap one, or hold and drag it, to file it.</span> With “Remember” ticked, later ones from the same place go there by themselves.</span></p>
+      <% if assistant_here? %>
+        <%= button_to icon_label(:sparkles, "Sort the tray for me"), sort_assistant_path, class: "btn btn-quiet btn-small", form_class: "tray-assist" %>
+      <% end %>
+      <ul class="item-list tray-list">
+        <% @tray.each do |transaction| %>
+          <%= render "home/tray_item", transaction: transaction, categories: @plan.lines.map(&:category) %>
+        <% end %>
+      </ul>
+      <% if @tray_total > @tray.size %>
+        <p class="form-hint"><%= @tray_total - @tray.size %> more after these. <%= link_to "See them all", bank_transactions_path(show: "unsorted") %></p>
+      <% end %>
+    <% else %>
+      <p class="empty-hint"><%= icon(:check_circle) %> All sorted. New transactions land here as they come in.</p>
+    <% end %>
+  </section>
+
+  <section class="envelopes" aria-label="Where it goes">
+    <%# The summary: what came in, what's planned, what's gone. %>
+    <div class="month-totals">
+      <div class="total">
+        <span class="total-label">Income</span>
+        <strong><%= money(@plan.income_received_cents) %></strong>
+        <small>
+          of <%= money(@plan.income_planned_cents) %> <%= @plan.set_by_hand ? "set for #{@plan.month.strftime('%B')}" : "expected" %>
+          · <%= link_to "Change", edit_month_income_path(month_param(@plan.month)), "aria-label": "Change #{@plan.label}'s income" %>
+        </small>
+      </div>
+      <div class="total">
+        <span class="total-label">Spent</span>
+        <strong><%= money(@plan.spent_cents + @plan.spent_elsewhere_cents) %></strong>
+        <small>of <%= money(@plan.planned_cents) %> planned</small>
+      </div>
+      <div class="total">
+        <span class="total-label">Left to plan</span>
+        <strong class="<%= 'is-negative' if @plan.left_to_plan_cents.negative? %>"><%= money(@plan.left_to_plan_cents) %></strong>
+        <small><%= link_to "Plan", plan_path %></small>
+      </div>
+    </div>
+
+    <%# Income that varies: when a month brings more than it planned on,
+        one tap plans on what came in (the percentages grow with it). %>
+    <% if @plan.varies? && @plan.extra_cents.positive? %>
+      <div class="income-extra">
+        <p><%= icon(:download) %> <span><strong><%= money(@plan.extra_cents) %> more</strong> came in than <%= @plan.month.strftime("%B") %> planned on.</span></p>
+        <%= button_to "Plan #{@plan.month.strftime('%B')} on #{money(@plan.income_received_cents)}", month_income_path(month_param(@plan.month)),
+                      method: :patch, params: { month_income: { amount: Money.format_plain(@plan.income_received_cents) } }, class: "btn btn-small" %>
+      </div>
+    <% end %>
+    <% if @plan.trimmed_cents.positive? %>
+      <p class="income-lean"><%= icon(:alert_circle) %>
+        <span>A lean month: <%= money(@plan.trimmed_cents) %> of the plan doesn't fit, so <%= @plan.trimmed_lines.map { |line| line.category.name }.to_sentence %> <%= @plan.trimmed_lines.one? ? "is" : "are" %> trimmed for <%= @plan.month.strftime("%B") %>. Must-pays come first.</span>
+      </p>
+    <% end %>
+
+    <div class="plain-zones">
+    <div class="drop-zone drop-zone-plain" data-filing-target="zone" data-as="income" data-label="Income">
+      <span><%= icon(:download) %> Income</span>
+      <strong><%= money(@plan.income_received_cents) %></strong>
+    </div>
+    <div class="drop-zone drop-zone-plain" data-filing-target="zone" data-as="transfer" data-label="Transfer">
+      <span><%= icon(:transfer) %> Transfer between our accounts</span>
+      <small>Counts nowhere</small>
+    </div>
+    </div>
+
+    <% if @plan.lines.empty? %>
+      <div class="empty-state">
+        <h2>No categories yet</h2>
+        <p>Start with your income, then the bills that have to be paid, then everything else around what's left.</p>
+        <%= link_to icon_label(:list, "Fill in the plan"), plan_path, class: "btn btn-primary" %>
+      </div>
+    <% end %>
+
+    <% [ [ "Must pay", @plan.must_pay ], [ "Percentages", @plan.percentages ], [ "Everything else", @plan.everything_else ] ].each do |title, lines| %>
+      <% next if lines.empty? %>
+      <h3 class="section-title"><%= title %></h3>
+      <div class="envelope-grid">
+        <% lines.each do |line| %>
+          <%= render "home/envelope", line: line, month: @plan.month %>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+
+  <%# On a phone the places are a long scroll away, so picking a
+      transaction up (hold and drag, or tap it) brings them up in a sheet
+      to drop it on or tap. Hidden until then (filing_controller.js). %>
+  <div class="file-sheet" data-filing-target="sheet" hidden>
+    <div class="file-sheet-head">
+      <p class="file-sheet-title" data-filing-target="sheetTitle">Where does it go?</p>
+      <button type="button" class="btn btn-quiet btn-small" data-action="filing#drop">Never mind</button>
+    </div>
+    <div class="file-sheet-zones">
+      <div class="sheet-zone is-income" data-filing-target="zone" data-as="income" data-label="Income"><%= icon(:download) %> Income</div>
+      <div class="sheet-zone" data-filing-target="zone" data-as="transfer" data-label="Transfer"><%= icon(:transfer) %> Transfer</div>
+      <% @plan.lines.each do |line| %>
+        <div class="sheet-zone<%= ' is-must-pay' if line.category.essential? %><%= ' is-over-plan' if line.over? %>" data-filing-target="zone" data-as="category"
+             data-category-id="<%= line.category.id %>" data-label="<%= line.category.name %>">
+          <span><%= line.category.name %></span>
+          <small><%= line.over? ? "#{money(-line.left_cents)} over" : "#{money(line.left_cents)} left" %></small>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <p class="visually-hidden" id="filing-status" role="status"></p>
 </div>

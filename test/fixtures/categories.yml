@@ -1,0 +1,28 @@
+rent:
+  budget: smiths
+  name: Rent
+  essential: true
+  plan_type: amount
+  amount_cents: 165000
+  position: 1
+
+groceries:
+  budget: smiths
+  name: Groceries
+  plan_type: amount
+  amount_cents: 80000
+  position: 2
+
+savings:
+  budget: smiths
+  name: Savings
+  plan_type: percent
+  percent_bps: 1000
+  position: 3
+
+joneses_payroll:
+  budget: joneses
+  name: Payroll
+  plan_type: amount
+  amount_cents: 1000000
+  position: 1

@@ -1,0 +1,70 @@
+# Adding, changing, reordering and removing the budget's categories.
+# Removing one money was filed under keeps it out of sight (archived) so
+# past months still add up (Category#retire!).
+class CategoriesController < ApplicationController
+  include BudgetScoped
+
+  before_action :set_category, only: [ :edit, :update, :destroy ]
+
+  def new
+    @category = current_budget.categories.new(essential: params[:essential] == "1",
+                                              plan_type: params[:percent] == "1" ? "percent" : "amount")
+  end
+
+  def create
+    @category = current_budget.categories.new(category_params)
+    if @category.save
+      tell_others("added #{@category.name} to the plan")
+      redirect_to plan_path(anchor: helpers.dom_id(@category)), notice: "Added #{@category.name}: #{plan_text(@category)}."
+    else
+      render :new, status: :unprocessable_content
+    end
+  end
+
+  def edit
+  end
+
+  def update
+    if @category.update(category_params)
+      tell_others("changed #{@category.name} in the plan")
+      redirect_to plan_path(anchor: helpers.dom_id(@category)), notice: "Saved #{@category.name}: #{plan_text(@category)}."
+    else
+      render :edit, status: :unprocessable_content
+    end
+  end
+
+  def destroy
+    @category.retire!
+    tell_others("took #{@category.name} off the plan")
+    redirect_to plan_path, notice: "Took #{@category.name} off the plan.", status: :see_other
+  end
+
+  # PATCH /categories/order (ids[]): the Plan page's drag to reorder.
+  def order
+    ids = Array(params[:ids]).map(&:to_i)
+    categories = current_budget.categories.where(id: ids).index_by(&:id)
+    Category.transaction do
+      ids.each_with_index { |id, index| categories[id]&.update_columns(position: index + 1) }
+    end
+    head :no_content
+  end
+
+  private
+
+  def set_category
+    @category = current_budget.categories.find_by(id: params[:id]) or not_found
+  end
+
+  def category_params
+    params.require(:category).permit(:name, :essential, :plan_type, :amount, :percent)
+  end
+
+  def plan_text(category)
+    category.percent? ? "#{helpers.number_with_precision(category.percent, precision: 2, strip_insignificant_zeros: true)}% of income" : "#{helpers.money(category.amount_cents)} a month"
+  end
+
+  def tell_others(what)
+    current_budget.notify_members(except: current_user, category: "budget_changes",
+                                  title: "#{current_user.display_name} #{what}", path: "/plan", tag: "plan-#{current_budget.id}")
+  end
+end

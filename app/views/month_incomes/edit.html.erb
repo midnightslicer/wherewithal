@@ -1,0 +1,42 @@
+<% name = @month.strftime("%B") %>
+<% content_for :title, "Income for #{@plan.label}" %>
+<h1>Income for <%= @plan.label %></h1>
+<p class="page-intro">
+  <% if @plan.set_by_hand %>
+    <%= name %> is set to <strong><%= money(@plan.income_planned_cents) %></strong>. The usual figure from your income is <%= money(@plan.income_usual_cents) %>.
+  <% else %>
+    <%= name %> plans on the usual <strong><%= money(@plan.income_usual_cents) %></strong>, from your income on the Plan page.
+  <% end %>
+  Change it for <%= name %> only; other months stay as they are.
+</p>
+
+<%= render "shared/form_errors", object: @month_income %>
+<div class="form-card" data-controller="amount-pick">
+  <%= form_with model: @month_income, url: month_income_path(month_param(@month)), method: :patch do |f| %>
+    <div class="form-field">
+      <%= f.label :amount, "Plan #{name} on" %>
+      <%= f.text_field :amount, value: @month_income.amount_cents.to_i.positive? ? @month_income.amount : nil,
+                                inputmode: "decimal", required: true, placeholder: money(@plan.income_usual_cents), autofocus: true,
+                                data: { amount_pick_target: "field" } %>
+      <small>
+        Everything you expect to come in this month, after taxes: paychecks, invoices you know will be paid.
+        <% if @plan.income_received_cents.positive? %>So far <%= money(@plan.income_received_cents) %> has.<% end %>
+      </small>
+    </div>
+    <%= render "shared/income_history", history: @history,
+                                        picks: [ ([ "What's come in so far", @plan.income_received_cents ] if @plan.income_received_cents.positive?),
+                                                 [ "The usual", @plan.income_usual_cents ] ].compact %>
+    <div class="form-actions">
+      <%= f.submit "Plan #{name} on this", class: "btn btn-primary" %>
+      <%= link_to "Never mind", root_path(month: month_param(@month)), class: "btn btn-quiet" %>
+    </div>
+  <% end %>
+</div>
+
+<% if @plan.set_by_hand %>
+  <div class="danger-zone">
+    <h2>Back to usual</h2>
+    <p>Plan <%= name %> on <%= money(@plan.income_usual_cents) %> again, like every other month.</p>
+    <%= button_to "Put #{name} back to usual", month_income_path(month_param(@month)), method: :delete, class: "btn" %>
+  </div>
+<% end %>

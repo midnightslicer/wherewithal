@@ -1,0 +1,102 @@
+<% content_for :title, "Assistant" %>
+<% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
+<%= turbo_stream_from current_user, :assistant %>
+
+<div class="page-header">
+  <div>
+    <h1>Assistant</h1>
+    <p>An AI that can answer questions about <%= current_budget.name %> and change it when you ask: sort transactions, add categories, change income.</p>
+  </div>
+  <% if @messages.any? %>
+    <div class="header-actions">
+      <%= button_to "Start a new conversation", assistant_path, method: :delete, class: "btn btn-quiet" %>
+    </div>
+  <% end %>
+</div>
+
+<% if Assistant.available_for?(current_budget) %>
+  <div class="chat" id="chat">
+    <% if @messages.empty? %>
+      <div class="empty-state">
+        <span class="banner-icon"><%= icon(:sparkles) %></span>
+        <h2>Ask it anything about the budget</h2>
+        <p>“What did we spend on eating out?” “File the Shell ones as Gas.” “Add a 10% savings category.” It tells you what it changed, and everyone on <%= current_budget.name %> hears about it.</p>
+      </div>
+    <% end %>
+
+    <% @messages.each do |message| %>
+      <% if (text = message.typed_text) %>
+        <div class="chat-bubble is-mine"><%= simple_format(text) %></div>
+      <% elsif (note = message.done_note) %>
+        <p class="chat-note"><%= icon(:check) %> <%= note %></p>
+      <% elsif (text = message.reply_text) %>
+        <div class="chat-bubble<%= ' is-failed' if message.failed? %>"><%= simple_format(text) %></div>
+      <% end %>
+    <% end %>
+
+    <% if @chat.waiting? %>
+      <p class="chat-note is-waiting" role="status"><%= icon(:sparkles) %> Thinking… this page updates when it answers.</p>
+    <% end %>
+    <span id="latest"></span>
+  </div>
+
+  <div class="form-card chat-form">
+    <%= form_with url: messages_assistant_path, method: :post do |f| %>
+      <div class="form-field">
+        <%= f.label :text, "Your message", class: "visually-hidden" %>
+        <%= f.text_area :text, rows: 2, required: true, maxlength: 4000, placeholder: "Ask the assistant…",
+                               disabled: @chat.waiting? || @chat.full? %>
+      </div>
+      <div class="form-actions">
+        <%= f.submit "Send", class: "btn btn-primary", disabled: @chat.waiting? || @chat.full? %>
+      </div>
+    <% end %>
+    <% if @chat.full? %>
+      <p class="form-hint">This conversation is as long as it can get. Start a new one to carry on.</p>
+    <% end %>
+  </div>
+<% end %>
+
+<h2 class="section-title" id="settings">Which AI</h2>
+<p class="page-intro">
+  Bring your own: any provider with an OpenAI-compatible API works (OpenRouter, OpenAI, or one you run yourself like Ollama),
+  with any model that can call tools. Turning it on sends <%= current_budget.name %>'s transactions and plan to that provider
+  when someone uses it, and nothing from any other budget. Everyone on <%= current_budget.name %> shares these settings.
+</p>
+<%= render "shared/form_errors", object: @budget %>
+<div class="form-card">
+  <%= form_with model: @budget, url: assistant_path, method: :patch, scope: :budget do |f| %>
+    <div class="form-field">
+      <%= f.label :assistant_base_url, "Provider address" %>
+      <%= f.url_field :assistant_base_url, placeholder: Assistant::DEFAULT_BASE_URL, list: "assistant-providers",
+                                           autocapitalize: "none", spellcheck: false %>
+      <datalist id="assistant-providers">
+        <% Assistant::PRESETS.each do |name, url| %><option value="<%= url %>"><%= name %></option><% end %>
+      </datalist>
+      <small>Left blank, it's OpenRouter. For a model running on this server, Ollama is <code>http://localhost:11434/v1</code>.</small>
+    </div>
+    <div class="form-field">
+      <%= f.label :assistant_model, "Model" %>
+      <%= f.text_field :assistant_model, placeholder: "As your provider lists it",
+                                         autocapitalize: "none", spellcheck: false, maxlength: 200 %>
+      <small>The model's name as your provider writes it.</small>
+    </div>
+    <div class="form-field">
+      <%= f.label :assistant_api_key, "API key" %>
+      <%= f.password_field :assistant_api_key, value: nil, autocomplete: "off", spellcheck: false,
+                                               placeholder: (@budget.assistant_api_key.present? ? "Saved; leave blank to keep it" : "From your provider") %>
+      <small>Stored encrypted and never shown again. A local model may not need one.</small>
+      <% if @budget.assistant_api_key.present? %>
+        <label class="inline-check"><%= check_box_tag "budget[clear_key]", "1", false %> Remove the saved key</label>
+      <% end %>
+    </div>
+    <label class="inline-check"><%= f.check_box :assistant_enabled %> Turn the assistant on for <%= current_budget.name %></label>
+    <label class="inline-check"><%= f.check_box :assistant_sorts_new %> Let it sort new transactions as they come in (what it isn't sure of stays in the tray)</label>
+    <div class="form-actions">
+      <%= f.submit "Save", class: "btn btn-primary" %>
+    </div>
+  <% end %>
+  <% if Assistant.configured?(current_budget) %>
+    <%= button_to "Send a test", test_assistant_path, class: "btn btn-quiet", form_class: "inline-form" %>
+  <% end %>
+</div>

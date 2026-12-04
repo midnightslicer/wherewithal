@@ -1,0 +1,15 @@
+You're invited to join <%= @app_name %>!
+
+<%= @inviter&.full_name || "The admin" %> has invited you to join the
+<%= @budget ? "budget #{@budget.name}" : "and start a budget of your own" %> on <%= @app_name %>.
+<% if @note.present? %>
+
+Note: <%= @note %>
+<% end %>
+
+Join here (expires in 7 days, single use):
+<%= @join_url %>
+
+Get it on your phone (once you've joined):
+- iPhone: open the link in Safari, tap Share, then Add to Home Screen. Open <%= @app_name %> from your Home Screen, go to Notifications in the account menu, and turn them on.
+- Android: open the link in your browser and choose Install app or Add to Home screen from its menu, then turn notifications on under Notifications in the account menu.

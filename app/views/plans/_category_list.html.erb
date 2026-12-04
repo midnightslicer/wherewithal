@@ -1,0 +1,24 @@
+<% if lines.any? %>
+  <ul class="item-list category-list" data-controller="sortable" data-sortable-url-value="<%= order_categories_path %>"
+      data-sortable-status-value="plan-order-status">
+    <% lines.each do |line| %>
+      <% category = line.category %>
+      <li class="item-card is-sortable" id="<%= dom_id(category) %>" data-sortable-target="item" data-id="<%= category.id %>"
+          data-action="pointerdown->sortable#press">
+        <button type="button" class="sort-handle" aria-label="Move <%= category.name %> (arrow keys)"
+                data-action="keydown->sortable#nudge"><%= icon(:grip) %></button>
+        <div class="item-main">
+          <p class="item-name"><%= link_to category.name, edit_category_path(category), class: "card-link", "aria-label": "Change #{category.name}" %></p>
+          <% if line.trimmed? %>
+            <div class="item-meta is-trimmed"><span><%= trimmed_text(line) %></span></div>
+          <% elsif category.percent? %>
+            <div class="item-meta"><span><%= plan_text(category) %></span></div>
+          <% end %>
+        </div>
+        <strong class="amount"><%= money(line.planned_cents) %></strong>
+      </li>
+    <% end %>
+  </ul>
+<% else %>
+  <p class="empty-hint">None yet.</p>
+<% end %>

@@ -1,0 +1,14 @@
+<%# The app's own "are you sure?" (lib/confirm.js), in place of the
+    browser's confirm box, for every data-turbo-confirm. Filled in when
+    it opens: the question as the title, any sentences after it as the
+    detail, and the confirm button named after the button that asked. %>
+<dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm_title" aria-describedby="confirm_detail" data-turbo-permanent>
+  <form method="dialog">
+    <h2 id="confirm_title" data-confirm-title></h2>
+    <p id="confirm_detail" class="confirm-detail" data-confirm-detail hidden></p>
+    <div class="form-actions">
+      <button type="submit" value="cancel" class="btn" autofocus data-confirm-cancel>Never mind</button>
+      <button type="submit" value="confirm" class="btn btn-danger" data-confirm-ok>Yes</button>
+    </div>
+  </form>
+</dialog>

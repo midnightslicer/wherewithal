@@ -1,0 +1,56 @@
+<% name = @invitation.own_budget? ? app_name : @invitation.budget.name %>
+<% content_for :title, "Join #{name}" %>
+<h1>Join <%= name %></h1>
+<p class="page-intro">
+  <% if @invitation.own_budget? %>
+    <%= @invitation.invited_by&.full_name || "Your admin" %> invited you to <%= app_name %> to keep a budget of your
+    own: plan your month, connect your Mercury accounts and sort what you spend. Only you, and anyone you invite onto it, see it.
+  <% else %>
+    <%= @invitation.invited_by&.full_name || "Someone" %> invited you to share their budget: the same bank accounts,
+    the same plan, and you both sort what comes in.
+  <% end %>
+  Create your account below; it takes a few seconds.
+</p>
+<% if @invitation.note.present? %>
+  <blockquote><%= @invitation.note %></blockquote>
+<% end %>
+
+<%= render "shared/form_errors", object: @user %>
+
+<div class="form-card">
+  <%= form_with model: @user, url: join_invitation_path(params[:token]), method: :post,
+                data: { controller: "passkey-signup", passkey_signup_options_url_value: invitation_passkey_options_path(params[:token]) } do |f| %>
+    <% if @invitation.own_budget? %>
+      <div class="form-field">
+        <%= label_tag :budget_name, "Name your budget" %>
+        <%= text_field_tag :budget_name, params[:budget_name], placeholder: "e.g. The Smiths", required: true, maxlength: 80 %>
+        <small>You can invite your family onto it once you're in.</small>
+      </div>
+    <% end %>
+    <%= render "shared/name_fields", form: f, example: "Sam" %>
+    <div class="form-field">
+      <%= f.label :email, "Email" %>
+      <% if @invitation.email.present? %>
+        <%= f.email_field :email, value: @invitation.email, readonly: true, autocomplete: "email" %>
+        <small>The address your invitation went to. Rather use another? You can change it on your account page once you're in.</small>
+      <% else %>
+        <%= f.email_field :email, required: true, autocomplete: "email" %>
+        <small>Used to sign in and to reset your password. You can change it later on your account page.</small>
+      <% end %>
+    </div>
+
+    <%= render "shared/signup_credentials", form: f %>
+
+    <fieldset class="form-field">
+      <legend>Your color</legend>
+      <%= render "shared/color_picker", form: f %>
+    </fieldset>
+
+    <div class="form-actions">
+      <%= f.submit "Join", class: "btn btn-primary",
+                   data: { passkey_signup_target: "submit", passkey_label: "Join with a passkey", password_label: "Join" } %>
+      <button type="button" class="btn btn-quiet" data-passkey-signup-target="toggle" data-action="passkey-signup#toggle" hidden>Use a password instead</button>
+    </div>
+  <% end %>
+  <p class="devise-links"><small>Already have an account? <%= link_to "Sign in", new_user_session_path %> and open this link again.</small></p>
+</div>

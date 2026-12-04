@@ -1,0 +1,12 @@
+<%# Nudge towards notifications on this device. Rendered hidden: the
+    push-nudge controller shows it only where it can help, and it only
+    links to the settings (it never asks for permission itself).
+    Locals: message (optional). %>
+<div class="invite-banner" data-controller="push-nudge" hidden>
+  <span class="banner-icon"><%= icon(:bell) %></span>
+  <p><%= local_assigns[:message] || "Get a notification on your phone when new transactions are waiting to be sorted, even when the app is closed." %></p>
+  <div class="invite-actions">
+    <%= link_to account_notifications_path, class: "btn btn-primary" do %><%= icon_label(:bell, "Set up notifications") %><% end %>
+    <button type="button" class="btn btn-quiet" data-action="push-nudge#dismiss">No thanks</button>
+  </div>
+</div>

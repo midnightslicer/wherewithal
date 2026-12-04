@@ -1,0 +1,6 @@
+paycheck:
+  budget: smiths
+  name: Paycheck
+  amount_cents: 300000
+  frequency: monthly
+  position: 1

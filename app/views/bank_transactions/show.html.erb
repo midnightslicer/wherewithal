@@ -1,0 +1,60 @@
+<% content_for :title, @transaction.payee %>
+<%= render "shared/live" %>
+
+<div class="transaction-detail">
+<div class="page-header">
+  <div>
+    <h1><%= @transaction.payee %></h1>
+    <p class="transaction-amount"><%= signed_money(@transaction.amount_cents) %></p>
+  </div>
+  <div class="header-actions">
+    <%= link_to "Back to Activity", bank_transactions_path(month: month_param(@transaction.occurred_on)), class: "btn btn-quiet" %>
+  </div>
+</div>
+
+<div class="panel">
+  <dl class="detail-list">
+    <dt>Date</dt><dd><%= l(@transaction.occurred_on, format: :long) %><%= " (pending)" if @transaction.pending? %></dd>
+    <% if @transaction.bank_account %><dt>Account</dt><dd><%= @transaction.bank_account.label %></dd><% end %>
+    <% if @transaction.bank_description.present? %><dt>The bank says</dt><dd><%= @transaction.bank_description %></dd><% end %>
+    <% if @transaction.note.present? %><dt>Note</dt><dd><%= @transaction.note %></dd><% end %>
+    <% if @transaction.mercury_category.present? %><dt>Mercury's category</dt><dd><%= @transaction.mercury_category %></dd><% end %>
+    <% if @transaction.void? %><dt>Status</dt><dd><%= @transaction.status.humanize %>; it doesn't count.</dd><% end %>
+    <dt>Filed</dt>
+    <dd>
+      <% if @transaction.sorted? %>
+        Under <strong><%= @transaction.filing_label %></strong>
+        <%= case @transaction.filed_via
+            when "rule" then "by a rule"
+            when "assistant" then "by the assistant"
+            else @transaction.filed_by ? "by #{@transaction.filed_by.display_name}" : nil
+            end %>
+      <% else %>
+        Not yet: it's in the tray.
+      <% end %>
+    </dd>
+  </dl>
+</div>
+
+<div class="form-card">
+  <h2><%= @transaction.sorted? ? "File it somewhere else" : "File it" %></h2>
+  <%= form_with url: transaction_filing_path(@transaction), method: :post do |f| %>
+    <div class="form-field">
+      <%= f.label :to, "Under" %>
+      <%= f.select :to, filing_choices(@categories),
+                   { selected: (@transaction.filed_as == "category" ? "category-#{@transaction.category_id}" : @transaction.filed_as),
+                     prompt: ("Choose…" unless @transaction.sorted?) }, required: true %>
+    </div>
+    <label class="inline-check"><%= f.check_box :remember, { checked: @rule.nil? }, "1", "0" %> Do this every time for <%= @transaction.payee %></label>
+    <div class="form-actions">
+      <%= f.submit "File it", class: "btn btn-primary" %>
+    </div>
+  <% end %>
+  <% if @transaction.sorted? %>
+    <%= button_to "Put it back in the tray", transaction_filing_path(@transaction), method: :delete, class: "btn btn-quiet" %>
+  <% end %>
+  <% if @rule %>
+    <p class="form-hint"><%= icon(:repeat) %> <%= @transaction.payee %> is filed under <%= @rule.label %> automatically. <%= link_to "Rules", filing_rules_path %></p>
+  <% end %>
+</div>
+</div>

@@ -1,0 +1,69 @@
+<% content_for :title, "Activity" %>
+<%= render "shared/live" %>
+
+<div class="page-header">
+  <div>
+    <h1>Activity</h1>
+    <p class="month-nav">
+      <%= link_to icon_label(:chevron_left, @month.prev_month.strftime("%B")), bank_transactions_path(request.query_parameters.merge(month: month_param(@month.prev_month))), class: "btn btn-quiet btn-small" %>
+      <strong><%= @month.strftime("%B %Y") %></strong>
+      <% if @month < Date.current.beginning_of_month %>
+        <%= link_to icon_label(:chevron_right, @month.next_month.strftime("%B")), bank_transactions_path(request.query_parameters.merge(month: month_param(@month.next_month))), class: "btn btn-quiet btn-small" %>
+      <% end %>
+    </p>
+  </div>
+  <div class="header-actions">
+    <%= link_to icon_label(:repeat, "Rules"), filing_rules_path, class: "btn btn-quiet" %>
+  </div>
+</div>
+
+<nav class="filter-chips" aria-label="Show">
+  <% { "all" => "Everything", "unsorted" => "To sort", "rule" => "Filed by a rule", "assistant" => "Filed by the assistant" }.each do |key, label| %>
+    <%= link_to label, bank_transactions_path(request.query_parameters.merge(show: key == "all" ? nil : key)),
+                class: "status-chip #{key == @filter ? 'status-planned' : 'status-undone'}", "aria-current": ("page" if key == @filter) %>
+  <% end %>
+  <% if @accounts.size > 1 %>
+    <%= form_with url: bank_transactions_path, method: :get, class: "inline-form", data: { controller: "autosubmit" } do |f| %>
+      <%= hidden_field_tag :month, month_param(@month) %>
+      <%= hidden_field_tag :show, params[:show] if params[:show].present? %>
+      <%= f.label :account, "Account", class: "visually-hidden" %>
+      <%= f.select :account, options_for_select([ [ "All accounts", "" ] ] + @accounts.map { [ _1.label, _1.id ] }, @account&.id),
+                   {}, data: { action: "autosubmit#submit" } %>
+      <noscript><%= f.submit "Show", class: "btn btn-small" %></noscript>
+    <% end %>
+  <% end %>
+</nav>
+
+<% if @transactions.any? %>
+  <ul class="item-list">
+    <% @transactions.each do |transaction| %>
+      <li class="item-card<%= ' is-done' if transaction.void? %>" id="<%= dom_id(transaction) %>">
+        <div class="item-main">
+          <p class="item-name"><%= link_to transaction.payee, bank_transaction_path(transaction), class: "card-link" %></p>
+          <div class="item-meta">
+            <span><%= l(transaction.occurred_on, format: :short) %></span>
+            <% if transaction.bank_account %><span><%= transaction.bank_account.label %></span><% end %>
+            <% if transaction.void? %>
+              <span class="status-chip status-undone"><%= transaction.status.humanize %></span>
+            <% elsif transaction.sorted? %>
+              <span class="status-chip status-completed"><%= icon(:tag) %> <%= transaction.filing_label %></span>
+            <% else %>
+              <span class="status-chip status-in_progress">To sort</span>
+            <% end %>
+            <% if transaction.pending? %><span>Pending</span><% end %>
+          </div>
+        </div>
+        <%= signed_money(transaction.amount_cents) %>
+      </li>
+    <% end %>
+  </ul>
+  <% if @more %>
+    <p class="form-hint">Showing the newest <%= BankTransactionsController::PER_PAGE %>. Pick an account or a filter to narrow it down.</p>
+  <% end %>
+<% else %>
+  <div class="empty-state">
+    <span class="banner-icon"><%= icon(:receipt) %></span>
+    <h2>Nothing here</h2>
+    <p><%= @filter == "all" ? "No transactions in #{@month.strftime('%B')} yet." : "Nothing matches in #{@month.strftime('%B')}." %></p>
+  </div>
+<% end %>

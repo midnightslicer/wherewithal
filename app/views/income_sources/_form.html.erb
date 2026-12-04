@@ -1,0 +1,49 @@
+<%= render "shared/form_errors", object: income_source %>
+<% varies = income_source.varies? %>
+<div class="form-card" data-controller="income-form amount-pick">
+  <%= form_with model: income_source do |f| %>
+    <div class="form-field">
+      <%= f.label :name, "Name" %>
+      <%= f.text_field :name, required: true, maxlength: 60, placeholder: "e.g. #{(first = current_user.display_name.to_s.split.first) ? "#{first}'s paycheck" : 'My paycheck'}, or Contract work", autofocus: income_source.new_record? %>
+    </div>
+    <div class="form-row">
+      <div class="form-field">
+        <%= f.label :frequency, "How often" %>
+        <%= f.select :frequency, IncomeSource::FREQUENCIES.map { |key, (label, _)| [ key == "varies" ? "It varies (contract, freelance, commission)" : label, key ] },
+                     {}, data: { income_form_target: "frequency", action: "income-form#toggle" } %>
+      </div>
+      <div class="form-field">
+        <%= f.label :amount, "One check", hidden: varies, data: { income_form_target: "steady" } %>
+        <%= f.label :amount, "A month you can count on", hidden: !varies, data: { income_form_target: "varies" } %>
+        <%= f.text_field :amount, value: income_source.amount_cents.to_i.positive? ? income_source.amount : nil,
+                                  inputmode: "decimal", required: true, placeholder: "$0", data: { amount_pick_target: "field" } %>
+        <%= tag.small "What lands in the account, after taxes.", hidden: varies, data: { income_form_target: "steady" } %>
+        <%= tag.small "After taxes, in a lean month. Too low is safer than too high.", hidden: !varies, data: { income_form_target: "varies" } %>
+      </div>
+    </div>
+
+    <%= tag.div class: "income-varies", hidden: !varies, data: { income_form_target: "varies" } do %>
+      <% others = current_budget.income_sources.reject { |source| source.id == income_source.id }.sum(&:monthly_cents) %>
+      <%= render "shared/income_history", history: current_budget.income_history, picks: [], less: others %>
+      <fieldset class="form-field">
+        <legend>Plan each month on</legend>
+        <label class="inline-check choice">
+          <%= f.radio_button :plans_on, "amount" %>
+          <span><strong>That amount</strong>
+            <small>The same every month. When more comes in, it shows as extra, ready to give a job.</small></span>
+        </label>
+        <label class="inline-check choice">
+          <%= f.radio_button :plans_on, "last_month" %>
+          <span><strong>What came in the month before</strong>
+            <small>Follows the work by itself: a good month makes the next one bigger. The amount above stands in until there's a month to go on.</small></span>
+        </label>
+      </fieldset>
+      <p class="form-hint">Either way, a lean month fills the plan from the top (must-pays first) and trims what doesn't fit, and you can set any one month by hand from the Month page.</p>
+    <% end %>
+
+    <div class="form-actions">
+      <%= f.submit income_source.new_record? ? "Add income" : "Save #{income_source.name_was}", class: "btn btn-primary" %>
+      <%= link_to "Never mind", plan_path, class: "btn btn-quiet" %>
+    </div>
+  <% end %>
+</div>

@@ -1,0 +1,27 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+#
+# Devise users need email + encrypted_password. Model-specific columns
+# (first_name, last_name, color, admin) are set per fixture below.
+
+admin:
+  email: admin@example.com
+  encrypted_password: <%= Devise::Encryptor.digest(User, "password") %>
+  first_name: Admin
+  last_name: User
+  color: "#6366f1"
+  admin: true
+
+member:
+  email: member@example.com
+  encrypted_password: <%= Devise::Encryptor.digest(User, "password") %>
+  first_name: Member
+  last_name: User
+  color: "#22c55e"
+  admin: false
+outsider:
+  email: outsider@example.com
+  encrypted_password: <%= Devise::Encryptor.digest(User, "password") %>
+  first_name: Outsider
+  last_name: Jones
+  color: "#f97316"
+  admin: false

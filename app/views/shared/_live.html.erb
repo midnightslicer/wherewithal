@@ -1,0 +1,9 @@
+<%# Pages that show the budget: morph in place when anyone on the
+    budget changes something (Budget#broadcast_refresh).
+    No cached preview: these pages change underneath you, and a preview
+    followed by the fresh page a moment later plays the cards' entrance
+    twice, which reads as a flicker (the tray especially). Back and
+    forward still restore from the cache. %>
+<% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
+<% content_for :head, tag.meta(name: "turbo-cache-control", content: "no-preview") %>
+<%= turbo_stream_from current_budget, :members %>

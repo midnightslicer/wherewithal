@@ -1,6 +1,10 @@
 // Entry point for the build script in your package.json
 import { Turbo } from "@hotwired/turbo-rails"
 import "./controllers"
+import { confirmWithDialog } from "./lib/confirm"
+
+// Every data-turbo-confirm asks in the app's own dialog (lib/confirm.js).
+Turbo.config.forms.confirm = confirmWithDialog
 
 // On a visit to a page seen before, Turbo paints its cached copy at once
 // (the preview: phones never prefetch, so this is what makes a tap feel

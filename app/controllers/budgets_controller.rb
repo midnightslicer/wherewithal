@@ -1,0 +1,59 @@
+# The current budget's own page (name, clock, who's on it, inviting
+# someone onto it), starting another budget,
+# and switching between the ones you're on. Everyone on a budget can do
+# all of it: sharing a budget means managing it together.
+class BudgetsController < ApplicationController
+  before_action :authenticate_user!
+  before_action :require_budget!, only: [ :show, :update ]
+
+  def show
+    load_page
+  end
+
+  def update
+    @budget = current_budget
+    if @budget.update(params.require(:budget).permit(:name, :time_zone))
+      redirect_to budget_path, notice: "Saved #{@budget.name}."
+    else
+      load_page
+      render :show, status: :unprocessable_content
+    end
+  end
+
+  def new
+    @budget = Budget.new
+  end
+
+  # Another budget of your own (a business, say). You're its only member
+  # until you invite someone onto it.
+  def create
+    @budget = Budget.new(params.require(:budget).permit(:name).merge(time_zone: current_budget&.time_zone))
+    if @budget.save
+      @budget.budget_memberships.create!(user: current_user)
+      session[:current_budget_id] = @budget.id
+      redirect_to bank_accounts_path, notice: "Started #{@budget.name}. Connect a Mercury account to fill it in."
+    else
+      render :new, status: :unprocessable_content
+    end
+  end
+
+  # POST /switch_budget: only to one you're on.
+  def switch
+    budget = current_user.budgets.find_by(id: params[:budget_id])
+    if budget
+      session[:current_budget_id] = budget.id
+      redirect_to root_path, notice: "Switched to #{budget.name}."
+    else
+      redirect_back(fallback_location: root_path, alert: "You aren't on that budget, so nothing changed.")
+    end
+  end
+
+  private
+
+  def load_page
+    @budget ||= current_budget
+    @members = current_budget.budget_memberships.includes(user: { avatar_attachment: :blob }).sort_by { _1.user.full_name.downcase }
+    @invitations = current_budget.invitations.includes(:invited_by).where(accepted_at: nil).where("expires_at > ?", Time.current).order(:created_at)
+    @rules_count = current_budget.filing_rules.count
+  end
+end

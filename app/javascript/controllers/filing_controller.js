@@ -1,0 +1,362 @@
+import { Controller } from "@hotwired/stimulus"
+import { Turbo } from "@hotwired/turbo-rails"
+import { markEntered, clearEntered } from "../lib/entered"
+
+// The Month page: pick a transaction up from the tray and drop it on a
+// category (or Income, or Transfer) to file it. The pointer handling is
+// Wishlists' sortable_controller.js: mouse or pen press and move; on touch,
+// the grip lifts at once and anywhere else lifts after a short hold so a
+// swipe still scrolls; near the top or bottom edge the page scrolls.
+//
+// Instead of a gap in the list, the place under the pointer lights up.
+// Let go over one and the card files there straight away (it leaves the
+// tray at once; the server's answer refreshes the page). Let go anywhere
+// else, or press Escape, and it settles back.
+//
+// No dragging needed: tap a card (or focus its grip and press Enter) to
+// pick it up, then tap a place, or use arrow keys to choose and Enter to
+// drop. Each card also has a "File" menu for when there's no JavaScript.
+//
+// On a phone the places are a long scroll below the tray, so picking a
+// card up opens a sheet of them along the bottom of the screen: drag the
+// card onto one, or tap one.
+const MOVE_THRESHOLD = 4
+const HOLD_DELAY = 280
+const HOLD_SLOP = 8
+const SETTLE_MS = 180
+const SCROLL_EDGE = 70
+const SCROLL_SPEED = 14
+const LIFT_ABOVE = 56 // px the shrunken card floats above a finger on a phone
+
+export default class extends Controller {
+  static targets = ["item", "zone", "remember", "count", "sheet", "sheetTitle"]
+  static values = { status: String }
+
+  connect() {
+    this.onTouchMove = (e) => { if (this.drag) e.preventDefault() }
+    this.onContextMenu = (e) => { if (this.drag || this.pending) e.preventDefault() }
+    this.element.addEventListener("touchmove", this.onTouchMove, { passive: false })
+    this.element.addEventListener("contextmenu", this.onContextMenu)
+    // On <html>, which a morph refresh leaves alone: the CSS hides the no-JavaScript menus.
+    document.documentElement.classList.add("has-filing")
+    markEntered(this, "tray-entered")
+  }
+
+  disconnect() {
+    this.element.removeEventListener("touchmove", this.onTouchMove)
+    this.element.removeEventListener("contextmenu", this.onContextMenu)
+    clearEntered(this, "tray-entered")
+    this.cancelPress()
+    if (this.drag) this.finish(null)
+    this.drop()
+  }
+
+  // ----- Dragging -----
+
+  // pointerdown on a tray card.
+  press(event) {
+    if (this.drag || this.pending || event.button !== 0) return
+    const item = event.currentTarget
+    const onGrip = event.target.closest(".sort-handle")
+    if (!onGrip && event.target.closest("a, button, input, select, textarea, form, summary, details")) return
+
+    const start = { x: event.clientX, y: event.clientY }
+    const touch = event.pointerType === "touch"
+    if (!touch) event.preventDefault()
+    if (touch && onGrip) {
+      this.suppressClick = true
+      this.lift(item, event, start)
+      return
+    }
+
+    const pointerId = event.pointerId
+    const move = (e) => {
+      if (e.pointerId !== pointerId) return
+      const distance = Math.hypot(e.clientX - start.x, e.clientY - start.y)
+      if (touch) {
+        if (distance > HOLD_SLOP) this.cancelPress()
+      } else if (distance > MOVE_THRESHOLD) {
+        this.cancelPress()
+        this.suppressClick = true
+        this.lift(item, e, start)
+      }
+    }
+    const up = (e) => { if (e.pointerId === pointerId) this.cancelPress() }
+    const timer = touch ? setTimeout(() => { this.cancelPress(); this.suppressClick = true; this.lift(item, event, start) }, HOLD_DELAY) : null
+    this.pending = { move, up, timer }
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
+  }
+
+  cancelPress() {
+    if (!this.pending) return
+    const { move, up, timer } = this.pending
+    clearTimeout(timer)
+    window.removeEventListener("pointermove", move)
+    window.removeEventListener("pointerup", up)
+    window.removeEventListener("pointercancel", up)
+    this.pending = null
+  }
+
+  lift(item, event, start = { x: event.clientX, y: event.clientY }) {
+    this.drop() // a tap-picked card goes back first
+    const box = item.getBoundingClientRect()
+    const gap = document.createElement("li")
+    gap.className = "sort-gap"
+    gap.style.height = `${box.height}px`
+    gap.setAttribute("aria-hidden", "true")
+    item.before(gap)
+    this.openSheet(item)
+
+    Object.assign(item.style, {
+      position: "fixed", left: `${box.left}px`, top: `${box.top}px`,
+      width: `${box.width}px`, height: `${box.height}px`, margin: "0"
+    })
+    this.element.classList.add("is-filing")
+    item.classList.add("is-lifted")
+    navigator.vibrate?.(10)
+
+    const pointerId = event.pointerId
+    this.drag = {
+      item, gap, pointerId,
+      origin: { x: box.left, y: box.top },
+      grab: { x: start.x - box.left, y: start.y - box.top },
+      pointer: { x: event.clientX, y: event.clientY },
+      size: { width: box.width, height: box.height },
+      zone: null
+    }
+    if (this.sheetOpen) item.classList.add("is-compact")
+    this.drag.onMove = (e) => {
+      if (e.pointerId !== pointerId) return
+      this.drag.pointer = { x: e.clientX, y: e.clientY }
+      this.follow()
+    }
+    this.drag.onUp = (e) => { if (e.pointerId === pointerId) this.finish(this.drag.zone) }
+    this.drag.onKey = (e) => { if (e.key === "Escape") this.finish(null) }
+    window.addEventListener("pointermove", this.drag.onMove)
+    window.addEventListener("pointerup", this.drag.onUp)
+    window.addEventListener("pointercancel", this.drag.onUp)
+    window.addEventListener("keydown", this.drag.onKey)
+    this.follow()
+    this.scrollLoop()
+  }
+
+  // The card follows the pointer; the place under it lights up.
+  follow() {
+    const { item, origin, grab, pointer } = this.drag
+    if (this.sheetOpen) {
+      // Small, and just above the finger, so the place under it shows.
+      const { width, height } = this.drag.size
+      item.style.transform = `translate(${pointer.x - origin.x - width / 2}px, ${pointer.y - origin.y - height / 2 - LIFT_ABOVE}px)`
+    } else {
+      item.style.transform = `translate(${pointer.x - grab.x - origin.x}px, ${pointer.y - grab.y - origin.y}px)`
+    }
+    const under = document.elementFromPoint(pointer.x, pointer.y)?.closest("[data-filing-target~=zone]")
+    const zone = under && this.zoneTargets.includes(under) ? under : null
+    if (zone === this.drag.zone) return
+    this.drag.zone?.classList.remove("is-over")
+    zone?.classList.add("is-over")
+    this.drag.zone = zone
+  }
+
+  scrollLoop() {
+    if (!this.drag) return
+    if (this.sheetOpen) { // the places are in the sheet: no need to scroll to them
+      this.drag.frame = requestAnimationFrame(() => this.scrollLoop())
+      return
+    }
+    const { y } = this.drag.pointer
+    let speed = 0
+    if (y < SCROLL_EDGE) speed = -SCROLL_SPEED * (1 - y / SCROLL_EDGE)
+    else if (y > window.innerHeight - SCROLL_EDGE) speed = SCROLL_SPEED * (1 - (window.innerHeight - y) / SCROLL_EDGE)
+    if (speed) {
+      window.scrollBy(0, speed)
+      this.follow()
+    }
+    this.drag.frame = requestAnimationFrame(() => this.scrollLoop())
+  }
+
+  // Let go: over a place, file it there; anywhere else, settle back.
+  finish(zone) {
+    const drag = this.drag
+    if (!drag) return
+    this.drag = null
+    cancelAnimationFrame(drag.frame)
+    window.removeEventListener("pointermove", drag.onMove)
+    window.removeEventListener("pointerup", drag.onUp)
+    window.removeEventListener("pointercancel", drag.onUp)
+    window.removeEventListener("keydown", drag.onKey)
+    zone?.classList.remove("is-over")
+    this.element.classList.remove("is-filing")
+    this.closeSheet()
+    setTimeout(() => (this.suppressClick = false)) // after the click a drag's pointerup makes
+
+    const { item, gap, origin } = drag
+    if (zone) {
+      gap.remove()
+      this.file(item, zone)
+      return
+    }
+    const target = gap.getBoundingClientRect()
+    item.classList.add("is-settling")
+    item.style.transform = `translate(${target.left - origin.x}px, ${target.top - origin.y}px)`
+    const settle = () => {
+      clearTimeout(timer)
+      item.removeEventListener("transitionend", settle)
+      gap.replaceWith(item)
+      item.removeAttribute("style")
+      item.classList.remove("is-lifted", "is-settling", "is-compact")
+    }
+    const timer = setTimeout(settle, SETTLE_MS + 60)
+    item.addEventListener("transitionend", settle)
+  }
+
+  // ----- Tap or keyboard: pick up, then choose a place -----
+
+  // click on the grip.
+  pick(event) {
+    event.stopPropagation()
+    if (this.suppressClick) { this.suppressClick = false; return }
+    this.pickItem(event.currentTarget.closest("[data-filing-target~=item]"))
+  }
+
+  // click anywhere else on a card (not its link or menu).
+  tap(event) {
+    if (this.suppressClick) { this.suppressClick = false; return }
+    if (event.target.closest("a, button, input, select, textarea, form, summary, details")) return
+    this.pickItem(event.currentTarget)
+  }
+
+  pickItem(item) {
+    if (this.picked === item) return this.drop()
+    this.drop()
+    this.picked = item
+    item.classList.add("is-picked")
+    this.element.classList.add("is-filing")
+    this.zoneTargets.forEach((zone) => {
+      zone.tabIndex = 0
+      zone.setAttribute("role", "button")
+      zone.addEventListener("click", this.onZoneClick ||= (e) => this.place(e.currentTarget))
+      zone.addEventListener("keydown", this.onZoneKey ||= (e) => this.zoneKey(e))
+    })
+    this.openSheet(item)
+    this.announce(`Picked up ${this.payee(item)}. Choose where it goes, or press Escape.`)
+    this.activeZones()[0]?.focus({ preventScroll: this.sheetOpen })
+  }
+
+  // keydown on the grip.
+  key(event) {
+    if (event.key === "Escape") this.drop()
+  }
+
+  zoneKey(event) {
+    const zones = this.activeZones()
+    const at = zones.indexOf(event.currentTarget)
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault()
+      this.place(event.currentTarget)
+    } else if (event.key === "Escape") {
+      const grip = this.picked?.querySelector(".sort-handle")
+      this.drop()
+      grip?.focus()
+    } else if (["ArrowDown", "ArrowRight"].includes(event.key)) {
+      event.preventDefault()
+      zones[Math.min(zones.length - 1, at + 1)].focus()
+    } else if (["ArrowUp", "ArrowLeft"].includes(event.key)) {
+      event.preventDefault()
+      zones[Math.max(0, at - 1)].focus()
+    }
+  }
+
+  place(zone) {
+    const item = this.picked
+    if (!item) return
+    this.drop()
+    this.file(item, zone)
+  }
+
+  drop() {
+    this.closeSheet()
+    if (!this.picked) return
+    this.picked.classList.remove("is-picked")
+    this.picked = null
+    this.element.classList.remove("is-filing")
+    this.zoneTargets.forEach((zone) => {
+      zone.removeAttribute("tabindex")
+      zone.removeAttribute("role")
+      zone.removeEventListener("click", this.onZoneClick)
+      zone.removeEventListener("keydown", this.onZoneKey)
+    })
+  }
+
+  // ----- The phone's sheet of places -----
+
+  narrow() {
+    return window.matchMedia("(max-width: 719px)").matches
+  }
+
+  openSheet(item) {
+    if (!this.hasSheetTarget || !this.narrow()) return
+    const amount = item.querySelector(".amount")?.textContent.trim()
+    this.sheetTitleTarget.textContent = `File ${this.payee(item)}${amount ? ` (${amount})` : ""}`
+    this.sheetTarget.hidden = false
+    this.sheetOpen = true
+    document.documentElement.classList.add("has-sheet")
+  }
+
+  closeSheet() {
+    if (!this.sheetOpen) return
+    this.sheetOpen = false
+    this.sheetTarget.hidden = true
+    document.documentElement.classList.remove("has-sheet")
+  }
+
+  // The places you can reach right now: the sheet's on a phone, the cards otherwise.
+  activeZones() {
+    const sheet = this.hasSheetTarget ? this.sheetTarget : null
+    return this.zoneTargets.filter((zone) => !!this.sheetOpen === !!sheet?.contains(zone))
+  }
+
+  // ----- Saving -----
+
+  async file(item, zone) {
+    const body = new FormData()
+    body.append("as", zone.dataset.as)
+    if (zone.dataset.categoryId) body.append("category_id", zone.dataset.categoryId)
+    body.append("remember", this.hasRememberTarget && this.rememberTarget.checked ? "1" : "0")
+
+    // Out of the tray at once; the server's answer refreshes the rest.
+    item.remove()
+    zone.classList.add("is-landed")
+    setTimeout(() => zone.classList.remove("is-landed"), 600)
+    if (this.hasCountTarget) this.countTarget.textContent = Math.max(0, Number(this.countTarget.textContent) - 1)
+    this.announce(`Filed ${this.payee(item)} under ${zone.dataset.label}.`)
+
+    try {
+      const response = await fetch(item.dataset.url, {
+        method: "POST",
+        body,
+        headers: {
+          Accept: "text/vnd.turbo-stream.html",
+          "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content
+        },
+        credentials: "same-origin"
+      })
+      if (!response.ok) throw new Error(response.status)
+      Turbo.renderStreamMessage(await response.text())
+    } catch {
+      this.announce("Couldn't file that. Reloading…")
+      window.location.reload()
+    }
+  }
+
+  payee(item) {
+    return item.querySelector(".item-name")?.textContent.trim() || "it"
+  }
+
+  announce(text) {
+    const status = document.getElementById(this.statusValue)
+    if (status) status.textContent = text
+  }
+}

@@ -1,0 +1,39 @@
+<%# What came in over the last few months, as bars, with buttons that put a
+    figure into the form's amount field (amount_pick_controller.js).
+    Locals: history ([[month, cents]…]), picks ([[label, cents]…], extra
+    buttons such as "The usual"), less (cents to take off each month: the
+    budget's other income, when choosing a figure for one source), pickable
+    (false for no buttons at all, outside a form). %>
+<% less = local_assigns.fetch(:less, 0) %>
+<% picks = local_assigns.fetch(:picks, []) %>
+<% pickable = local_assigns.fetch(:pickable, true) %>
+<% months = history.map { |month, cents| [ month, [ cents - less, 0 ].max ] } %>
+<% if months.any? || (pickable && picks.any?) %>
+  <div class="income-history">
+    <% if months.any? %>
+      <% values = months.map(&:last) %>
+      <% top = [ values.max, 1 ].max %>
+      <p class="income-history-title"><%= less.positive? ? "What came in besides your other income" : "What came in" %>, the last <%= pluralize(months.size, "month") %></p>
+      <ol class="income-bars">
+        <% months.each do |month, cents| %>
+          <li style="--bar: <%= (cents * 100.0 / top).round %>%">
+            <span class="income-bar" aria-hidden="true"></span>
+            <strong><%= money(cents) %></strong>
+            <small><%= month.strftime("%b") %></small>
+          </li>
+        <% end %>
+      </ol>
+      <% picks = [ ([ "Lowest", values.select(&:positive?).min ] if values.many?), [ "Average", (values.sum / values.size.to_f).round ], [ "Last month", values.last ] ].compact.uniq(&:last) + picks if pickable && values.any?(&:positive?) %>
+    <% end %>
+    <% if pickable && picks.any? %>
+      <div class="income-picks">
+        <span class="form-hint">Use</span>
+        <% picks.uniq(&:last).each do |label, cents| %>
+          <button type="button" class="btn btn-quiet btn-small" data-action="amount-pick#pick" data-amount-pick-amount-param="<%= Money.format_plain(cents) %>">
+            <%= label %>: <%= money(cents) %>
+          </button>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+<% end %>

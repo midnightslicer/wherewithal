@@ -1,0 +1,54 @@
+<% content_for :title, "Set up" %>
+<h1>Welcome! Let's set up your budget</h1>
+<p class="page-intro">This takes about a minute. You'll be the admin of this server: you can invite your family onto your budget, and other families to budgets of their own.</p>
+
+<%= render "shared/form_errors", object: @user %>
+
+<div class="form-card">
+  <%= form_with model: @user, url: setup_path, method: :post,
+                data: { controller: "passkey-signup", passkey_signup_options_url_value: setup_passkey_options_path } do |f| %>
+    <div class="form-field">
+      <%= label_tag :budget_name, "Budget name" %>
+      <%= text_field_tag :budget_name, @budget_name, placeholder: "e.g. The Smiths", required: true, maxlength: 80, autofocus: true %>
+      <small>Everyone on it shares its bank accounts and plan. You can rename it later.</small>
+    </div>
+    <%= render "shared/name_fields", form: f, example: "Alex" %>
+    <div class="form-field">
+      <%= f.label :email, "Your email" %>
+      <%= f.email_field :email, required: true, autocomplete: "email" %>
+      <small>For signing in and password resets. You can change it later on your account page.</small>
+    </div>
+
+    <%= render "shared/signup_credentials", form: f %>
+
+    <fieldset class="form-field">
+      <legend>Your color</legend>
+      <%= render "shared/color_picker", form: f %>
+    </fieldset>
+
+    <div class="form-actions">
+      <%= f.submit "Create my account", class: "btn btn-primary",
+                   data: { passkey_signup_target: "submit", passkey_label: "Create account with a passkey", password_label: "Create my account" } %>
+      <button type="button" class="btn btn-quiet" data-passkey-signup-target="toggle" data-action="passkey-signup#toggle" hidden>Use a password instead</button>
+    </div>
+  <% end %>
+</div>
+
+<%# Moving from another server: its Admin > Backup zip instead of a new account. %>
+<details class="form-card restore-card">
+  <summary><%= icon(:upload) %> Moving from another server? Restore a backup</summary>
+  <p>
+    Choose the zip from <strong>Admin &gt; Backup</strong> on your old server. It brings back every budget,
+    account, plan, transaction and photo, and everyone signs in with their usual email and password.
+    Passkeys keep working only if this server has the same address; two-step verification may need setting up again.
+  </p>
+  <%= form_with url: setup_restore_path, method: :post, multipart: true do |f| %>
+    <div class="form-field">
+      <%= f.label :backup, "Backup zip" %>
+      <%= f.file_field :backup, accept: ".zip,application/zip", required: true %>
+    </div>
+    <div class="form-actions">
+      <%= f.button type: "submit", class: "btn" do %><%= icon_label(:upload, "Restore backup") %><% end %>
+    </div>
+  <% end %>
+</details>

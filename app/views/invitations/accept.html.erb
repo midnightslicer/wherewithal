@@ -1,0 +1,24 @@
+<% name = @invitation.own_budget? ? "#{app_name}" : @invitation.budget.name %>
+<% content_for :title, "Join #{name}" %>
+<h1><%= @invitation.own_budget? ? "Start a new budget?" : "Join #{name}?" %></h1>
+<p class="page-intro">
+  <%= @invitation.invited_by&.full_name || "An admin" %> invited
+  <%= @invitation.email.presence || "you" %>
+  <%= @invitation.own_budget? ? "to start a budget of your own here" : "to share this budget" %>.
+  You're signed in as <strong><%= current_user.email %></strong>.
+</p>
+
+<div class="form-card">
+  <%= form_with url: accept_invitation_path(params[:token]), method: :post do |f| %>
+    <% if @invitation.own_budget? %>
+      <div class="form-field">
+        <%= label_tag :budget_name, "Name your new budget" %>
+        <%= text_field_tag :budget_name, "", placeholder: "e.g. The Smiths, or Side business", required: true, maxlength: 80 %>
+      </div>
+    <% end %>
+    <div class="form-actions">
+      <%= f.button type: "submit", class: "btn btn-primary" do %><%= @invitation.own_budget? ? "Start my budget" : "Join #{name}" %><% end %>
+      <%= link_to "Not now", root_path, class: "btn btn-quiet" %>
+    </div>
+  <% end %>
+</div>

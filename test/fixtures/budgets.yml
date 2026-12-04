@@ -1,0 +1,8 @@
+smiths:
+  name: The Smiths
+  time_zone: Central Time (US & Canada)
+  synced_at: <%= 30.minutes.ago.to_fs(:db) %>
+
+# Another family: nothing of theirs may ever show to the Smiths.
+joneses:
+  name: The Joneses

@@ -1,0 +1,21 @@
+<% content_for :title, "Invite someone" %>
+<h1>Invite someone onto <%= current_budget.name %></h1>
+<p class="page-intro">They'll share everything on it with you: the bank accounts, the plan and the tray. To give someone a budget of their own instead, ask the admin to invite them.</p>
+<%= render "shared/form_errors", object: @invitation %>
+<div class="form-card">
+  <%= form_with model: @invitation, url: budget_invitations_path do |f| %>
+    <div class="form-field">
+      <%= f.label :email, "Their email (optional)" %>
+      <%= f.email_field :email, autocomplete: "off", placeholder: "name@example.com" %>
+      <small><%= AppSettings.smtp_configured? ? "We'll email them the link. Leave it blank to get a link to send yourself." : "You'll get a link to send them yourself." %></small>
+    </div>
+    <div class="form-field">
+      <%= f.label :note, "A note (optional)" %>
+      <%= f.text_area :note, rows: 2, maxlength: 500 %>
+    </div>
+    <div class="form-actions">
+      <%= f.submit "Make the invitation", class: "btn btn-primary" %>
+      <%= link_to "Never mind", budget_path, class: "btn btn-quiet" %>
+    </div>
+  <% end %>
+</div>
