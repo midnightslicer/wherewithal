@@ -290,8 +290,17 @@ export default class extends Controller {
     if (this.hasSheetAmountTarget) this.sheetAmountTarget.textContent = item.querySelector(".amount")?.textContent.trim() || ""
     this.sheetTarget.hidden = false
     if (this.hasBackdropTarget) this.backdropTarget.hidden = false
+    this.keepClear(item)
     this.sheetOpen = true
     document.documentElement.classList.add("has-sheet")
+  }
+
+  // A card low on the screen would end up under the sheet: scroll it up to
+  // sit just above it, so you can see what you're filing.
+  keepClear(item) {
+    const sheetTop = window.innerHeight - this.sheetTarget.getBoundingClientRect().height
+    const overlap = item.getBoundingClientRect().bottom + 12 - sheetTop
+    if (overlap > 0) window.scrollBy({ top: overlap, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
   }
 
   closeSheet() {

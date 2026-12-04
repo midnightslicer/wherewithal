@@ -1830,7 +1830,6 @@ form[aria-busy="true"] .btn {
 .tray-item .item-main { flex: 1 1 8rem; }
 .tray-item.is-pending { border-style: dashed; }
 .tray-item.is-picked { box-shadow: 0 0 0 2px var(--accent); }
-.tray-cue { display: none; }
 /* On touch a card is tapped, not dragged: no grip to suggest otherwise. */
 @media (pointer: coarse) {
   .tray-item { cursor: pointer; }
@@ -1978,7 +1977,7 @@ form[aria-busy="true"] .btn {
 .file-sheet-amount { flex: none; font-variant-numeric: tabular-nums; }
 .file-sheet-remember { margin: -0.25rem 0 0.75rem; font-size: 0.875rem; }
 .file-sheet-backdrop[hidden] { display: none; }
-.file-sheet-backdrop { position: fixed; inset: 0; z-index: 39; background: var(--backdrop); animation: fade-in var(--medium) var(--ease-out); }
+.file-sheet-backdrop { position: fixed; inset: 0; z-index: 38; background: var(--backdrop); animation: fade-in var(--medium) var(--ease-out); }
 @keyframes fade-in { from { opacity: 0; } }
 .file-sheet-zones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
 .sheet-zone {
@@ -2142,33 +2141,53 @@ form[aria-busy="true"] .btn {
 .income-lean .icon { color: var(--status-in_progress); flex: none; margin-top: 0.15rem; }
 .item-meta.is-trimmed { color: var(--status-in_progress); }
 
-/* ---------- Phone: the tray says what a tap does ---------- */
+/* ---------- Phone: each transaction is a ticket to hand over ---------- */
+/* No side line and no button: the amount sits in a tear-off stub behind a
+   dashed perforation, with notches cut into the edges. Tapping hands the
+   ticket over (the sheet); the picked one lights its stub. */
 @media (max-width: 719px) {
-  /* A "File ^" button on every card: a tap opens the sheet from below. */
-  .has-filing .tray-cue {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.125rem;
-    flex: none;
-    min-height: 2rem;
-    padding: 0 0.5rem 0 0.625rem;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: var(--accent-soft);
-    color: var(--accent);
-    font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    cursor: pointer;
+  .tray-item {
+    --stub: 5.75rem;
+    --notch: 7px;
+    overflow: hidden;
+    padding-right: 0;
+    transition: scale var(--fast) var(--ease-out), background-color var(--fast) ease, box-shadow var(--fast) ease;
   }
-  .tray-cue .icon { width: 1rem; height: 1rem; }
-  .tray-item .amount { margin-left: auto; }
-  /* Pressing a card answers at once. */
-  .tray-item { transition: scale var(--fast) var(--ease-out), background-color var(--fast) ease; }
+  .tray-item::before,
+  .tray-item::after {
+    content: "";
+    position: absolute;
+    inset: auto auto auto calc(100% - var(--stub) - var(--notch));
+    width: calc(var(--notch) * 2);
+    height: calc(var(--notch) * 2);
+    border-radius: 50%;
+    background: var(--surface-sunken);
+    border: 1px solid var(--border);
+    opacity: 1;
+  }
+  .tray-item::before { top: calc(var(--notch) * -1 - 1px); }
+  .tray-item::after { bottom: calc(var(--notch) * -1 - 1px); }
+  .tray-item .amount {
+    align-self: stretch;
+    flex: none;
+    width: var(--stub);
+    margin: -0.625rem 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-left: 2px dashed var(--border-strong);
+    font-size: 1rem;
+    transition: background-color var(--fast) ease, color var(--fast) ease;
+  }
+  /* The account name gives way before "Pending" does. */
+  .tray-item .item-meta > span { flex: none; }
+  .tray-item .item-meta > span:nth-child(2):not(.status-chip) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Pressing answers at once. */
   .tray-item:active:not(.is-picked) { scale: 0.98; background: var(--surface-sunken); }
-  /* The card being filed stays lit above the dimmed page, tied to the sheet. */
-  .tray-item.is-picked { position: relative; z-index: 41; background: var(--surface); }
-  .tray-item.is-picked .tray-cue { background: var(--accent); color: var(--accent-fg); }
+  /* Lit above the dimmed page but under the sheet (filing_controller
+     scrolls it clear of the sheet when it would be hidden). */
+  .tray-item.is-picked { z-index: 39; background: var(--surface); box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
+  .tray-item.is-picked .amount { background: var(--accent-soft); color: var(--accent); border-left-color: var(--accent); }
 }
 
 /* ---------- Phone: syncing with the bank lives at the bottom ---------- */
