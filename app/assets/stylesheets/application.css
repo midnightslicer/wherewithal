@@ -2265,3 +2265,20 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
   .envelope { position: relative; }
   .envelope-name::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 }
+
+/* Phone tray: no grip dots (a tap files it). The grip stays in the page,
+   visually hidden, so a keyboard can still pick a card up with it. */
+@media (max-width: 719px) {
+  .tray-item .sort-handle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .tray .sort-hint > .icon { display: none; }
+}
