@@ -63,6 +63,29 @@ class MercuryImportTest < ActiveSupport::TestCase
     assert_equal "rule", @budget.bank_transactions.find_by!(mercury_id: "t-2").filed_via
   end
 
+  test "a card's autopay (out of checking, into the card) is filed as a transfer on arrival" do
+    day = 1.day.ago.iso8601
+    @routes["/accounts"]["accounts"][0]["name"] = "Mercury Checking ••6789"
+    @routes["/transactions"]["transactions"] += [
+      { "id" => "pay-out", "accountId" => "acct-1", "amount" => -21.03, "status" => "sent", "kind" => "other",
+        "counterpartyName" => "Mercury Credit", "bankDescription" => "IO AUTOPAY", "postedAt" => day, "createdAt" => day },
+      { "id" => "pay-in", "accountId" => "credit-1", "amount" => 21.03, "status" => "sent", "kind" => "other",
+        "counterpartyName" => "Mercury Checking ••6789", "bankDescription" => "IO AUTOPAY", "postedAt" => day, "createdAt" => day },
+      { "id" => "cashback", "accountId" => "acct-1", "amount" => 0.32, "status" => "sent", "kind" => "other",
+        "counterpartyName" => "Mercury IO Cashback", "postedAt" => day, "createdAt" => day },
+      # A refund the same size as a charge on another account names a shop: not a transfer.
+      { "id" => "refund", "accountId" => "acct-1", "amount" => 9.99, "status" => "sent",
+        "counterpartyName" => "Netflix", "postedAt" => day, "createdAt" => day }
+    ]
+    FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
+
+    transfers = @budget.bank_transactions.where(mercury_id: %w[pay-out pay-in])
+    assert_equal [ [ "transfer", "rule" ] ] * 2, transfers.map { [ _1.filed_as, _1.filed_via ] }
+    assert_nil @budget.bank_transactions.find_by!(mercury_id: "cashback").filed_as
+    assert_nil @budget.bank_transactions.find_by!(mercury_id: "refund").filed_as
+    assert_equal "Mercury Checking ••6789", @connection.bank_accounts.find_by!(mercury_id: "acct-1").label # not ••6789 twice
+  end
+
   test "a refused token says so in plain words and marks the connection" do
     import = FakeMercury.new("/organization" => 401).install { MercuryImport.new(@connection).run }
     assert_not import.ok?

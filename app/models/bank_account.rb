@@ -17,8 +17,10 @@ class BankAccount < ApplicationRecord
   end
 
   # "Checking ••4821", "Mercury credit".
+  # "Checking ••4821". Mercury's own names often carry the last four
+  # already ("Mercury Checking ••9542"), so they aren't added twice.
   def label
     base = nickname.presence || name
-    last_four.present? ? "#{base} ••#{last_four}" : base
+    last_four.present? && !base.to_s.include?(last_four) ? "#{base} ••#{last_four}" : base
   end
 end

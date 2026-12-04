@@ -82,6 +82,14 @@ two-hour schedule and one early refresh; a 429 is reported and retried at
 the next round. Never add an endpoint without finding it in Mercury's API
 reference first.
 
+Seen in real data: account names can already end in the last four
+("Mercury Checking ••1234"; `BankAccount#label` doesn't add them twice);
+card charges carry the credit account's id from `/credit`; a card's
+autopay arrives as two `kind: "other"` transactions, out of checking
+("Mercury Credit") and into the card ("Mercury Checking ••1234"), which
+`TransferMatch` files as a transfer; IO cashback arrives as small
+deposits from "Mercury IO Cashback".
+
 ## The one rule
 
 **One budget's money is only ever seen by the people on it.** No page,

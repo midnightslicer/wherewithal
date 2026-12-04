@@ -101,6 +101,7 @@ class MercuryImport
 
     countable = @new_transactions.select { |transaction| transaction.bank_account.included? && !transaction.void? }
     FilingRule.apply(@budget, countable)
+    TransferMatch.apply(@budget, countable)
   end
 
   # A transaction on an account the account lists didn't name (Mercury
