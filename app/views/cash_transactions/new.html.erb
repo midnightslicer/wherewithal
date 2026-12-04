@@ -1,0 +1,8 @@
+<% content_for :title, "Add cash" %>
+<div class="page-header">
+  <div>
+    <h1>Add cash</h1>
+    <p>Money spent or received in cash. Cash from an ATM goes under Transfer in the tray, so it only counts once: here, when it's spent.</p>
+  </div>
+</div>
+<%= render "cash_transactions/form", entry: @entry %>

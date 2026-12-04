@@ -35,6 +35,8 @@ Rails.application.routes.draw do
   delete "transactions/:id/filing", to: "filings#destroy"
   get    "activity", to: "bank_transactions#index", as: :bank_transactions
   get    "activity/:id", to: "bank_transactions#show", as: :bank_transaction
+  # Cash, typed in by hand.
+  resources :cash_transactions, except: [ :index, :show ], path: "cash"
   resources :filing_rules, only: [ :index, :destroy ], path: "rules"
 
   # The plan: income first, then must-pays, then the rest around them.

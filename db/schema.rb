@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_000300) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -58,7 +58,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000200) do
 
   create_table "bank_accounts", force: :cascade do |t|
     t.integer "budget_id", null: false
-    t.integer "mercury_connection_id", null: false
+    t.integer "mercury_connection_id"
     t.string "mercury_id", null: false
     t.string "name", null: false
     t.string "nickname"
@@ -97,11 +97,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000200) do
     t.datetime "filed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "entered_by_id"
     t.index ["bank_account_id"], name: "index_bank_transactions_on_bank_account_id"
     t.index ["budget_id", "filed_as", "occurred_on"], name: "idx_on_budget_id_filed_as_occurred_on_2cba989810"
     t.index ["budget_id", "mercury_id"], name: "index_bank_transactions_on_budget_id_and_mercury_id", unique: true
     t.index ["budget_id", "occurred_on"], name: "index_bank_transactions_on_budget_id_and_occurred_on"
     t.index ["category_id"], name: "index_bank_transactions_on_category_id"
+    t.index ["entered_by_id"], name: "index_bank_transactions_on_entered_by_id"
     t.index ["filed_by_id"], name: "index_bank_transactions_on_filed_by_id"
   end
 
@@ -302,6 +304,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000200) do
   add_foreign_key "bank_transactions", "bank_accounts"
   add_foreign_key "bank_transactions", "budgets"
   add_foreign_key "bank_transactions", "categories", on_delete: :nullify
+  add_foreign_key "bank_transactions", "users", column: "entered_by_id", on_delete: :nullify
   add_foreign_key "bank_transactions", "users", column: "filed_by_id", on_delete: :nullify
   add_foreign_key "budget_memberships", "budgets"
   add_foreign_key "budget_memberships", "users"

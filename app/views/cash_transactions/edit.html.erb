@@ -1,0 +1,9 @@
+<% content_for :title, "Change #{@transaction.payee}" %>
+<h1>Change <%= @transaction.payee %></h1>
+<%= render "cash_transactions/form", entry: @entry %>
+
+<div class="danger-zone">
+  <h2>Remove it</h2>
+  <%= button_to "Remove #{@transaction.payee}", cash_transaction_path(@transaction), method: :delete, class: "btn btn-danger",
+                form: { data: { turbo_confirm: "Remove #{@transaction.payee}? It was #{money(@transaction.amount_cents.abs)} in cash." } } %>
+</div>

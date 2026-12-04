@@ -14,6 +14,7 @@ class BankTransaction < ApplicationRecord
 
   belongs_to :budget
   belongs_to :bank_account
+  belongs_to :entered_by, class_name: "User", optional: true # who typed it in (cash)
   belongs_to :category, optional: true
   belongs_to :filed_by, class_name: "User", optional: true
 
@@ -30,6 +31,7 @@ class BankTransaction < ApplicationRecord
   scope :spending, -> { where(filed_as: "category") }
 
   def money_in? = amount_cents.positive?
+  def cash? = bank_account&.cash?
   def pending? = status == "pending"
   def void? = VOID.include?(status)
   def sorted? = filed_as.present?

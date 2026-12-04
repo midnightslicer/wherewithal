@@ -1,0 +1,39 @@
+<%# Cash, typed in (CashEntry). Local: entry. %>
+<%= render "shared/form_errors", object: entry %>
+<div class="form-card">
+  <%= form_with model: entry, scope: :cash_entry,
+                url: entry.persisted? ? cash_transaction_path(entry.transaction) : cash_transactions_path,
+                method: entry.persisted? ? :patch : :post do |f| %>
+    <fieldset class="form-field cash-direction">
+      <legend class="visually-hidden">Money</legend>
+      <label class="segment"><%= f.radio_button :direction, "out" %><span>Spent</span></label>
+      <label class="segment"><%= f.radio_button :direction, "in" %><span>Received</span></label>
+    </fieldset>
+    <div class="form-row is-even">
+      <div class="form-field">
+        <%= f.label :amount, "How much" %>
+        <%= f.text_field :amount, inputmode: "decimal", required: true, placeholder: "$0", autofocus: !entry.persisted?, class: "cash-amount" %>
+      </div>
+      <div class="form-field">
+        <%= f.label :occurred_on, "When" %>
+        <%= f.date_field :occurred_on, required: true, max: Date.current %>
+      </div>
+    </div>
+    <div class="form-field">
+      <%= f.label :payee, "What for" %>
+      <%= f.text_field :payee, required: true, maxlength: 200, placeholder: "e.g. Farmers market, haircut, lunch money" %>
+    </div>
+    <div class="form-field">
+      <%= f.label :to, "Where it goes" %>
+      <%= f.select :to, filing_choices(current_budget.categories.to_a) + [ [ "Sort it later (the tray)", "" ] ] %>
+    </div>
+    <div class="form-field">
+      <%= f.label :note, "Note (optional)" %>
+      <%= f.text_field :note, maxlength: 500 %>
+    </div>
+    <div class="form-actions">
+      <%= f.submit entry.persisted? ? "Save" : "Add cash", class: "btn btn-primary" %>
+      <%= link_to "Never mind", entry.persisted? ? bank_transaction_path(entry.transaction) : root_path, class: "btn btn-quiet" %>
+    </div>
+  <% end %>
+</div>

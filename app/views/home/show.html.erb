@@ -45,6 +45,7 @@
   <section class="tray" aria-labelledby="tray-title">
     <div class="tray-header">
       <h2 id="tray-title"><%= icon(:inbox) %> To sort <span class="count" data-filing-target="count"><%= @tray_total %></span></h2>
+      <%= link_to icon_label(:plus, "Cash"), new_cash_transaction_path, class: "btn btn-quiet btn-small tray-cash", title: "Add cash spent or received" %>
       <% if @tray.any? %>
         <label class="inline-check tray-remember"><%= check_box_tag :remember, "1", true, data: { filing_target: "remember", action: "filing#syncRemember" } %> Remember for next time</label>
       <% end %>
