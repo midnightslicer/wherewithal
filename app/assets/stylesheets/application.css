@@ -2332,6 +2332,9 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
   background: var(--surface-sunken);
 }
 .segment { position: relative; display: grid; cursor: pointer; }
+/* Not a field label: no gap under it (.form-field > label), or the two
+   halves sit high in their track. */
+fieldset.form-field > .segment { display: grid; margin: 0; }
 .segment input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .segment span {
   display: grid;
