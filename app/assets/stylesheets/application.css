@@ -1776,6 +1776,7 @@ form[aria-busy="true"] .btn {
 /* ---------- Money ---------- */
 .amount { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .amount-in { color: var(--status-completed); }
+.amount-out { color: var(--danger); }
 .is-negative { color: var(--danger); }
 .transaction-amount { font-size: 1.5rem; margin: 0.25rem 0 0; }
 
@@ -2231,7 +2232,6 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 /* Pressing answers at once. */
 .tray-item:active:not(.is-picked, .is-lifted) { scale: 0.98; }
 .tray-item.is-picked, .tray-item.is-lifted { background: var(--accent-soft); box-shadow: none; }
-.tray-item:is(.is-picked, .is-lifted) .amount { color: var(--accent); }
 /* On a phone: lit above the dimmed page but under the sheet
    (filing_controller scrolls it clear of the sheet when it would be hidden). */
 @media (max-width: 719px) { .tray-item.is-picked { z-index: 39; } }

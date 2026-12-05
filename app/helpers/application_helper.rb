@@ -41,12 +41,14 @@ module ApplicationHelper
     Money.format(abs ? cents.abs : cents)
   end
 
-  # Money in green with a +, money out plain: how a transaction reads.
+  # Money in green with a +, money out red with a −: how a transaction reads.
   def signed_money(cents)
     if cents.positive?
       tag.span("+#{money(cents)}", class: "amount amount-in")
+    elsif cents.negative?
+      tag.span("\u2212#{money(cents, abs: true)}", class: "amount amount-out") # a true minus sign, as wide as the plus
     else
-      tag.span(money(cents, abs: true), class: "amount amount-out")
+      tag.span(money(0), class: "amount")
     end
   end
 

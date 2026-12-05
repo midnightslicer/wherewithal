@@ -10,6 +10,7 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select "meta[name=robots][content='noindex, nofollow']"
     assert_select ".tray-item", 1
     assert_select ".tray-item .item-name", "Kroger #512"
+    assert_select ".tray-item .amount-out", /\A\u2212\$/ # money out: red, with a minus sign
     assert_select ".envelope[data-as=category]", 3
     assert_select ".drop-zone[data-as=income]"
     assert_select ".drop-zone[data-as=transfer]"
