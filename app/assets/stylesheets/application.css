@@ -500,7 +500,18 @@ blockquote {
   animation: fade-in var(--medium) var(--ease-out) backwards;
 }
 .add-category .icon { width: 1.5rem; height: 1.5rem; }
-.add-category.is-inline { position: static; justify-self: center; margin-top: 0.75rem; box-shadow: var(--shadow); }
+.add-category.is-inline {
+  position: static;
+  justify-self: center;
+  width: 2.5rem;
+  min-height: 2.5rem;
+  margin-top: 0.75rem;
+  color: var(--text-muted);
+  box-shadow: var(--shadow-sm);
+  animation: none;
+}
+.add-category.is-inline:hover { color: var(--text); }
+.add-category.is-inline .icon { width: 1.125rem; height: 1.125rem; }
 .container:has(.add-category:not(.is-inline)) { padding-bottom: calc(6rem + var(--tab-bar-h, 0px) + env(safe-area-inset-bottom, 0px)); }
 
 /* ---------- Toasts ----------
