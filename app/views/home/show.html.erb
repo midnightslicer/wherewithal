@@ -130,6 +130,9 @@
         <%= render partial: "home/envelope", collection: lines, as: :line, locals: { month: @plan.month } %>
       </div>
     <% end %>
+    <% if @plan.lines.any? %>
+      <%= render "shared/add_category", back: month_param(@plan.month), inline: true %>
+    <% end %>
   </section>
 
   <%# Clicking a transaction (or its File button) brings up the places to
@@ -179,5 +182,3 @@
     <small><%= synced_text(current_budget) %>.<% unless @refresh.early_available? || @refresh.running? %> Next sync <%= refresh_time(@refresh.next_automatic_at) %>.<% end %></small>
   </div>
 <% end %>
-
-<%= render "shared/add_category", back: month_param(@plan.month) %>
