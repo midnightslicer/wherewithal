@@ -118,12 +118,18 @@ deposits from "Mercury IO Cashback".
 
 ## The one rule
 
-**One budget's money is only ever seen by the people on it.** No page,
-email, push, export, admin page or log line shows amounts, payees or notes
-to anyone else; admins see who is on each budget, never its money; the
-assistant only reaches its own budget. Other budgets' things are 404s.
-`test/integration/budget_scoping_test.rb` checks it (as an admin who isn't
-on the other budget).
+**One budget's money is only ever seen in the app by the people on it.**
+No page, email, push, admin page or log line shows amounts, payees or
+notes to anyone else; admins see who is on each budget, never its money,
+in the app; the assistant only reaches its own budget. Other budgets'
+things are 404s. `test/integration/budget_scoping_test.rb` checks it (as
+an admin who isn't on the other budget).
+
+The admin is trusted as the server's operator, not walled off from it:
+the whole-server backup (Admin > Backup) holds every budget's data, and
+an admin can invite themselves onto any budget, just as whoever runs the
+server can read its database. If you don't trust the admin, run your own
+copy of the app.
 
 ## Hearth rules (don't break these)
 
