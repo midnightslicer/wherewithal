@@ -20,6 +20,11 @@ class IncomeTest < ActionDispatch::IntegrationTest
     assert_select ".form-hint", /lean month fills the plan from the top/
   end
 
+  test "the Plan page's plus opens a new category" do
+    get plan_path
+    assert_select "a.plan-add[href=?][aria-label=?]", new_category_path, "Add a category"
+  end
+
   test "setting a month's income by hand, and putting it back" do
     get edit_month_income_path(@key)
     assert_response :success

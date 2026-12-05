@@ -481,6 +481,25 @@ blockquote {
 .import-errors { margin-bottom: 1rem; }
 .import-errors p { margin: 0 0 0.375rem; }
 
+/* The Plan page's round plus, floating in the bottom corner (above the
+   phone's tab bar): add a category without scrolling to a section. Toasts
+   float above it for the moment they're shown. The page ends with room
+   for it, so it never sits on the totals. */
+.plan-add {
+  position: fixed;
+  z-index: 40;
+  right: var(--gutter-end);
+  bottom: calc(max(1rem, env(safe-area-inset-bottom, 0px)) + var(--tab-bar-h, 0px));
+  width: 3.5rem;
+  min-height: 3.5rem;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: var(--shadow-lg);
+  animation: fade-in var(--medium) var(--ease-out) backwards;
+}
+.plan-add .icon { width: 1.5rem; height: 1.5rem; }
+.container:has(.plan-add) { padding-bottom: calc(6rem + var(--tab-bar-h, 0px) + env(safe-area-inset-bottom, 0px)); }
+
 /* ---------- Toasts ----------
    Flashes float in the bottom corner (.overlay-stack) so they don't push
    the page around (toast_controller.js takes them away). */
