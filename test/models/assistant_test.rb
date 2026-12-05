@@ -8,6 +8,14 @@ class AssistantTest < ActiveSupport::TestCase
     @user = users(:member)
   end
 
+  test "the assistant's address can't reach the cloud metadata service" do
+    [ "169.254.169.254", "[fe80::1]", "0.0.0.0", "[::ffff:169.254.169.254]" ].each do |host|
+      assert_raises(Assistant::Error, host) { Assistant::ChatCompletions.permitted_address(host.delete("[]")) }
+    end
+    assert_equal "127.0.0.1", Assistant::ChatCompletions.permitted_address("127.0.0.1") # Ollama on the same machine
+    assert_equal "192.168.1.20", Assistant::ChatCompletions.permitted_address("192.168.1.20")
+  end
+
   test "it's only there once the budget has a model and has turned it on" do
     assert Assistant.available_for?(@budget)
     assert_not Assistant.available_for?(budgets(:joneses))

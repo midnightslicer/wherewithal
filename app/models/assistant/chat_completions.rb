@@ -1,4 +1,6 @@
 require "net/http"
+require "ipaddr"
+require "socket"
 
 # The assistant's provider: one POST to {base_url}/chat/completions, the
 # OpenAI-compatible shape most providers accept. One call is one model
@@ -18,10 +20,35 @@ class Assistant::ChatCompletions
     def text = message["content"].to_s.strip
   end
 
+  # Anyone on a budget can choose the address, and the server posts to it,
+  # so it must never reach the cloud's metadata service (link-local, where
+  # a server's own credentials live). Local and private addresses stay
+  # allowed: Ollama or LM Studio on the same machine or network.
+  BLOCKED_NETWORKS = %w[169.254.0.0/16 fe80::/10 0.0.0.0/8 100.100.100.200/32 fd00:ec2::/32].map { IPAddr.new(_1) }.freeze
+
+  # The address to connect to: resolved once and checked, then connected to
+  # directly, so a name can't pass the check and then point somewhere else.
+  def self.permitted_address(host)
+    addresses = Addrinfo.getaddrinfo(host, nil, nil, :STREAM).map { IPAddr.new(_1.ip_address.sub(/%.*\z/, "")) }
+    raise SocketError, "no address for #{host}" if addresses.empty?
+
+    addresses.each do |address|
+      address = address.native # ::ffff:169.254.169.254 is still 169.254.169.254
+      raise Assistant::Error, "That address isn't allowed for the assistant. Use the provider's public address, or a local one." if
+        BLOCKED_NETWORKS.any? { _1.include?(address) }
+    end
+    addresses.first.native.to_s
+  end
+
   # Tests can swap the transport: call(uri, request) -> [status, body].
   def self.default_transport
     ->(uri, request) {
-      Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 10, read_timeout: TIMEOUT) do |http|
+      http = Net::HTTP.new(uri.host, uri.port)
+      http.ipaddr = permitted_address(uri.host)
+      http.use_ssl = uri.scheme == "https"
+      http.open_timeout = 10
+      http.read_timeout = TIMEOUT
+      http.start do
         response = http.request(request)
         [ response.code.to_i, response.body.to_s ]
       end
