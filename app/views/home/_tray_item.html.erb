@@ -13,7 +13,7 @@
     </div>
   </div>
   <%= signed_money(transaction.amount_cents) %>
-  <%# Brings up the places to file it in (filing#pick). Without JavaScript
-      it goes to the transaction's own page, which has the form. %>
-  <%= link_to "File", bank_transaction_path(transaction), class: "btn btn-small file-menu", data: { action: "filing#pick" } %>
+  <%# Without JavaScript there's no dragging or clicking: its own page has
+      the form to file it (hidden once filing_controller is running). %>
+  <%= link_to "File", bank_transaction_path(transaction), class: "btn btn-quiet btn-small file-menu" %>
 </li>

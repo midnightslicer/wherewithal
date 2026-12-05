@@ -65,7 +65,7 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   steady budget isn't trimmed, so over-planning shows as a shortfall.
 - **Sorting.** New transactions land in the tray on the Month page and are
   dragged onto a category, Income or Transfer (`FilingsController`,
-  `filing_controller.js`). Clicking a card or its File button opens the
+  `filing_controller.js`). Clicking a card opens the
   places to tap: a panel beside the card on a wide screen, a bottom sheet
   on a phone. "Remember for next time" makes a `FilingRule` (on the
   payee's `match_key`), which files the rest of the tray and every later

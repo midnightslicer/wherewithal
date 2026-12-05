@@ -15,8 +15,7 @@ import { markEntered, clearEntered } from "../lib/entered"
 //
 // No dragging needed: tap a card (or focus its grip and press Enter) to
 // pick it up, then tap a place, or use arrow keys to choose and Enter to
-// drop. Each card's "File" button does the same (and goes to the card's
-// own page when there's no JavaScript).
+// drop. Each card also links to its own page ("File") for when there's no JavaScript.
 //
 // Picking a card up that way brings its places up to tap: on a phone, where
 // they're a long scroll below the tray, a sheet along the bottom of the
@@ -204,7 +203,6 @@ export default class extends Controller {
 
   // click on the grip.
   pick(event) {
-    event.preventDefault() // the File link, which is only for no JavaScript
     event.stopPropagation()
     if (this.suppressClick) { this.suppressClick = false; return }
     this.pickItem(event.currentTarget.closest("[data-filing-target~=item]"))

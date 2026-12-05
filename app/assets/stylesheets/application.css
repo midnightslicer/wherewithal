@@ -1955,9 +1955,13 @@ form[aria-busy="true"] .btn {
 }
 
 /* ---------- Filing on a phone ---------- */
-.tray-item .file-menu { flex: none; }
-@media (max-width: 719px) { .has-filing .tray-item .file-menu { display: none; } } /* tapping the card does it */
-/* "Tap one…" is for phones; a wider screen's cards say it with their File buttons. */
+.has-filing .tray-item .file-menu { display: none; } /* clicking the card does it */
+/* With a mouse, a card shows it can be clicked or picked up. */
+@media (hover: hover) and (min-width: 720px) {
+  .tray-item { transition: border-color var(--fast) ease; }
+  .tray-item:hover { border-color: var(--accent); }
+}
+/* "Tap one…" is for phones. */
 @media (min-width: 720px) { .tray .sort-hint { display: none; } }
 .file-sheet[hidden] { display: none; }
 .file-sheet {
