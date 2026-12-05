@@ -175,7 +175,7 @@
     every two hours): a small button at the bottom of the page. %>
 <% if @connections.any? %>
   <div class="bank-sync">
-    <%= button_to bank_refresh_path, class: "btn btn-small", disabled: @refresh.running? || !@refresh.early_available?,
+    <%= button_to bank_refresh_path, class: "btn btn-quiet btn-small", disabled: @refresh.running? || !@refresh.early_available?,
                                      title: refresh_hint(@refresh) do %>
       <%= icon(:refresh) %> <%= @refresh.running? ? "Syncing…" : "Sync bank" %>
     <% end %>

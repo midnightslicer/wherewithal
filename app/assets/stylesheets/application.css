@@ -2287,11 +2287,13 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.125rem;
   margin: 2rem 0 0.5rem;
   text-align: center;
   color: var(--text-muted);
 }
+/* Rarely needed (it syncs by itself), so it doesn't ask for attention. */
+.bank-sync .btn { font-size: 0.8125rem; font-weight: 500; }
 .bank-sync small { font-size: 0.75rem; max-width: 22rem; }
 
 /* ---------- Wide screens: the sheet of places is a panel beside the card ---------- */
