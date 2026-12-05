@@ -13,15 +13,6 @@
       <% end %>
     </p>
   </div>
-  <% if @connections.any? %>
-    <div class="header-actions refresh-status">
-      <%= button_to bank_refresh_path, class: "btn", disabled: @refresh.running? || !@refresh.early_available?,
-                                       title: refresh_hint(@refresh) do %>
-        <%= icon(:refresh) %> <%= @refresh.running? ? "Refreshing…" : "Refresh" %>
-      <% end %>
-      <small><%= synced_text(current_budget) %>.<span class="refresh-more"> <%= refresh_hint(@refresh) %></span></small>
-    </div>
-  <% end %>
 </div>
 
 <% if @connections.empty? %>
@@ -48,12 +39,19 @@
     <div class="tray-header">
       <h2 id="tray-title"><%= icon(:inbox) %> To sort <span class="count" data-filing-target="count"><%= @tray_total %></span></h2>
       <%= link_to icon_label(:plus, "Cash"), new_cash_transaction_path, class: "btn btn-quiet btn-small tray-cash", title: "Add cash spent or received" %>
-      <% if @tray.any? %>
-        <label class="inline-check tray-remember"><%= check_box_tag :remember, "1", true, data: { filing_target: "remember", action: "filing#syncRemember" } %> Remember for next time</label>
-      <% end %>
     </div>
     <% if @tray.any? %>
-      <p class="sort-hint"><%= icon(:grip) %> <span><span class="hint-wide">Drag each one onto where it belongs.</span><span class="hint-narrow">Tap one to choose where it goes.</span><span class="hint-wide"> With “Remember” ticked, later ones from the same place go there by themselves.</span></span></p>
+      <%# Remember, as a switch that says what it does (the sheet has a copy,
+          kept in step; on a phone that one is the only one shown). %>
+      <label class="file-sheet-remember tray-remember">
+        <span class="file-sheet-remember-text">
+          <strong>Remember for next time</strong>
+          <small>Later ones from the same place file themselves.</small>
+        </span>
+        <%= check_box_tag :remember, "1", @remember, role: "switch", class: "switch",
+                          data: { filing_target: "remember", action: "filing#syncRemember" } %>
+      </label>
+      <p class="sort-hint">Tap one to choose where it goes.</p>
       <% if assistant_here? %>
         <%= button_to icon_label(:sparkles, "Sort the tray for me"), sort_assistant_path, class: "btn btn-quiet btn-small", form_class: "tray-assist" %>
       <% end %>
@@ -134,9 +132,10 @@
     <% end %>
   </section>
 
-  <%# On a phone the places are a long scroll away, so picking a
-      transaction up (hold and drag, or tap it) brings them up in a sheet
-      to drop it on or tap. Hidden until then (filing_controller.js). %>
+  <%# Clicking a transaction (or its File button) brings up the places to
+      tap: a sheet along the bottom on a phone, a panel beside the card on
+      a wider screen. Dragging still works there too. Hidden until then
+      (filing_controller.js). %>
   <div class="file-sheet-backdrop" data-filing-target="backdrop" data-action="click->filing#drop" hidden></div>
   <div class="file-sheet" data-filing-target="sheet" hidden>
     <div class="file-sheet-head">
@@ -150,7 +149,7 @@
         <strong>Remember for next time</strong>
         <small data-filing-target="rememberHint">Later ones from the same place file themselves.</small>
       </span>
-      <%= check_box_tag :remember_here, "1", true, role: "switch", class: "switch",
+      <%= check_box_tag :remember_here, "1", @remember, role: "switch", class: "switch",
                         data: { filing_target: "remember", action: "filing#syncRemember" } %>
     </label>
     <div class="file-sheet-zones">
@@ -169,8 +168,8 @@
   <p class="visually-hidden" id="filing-status" role="status"></p>
 </div>
 
-<%# On a phone, syncing with the bank is an occasional thing: a small
-    button at the bottom instead of the header's (hidden there). %>
+<%# Syncing with the bank is an occasional thing (it happens by itself
+    every two hours): a small button at the bottom of the page. %>
 <% if @connections.any? %>
   <div class="bank-sync">
     <%= button_to bank_refresh_path, class: "btn btn-small", disabled: @refresh.running? || !@refresh.early_available?,

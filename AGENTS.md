@@ -65,10 +65,12 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   steady budget isn't trimmed, so over-planning shows as a shortfall.
 - **Sorting.** New transactions land in the tray on the Month page and are
   dragged onto a category, Income or Transfer (`FilingsController`,
-  `filing_controller.js`). On a phone, tapping or holding a card opens a
-  bottom sheet of places. "Remember for next time" makes a `FilingRule`
-  (on the payee's `match_key`), which files the rest of the tray and every
-  later match on arrival.
+  `filing_controller.js`). Clicking a card or its File button opens the
+  places to tap: a panel beside the card on a wide screen, a bottom sheet
+  on a phone. "Remember for next time" makes a `FilingRule` (on the
+  payee's `match_key`), which files the rest of the tray and every later
+  match on arrival; the switch keeps its setting in a cookie
+  (`filing_remember`).
 - **Assistant** (optional, per budget). Any OpenAI-compatible Chat
   Completions provider (OpenRouter by default, OpenAI, a local Ollama or LM
   Studio…), chosen on the Assistant page with the budget's own key. It

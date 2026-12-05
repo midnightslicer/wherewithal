@@ -11,6 +11,8 @@ class HomeController < ApplicationController
     @tray_total = current_budget.unsorted_transactions.count
     @refresh = current_budget.refresh
     @connections = current_budget.mercury_connections.to_a
+    # "Remember for next time" stays as it was last set (filing_controller.js keeps the cookie).
+    @remember = cookies[:filing_remember] != "0"
   end
 
   private

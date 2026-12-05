@@ -1955,8 +1955,10 @@ form[aria-busy="true"] .btn {
 }
 
 /* ---------- Filing on a phone ---------- */
-.has-filing .tray-item .file-menu { display: none; } /* tapping the card does it */
-.hint-narrow { display: none; }
+.tray-item .file-menu { flex: none; }
+@media (max-width: 719px) { .has-filing .tray-item .file-menu { display: none; } } /* tapping the card does it */
+/* "Tap one…" is for phones; a wider screen's cards say it with their File buttons. */
+@media (min-width: 720px) { .tray .sort-hint { display: none; } }
 .file-sheet[hidden] { display: none; }
 .file-sheet {
   position: fixed;
@@ -2022,7 +2024,9 @@ input[type="checkbox"].switch::after {
 }
 input[type="checkbox"].switch:checked { background: var(--accent); }
 input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
-/* On a phone the sheet's switch is the one: the tray header stays quiet. */
+/* In the tray, on the tray's sunken background. On a phone the sheet's
+   switch is the one: the tray stays quiet. */
+.tray-remember { margin: 0.25rem 0 0.75rem; background: var(--surface); }
 @media (max-width: 719px) { .tray-remember { display: none; } }
 .file-sheet-backdrop[hidden] { display: none; }
 .file-sheet-backdrop { position: fixed; inset: 0; z-index: 38; background: var(--backdrop); animation: fade-in var(--medium) var(--ease-out); }
@@ -2057,8 +2061,6 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 .has-sheet .tab-bar { visibility: hidden; }
 
 @media (max-width: 719px) {
-  .hint-wide { display: none; }
-  .hint-narrow { display: inline; }
   /* The tray first: it's what you came to do. */
   .month-board { gap: 1rem; }
   .month-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 1rem; }
@@ -2067,7 +2069,6 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
   .total strong { font-size: 1.0625rem; }
   .total small { font-size: 0.75rem; }
   .refresh-status { flex-direction: row; align-items: center; gap: 0.75rem; }
-  .refresh-more { display: none; }
   .page-header { gap: 0.75rem; }
   .tray { padding: 0.75rem; }
   .tray-item { flex-wrap: nowrap; padding: 0.625rem 0.75rem; gap: 0.5rem; }
@@ -2238,21 +2239,36 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
   .tray-item.is-picked .amount { background: var(--accent-soft); color: var(--accent); border-left-color: var(--accent); }
 }
 
-/* ---------- Phone: syncing with the bank lives at the bottom ---------- */
-.bank-sync { display: none; }
-@media (max-width: 719px) {
-  .page-header .refresh-status { display: none; }
-  .bank-sync {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 2rem 0 0.5rem;
-    text-align: center;
-    color: var(--text-muted);
-  }
-  .bank-sync small { font-size: 0.75rem; max-width: 22rem; }
+/* ---------- Syncing with the bank lives at the bottom of the Month page ---------- */
+.bank-sync {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 2rem 0 0.5rem;
+  text-align: center;
+  color: var(--text-muted);
 }
+.bank-sync small { font-size: 0.75rem; max-width: 22rem; }
+
+/* ---------- Wide screens: the sheet of places is a panel beside the card ---------- */
+.file-sheet.is-beside {
+  inset: auto;
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  animation: beside-in var(--fast) var(--ease-out);
+}
+@keyframes beside-in { from { opacity: 0; transform: scale(0.97); } }
+/* No dimming on a wide screen: a click anywhere else puts it back. */
+.file-sheet-backdrop.is-beside { background: none; animation: none; }
+.file-sheet.is-beside .file-sheet-zones { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+@media (hover: hover) {
+  .sheet-zone:hover { border-color: var(--accent); background: var(--accent-soft); }
+}
+@media (prefers-reduced-motion: reduce) { .file-sheet, .file-sheet.is-beside { animation: none; } }
 
 /* Activity for one category: how it's doing, above its transactions. */
 .category-summary { display: grid; gap: 0.5rem; margin: 0 0 1rem; max-width: 32rem; }

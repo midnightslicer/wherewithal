@@ -26,6 +26,16 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select "svg[hidden] symbol#icon-def-grip", 1
   end
 
+  test "Remember for next time comes back the way it was last set" do
+    get root_path
+    assert_select "input.switch[name=remember][checked]"
+    assert_select ".page-header .refresh-status", 0 # the bank sync is at the bottom
+    cookies[:filing_remember] = "0"
+    get root_path
+    assert_select "input.switch[name=remember]:not([checked])"
+    assert_select "input.switch[name=remember_here]:not([checked])"
+  end
+
   test "dropping a transaction on a category files it and answers with a turbo stream" do
     kroger = bank_transactions(:kroger)
     post transaction_filing_path(kroger), params: { as: "category", category_id: categories(:groceries).id, remember: "1" },

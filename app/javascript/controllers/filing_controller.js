@@ -15,10 +15,15 @@ import { markEntered, clearEntered } from "../lib/entered"
 //
 // No dragging needed: tap a card (or focus its grip and press Enter) to
 // pick it up, then tap a place, or use arrow keys to choose and Enter to
-// drop. Each card also links to its own page ("File") for when there's no JavaScript.
+// drop. Each card's "File" button does the same (and goes to the card's
+// own page when there's no JavaScript).
 //
-// On a phone the places are a long scroll below the tray, so tapping a
-// card opens a sheet of them along the bottom of the screen: tap one.
+// Picking a card up that way brings its places up to tap: on a phone, where
+// they're a long scroll below the tray, a sheet along the bottom of the
+// screen; on a wider screen, a panel beside the card.
+//
+// "Remember for next time" is kept in a cookie, so the page comes back
+// (reloaded or refreshed) the way it was last set.
 const MOVE_THRESHOLD = 4
 const SETTLE_MS = 180
 const SCROLL_EDGE = 70
@@ -90,7 +95,7 @@ export default class extends Controller {
     gap.style.height = `${box.height}px`
     gap.setAttribute("aria-hidden", "true")
     item.before(gap)
-    this.openSheet(item)
+    if (this.narrow()) this.openSheet(item) // a wide screen drags onto the categories themselves
 
     Object.assign(item.style, {
       position: "fixed", left: `${box.left}px`, top: `${box.top}px`,
@@ -199,6 +204,7 @@ export default class extends Controller {
 
   // click on the grip.
   pick(event) {
+    event.preventDefault() // the File link, which is only for no JavaScript
     event.stopPropagation()
     if (this.suppressClick) { this.suppressClick = false; return }
     this.pickItem(event.currentTarget.closest("[data-filing-target~=item]"))
@@ -275,7 +281,10 @@ export default class extends Controller {
 
   // The tray's "Remember" and the sheet's are one choice.
   syncRemember(event) {
-    this.rememberTargets.forEach((box) => { box.checked = event.target.checked })
+    const on = event.target.checked
+    this.rememberTargets.forEach((box) => { box.checked = on })
+    // Kept for next time: the server renders the switches from it.
+    document.cookie = `filing_remember=${on ? 1 : 0}; path=/; max-age=31536000; SameSite=Lax`
     this.sayRemember()
   }
 
@@ -289,23 +298,49 @@ export default class extends Controller {
       : `Just this one. Later ones from ${payee} will wait here to be sorted.`
   }
 
-  // ----- The phone's sheet of places -----
+  // ----- The sheet of places (a panel beside the card on a wide screen) -----
 
   narrow() {
     return window.matchMedia("(max-width: 719px)").matches
   }
 
   openSheet(item) {
-    if (!this.hasSheetTarget || !this.narrow()) return
+    if (!this.hasSheetTarget) return
     this.sheetTitleTarget.textContent = `File ${this.payee(item)}`
     this.sheetPayee = this.payee(item)
     this.sayRemember()
     if (this.hasSheetAmountTarget) this.sheetAmountTarget.textContent = item.querySelector(".amount")?.textContent.trim() || ""
+    const beside = !this.narrow()
+    this.sheetTarget.classList.toggle("is-beside", beside)
+    if (this.hasBackdropTarget) this.backdropTarget.classList.toggle("is-beside", beside)
     this.sheetTarget.hidden = false
     if (this.hasBackdropTarget) this.backdropTarget.hidden = false
-    this.keepClear(item)
     this.sheetOpen = true
     document.documentElement.classList.add("has-sheet")
+    if (beside) {
+      this.sheetItem = item
+      this.placeBeside()
+      this.onReflow ||= () => this.placeBeside()
+      this.onResize ||= () => this.drop()
+      window.addEventListener("scroll", this.onReflow, { capture: true, passive: true })
+      window.addEventListener("resize", this.onResize)
+    } else {
+      this.keepClear(item)
+    }
+  }
+
+  // On a wide screen: beside the card (right of it, or left if there's no
+  // room), level with it, and on the screen.
+  placeBeside() {
+    const sheet = this.sheetTarget
+    const card = this.sheetItem.getBoundingClientRect()
+    const { width, height } = sheet.getBoundingClientRect()
+    const margin = 16
+    let left = card.right + 12
+    if (left + width > window.innerWidth - margin) left = Math.max(margin, card.left - width - 12)
+    const top = Math.min(Math.max(margin, card.top - 8), window.innerHeight - height - margin)
+    sheet.style.left = `${left}px`
+    sheet.style.top = `${Math.max(margin, top)}px`
   }
 
   // A card low on the screen would end up under the sheet: scroll it up to
@@ -319,6 +354,9 @@ export default class extends Controller {
   closeSheet() {
     if (!this.sheetOpen) return
     this.sheetOpen = false
+    window.removeEventListener("scroll", this.onReflow, { capture: true })
+    window.removeEventListener("resize", this.onResize)
+    this.sheetItem = null
     this.sheetTarget.hidden = true
     if (this.hasBackdropTarget) this.backdropTarget.hidden = true
     document.documentElement.classList.remove("has-sheet")
