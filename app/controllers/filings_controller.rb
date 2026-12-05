@@ -32,7 +32,8 @@ class FilingsController < ApplicationController
   def destroy
     @transaction.unfile!
     current_budget.broadcast_refresh
-    respond("#{@transaction.payee} is back in the tray.")
+    # Off to the tray, where it's waiting to be sorted again.
+    redirect_to root_path, notice: "#{@transaction.payee} is back in the tray.", status: :see_other
   end
 
   private

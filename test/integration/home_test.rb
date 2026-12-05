@@ -78,8 +78,11 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select "form[action=?] .form-actions button[name=_method][value=delete]", transaction_filing_path(bank_transactions(:rent_paid)),
                   text: "Put it back in the tray"
     # What that button sends: the whole form, with _method=delete.
-    post transaction_filing_path(bank_transactions(:rent_paid)), params: { _method: "delete", to: "category-#{categories(:rent).id}", remember: "0" }
+    post transaction_filing_path(bank_transactions(:rent_paid)), params: { _method: "delete", to: "category-#{categories(:rent).id}", remember: "0" },
+                                                                 headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
     assert_nil bank_transactions(:rent_paid).reload.filed_as
+    assert_redirected_to root_path
+    assert_equal "#{bank_transactions(:rent_paid).payee} is back in the tray.", flash[:notice]
   end
 
   test "an unknown filing is refused" do
