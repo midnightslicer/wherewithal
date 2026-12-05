@@ -39,7 +39,9 @@
 
 <%= render "shared/notifications_banner" %>
 
-<div class="month-board" data-controller="filing" data-filing-status-value="filing-status">
+<%# No hover prefetch here: dragging a card across the categories would
+    fetch the Activity page behind every one it passed over. %>
+<div class="month-board" data-controller="filing" data-filing-status-value="filing-status" data-turbo-prefetch="false">
   <%# The tray: what's come in and isn't filed yet. Pick one up and drop it
       on a category (filing_controller.js), or use its "File under" menu. %>
   <section class="tray" aria-labelledby="tray-title">
@@ -56,9 +58,7 @@
         <%= button_to icon_label(:sparkles, "Sort the tray for me"), sort_assistant_path, class: "btn btn-quiet btn-small", form_class: "tray-assist" %>
       <% end %>
       <ul class="item-list tray-list">
-        <% @tray.each do |transaction| %>
-          <%= render "home/tray_item", transaction: transaction, categories: @plan.lines.map(&:category) %>
-        <% end %>
+        <%= render partial: "home/tray_item", collection: @tray, as: :transaction %>
       </ul>
       <% if @tray_total > @tray.size %>
         <p class="form-hint"><%= @tray_total - @tray.size %> more after these. <%= link_to "See them all", bank_transactions_path(show: "unsorted") %></p>
@@ -129,9 +129,7 @@
       <% next if lines.empty? %>
       <h3 class="section-title"><%= title %></h3>
       <div class="envelope-grid">
-        <% lines.each do |line| %>
-          <%= render "home/envelope", line: line, month: @plan.month %>
-        <% end %>
+        <%= render partial: "home/envelope", collection: lines, as: :line, locals: { month: @plan.month } %>
       </div>
     <% end %>
   </section>

@@ -8,9 +8,13 @@ import { Turbo } from "@hotwired/turbo-rails"
 // held, and one refresh runs once the person is done. Text being typed is
 // looked after during the morph itself (keep_draft_controller), so a field
 // left half typed doesn't hold refreshes back for ever.
+//
+// Nor does a tab nobody is looking at fetch the page again for every live
+// update: it notes that one came, and refreshes once on coming back.
 
 const CHECK_MS = 500
 let waiting = false
+let missed = false
 let timer = null
 
 // Something on the page that a morph would undo.
@@ -38,16 +42,31 @@ export function refreshWhenFree() {
 // renders is fresh anyway.
 function refreshNow() {
   waiting = false
-  if (document.visibilityState === "hidden") return // coming back will refresh
+  if (document.visibilityState === "hidden") {
+    missed = true // coming back will refresh
+    return
+  }
+  missed = false
   Turbo.session.refresh(document.baseURI)
 }
 
-// A live update (<turbo-stream action="refresh">) waits too.
+// A live update (<turbo-stream action="refresh">) waits too, and a hidden
+// tab leaves it for when it's looked at again.
 document.addEventListener("turbo:before-stream-render", (event) => {
-  if (event.target.getAttribute("action") !== "refresh" || !busy()) return
+  if (event.target.getAttribute("action") !== "refresh") return
+  if (document.visibilityState === "hidden") {
+    missed = true
+    event.detail.render = () => {}
+    return
+  }
+  if (!busy()) return
   const render = event.detail.render
   event.detail.render = (stream) => {
     if (busy()) refreshWhenFree()
     else render(stream)
   }
+})
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && missed) refreshWhenFree()
 })

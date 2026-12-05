@@ -16,6 +16,16 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select ".file-sheet .sheet-zone", 5 # the phone's sheet: income, transfer and the three categories
   end
 
+  test "the tray stays light: no form per card, and one copy of the grip's drawing" do
+    get root_path
+    kroger = bank_transactions(:kroger)
+    # Without JavaScript a card's "File" goes to its own page, which has the form.
+    assert_select ".tray-item a.file-menu[href=?]", bank_transaction_path(kroger)
+    assert_select ".tray-item form", 0
+    assert_select ".tray-item .sort-handle svg use[href='#icon-def-grip']"
+    assert_select "svg[hidden] symbol#icon-def-grip", 1
+  end
+
   test "dropping a transaction on a category files it and answers with a turbo stream" do
     kroger = bank_transactions(:kroger)
     post transaction_filing_path(kroger), params: { as: "category", category_id: categories(:groceries).id, remember: "1" },

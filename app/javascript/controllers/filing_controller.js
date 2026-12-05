@@ -15,7 +15,7 @@ import { markEntered, clearEntered } from "../lib/entered"
 //
 // No dragging needed: tap a card (or focus its grip and press Enter) to
 // pick it up, then tap a place, or use arrow keys to choose and Enter to
-// drop. Each card also has a "File" menu for when there's no JavaScript.
+// drop. Each card also links to its own page ("File") for when there's no JavaScript.
 //
 // On a phone the places are a long scroll below the tray, so tapping a
 // card opens a sheet of them along the bottom of the screen: tap one.

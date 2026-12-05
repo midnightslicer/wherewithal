@@ -4,6 +4,8 @@
 #
 #   icon(:play)                      # decorative, hidden from screen readers
 #   icon(:bell, label: "Alerts")     # meaningful on its own
+#   icon(:grip, shared: true)        # one on every row of a list: drawn once
+#                                    # (shared_icon_defs), referenced per row
 #
 # Every icon gets `icon icon-<name>`; CSS uses the name for per-icon hover
 # motion (the play arrow nudges forward, the plus turns, and so on).
@@ -82,13 +84,26 @@ module IconsHelper
   # same few, and the markup never changes.
   RENDERED = Concurrent::Map.new
 
-  def icon(name, label: nil, class: nil)
+  def icon(name, label: nil, class: nil, shared: false)
     css = binding.local_variable_get(:class)
+    return shared_icon(name, css) if shared
+
     # Labels and classes come from the views, but don't let an unusual one
     # grow the cache without limit.
     return build_icon(name, label, css) if RENDERED.size > 2_000
 
     RENDERED.compute_if_absent([ name.to_sym, label, css ]) { build_icon(name, label, css).to_str.freeze }.html_safe
+  end
+
+  # The paths of every icon drawn with `shared: true` on this page, once, for
+  # their <use> to point at. The layout puts it after the page.
+  def shared_icon_defs
+    return if @shared_icons.blank?
+
+    symbols = @shared_icons.map do |name|
+      tag.symbol(ICONS.fetch(name).html_safe, id: "icon-def-#{name}", viewBox: "0 0 24 24") # constant paths, not input
+    end
+    tag.svg(safe_join(symbols), hidden: true, "aria-hidden": "true")
   end
 
   # A flash line with its icon; safe_join escapes the message, so it can
@@ -111,8 +126,18 @@ module IconsHelper
 
   private
 
+  def shared_icon(name, css)
+    name = name.to_sym
+    ICONS.fetch(name)
+    (@shared_icons ||= Set.new) << name
+    tag.svg(tag.use(href: "#icon-def-#{name}"), **icon_attributes(name, nil, css))
+  end
+
   def build_icon(name, label, css)
-    paths = ICONS.fetch(name.to_sym)
+    tag.svg(ICONS.fetch(name.to_sym).html_safe, **icon_attributes(name, label, css)) # constant paths, not input
+  end
+
+  def icon_attributes(name, label, css)
     attrs = {
       class: [ "icon", "icon-#{name.to_s.tr('_', '-')}", css ].compact.join(" "),
       viewBox: "0 0 24 24", width: 24, height: 24, fill: "none", stroke: "currentColor",
@@ -125,7 +150,6 @@ module IconsHelper
     else
       attrs[:"aria-hidden"] = "true"
     end
-    # The path data is the constant above, never user input.
-    tag.svg(paths.html_safe, **attrs)
+    attrs
   end
 end

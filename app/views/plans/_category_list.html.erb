@@ -6,7 +6,7 @@
       <li class="item-card is-sortable" id="<%= dom_id(category) %>" data-sortable-target="item" data-id="<%= category.id %>"
           data-action="pointerdown->sortable#press">
         <button type="button" class="sort-handle" aria-label="Move <%= category.name %> (arrow keys)"
-                data-action="keydown->sortable#nudge"><%= icon(:grip) %></button>
+                data-action="keydown->sortable#nudge"><%= icon(:grip, shared: true) %></button>
         <div class="item-main">
           <p class="item-name"><%= link_to category.name, edit_category_path(category), class: "card-link", "aria-label": "Change #{category.name}" %></p>
           <% if line.trimmed? %>

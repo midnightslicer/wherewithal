@@ -38,8 +38,7 @@ module ApplicationHelper
   # amounts keep their sign ("-$12"); pass `abs: true` to drop it.
   def money(cents, abs: false)
     cents = cents.to_i
-    cents = cents.abs if abs
-    number_to_currency(cents / 100.0, precision: (cents % 100).zero? ? 0 : 2, negative_format: "-%u%n")
+    Money.format(abs ? cents.abs : cents)
   end
 
   # Money in green with a +, money out plain: how a transaction reads.

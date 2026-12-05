@@ -83,8 +83,9 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
 - **Live pages** (`shared/_live`: Month, Plan, Activity, Banks, Budget)
   morph in place when anyone changes the budget (`Budget#broadcast_refresh`;
   plan models include `RefreshesBudget`, so any save reaches everyone),
-  when the tab comes back into view, and every minute
-  (`auto_refresh_controller`). Two people changing one thing: the last save
+  and, as a safety net, when the page is a minute old (on a timer, or on
+  coming back to the tab; `auto_refresh_controller`). A hidden tab skips
+  live updates and refreshes once when it's looked at again. Two people changing one thing: the last save
   wins. **A refresh never loses what someone is doing**: refreshes wait
   while a tray card is lifted or picked, the sheet is open or a dialog is
   open (`lib/refresh_guard.js`), and `keep_draft_controller` keeps
@@ -189,7 +190,17 @@ on the other budget).
 bin/setup                   # gems, npm, database, then bin/dev
 bin/dev                     # esbuild --watch + rails server on :3000
 bin/rails demo:load         # a demo budget: demo@example.com / demo-password-123
+bin/rails profile           # time, queries, N+1s and page weight of every page
 ```
+
+`bin/rails profile` (`lib/tasks/profile.rake`) builds a big throwaway
+budget (a year of history, a full tray), requests each page in-process,
+and removes it again. `VIEWS=1` adds time per template, `QUERIES=1` every
+query, `DUMP=dir` saves the HTML. Run it after changing a busy page: the
+Month page is re-rendered for everyone on every change and every minute,
+so what's in it is paid for over and over. Keep per-row markup small (no
+form per tray card; repeated icons use `icon(..., shared: true)`), and
+format money with `money()` (`Money.format`), not `number_to_currency`.
 
 `DEV_HOSTS` (comma separated) lets a phone on your network or tailnet reach
 the dev server; passkeys and push need https or localhost.

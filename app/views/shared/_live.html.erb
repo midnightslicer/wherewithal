@@ -6,8 +6,11 @@
     No cached preview: these pages change underneath you, and a preview
     followed by the fresh page a moment later plays the cards' entrance
     twice, which reads as a flicker (the tray especially). Back and
-    forward still restore from the cache. %>
+    forward still restore from the cache.
+    The stream is permanent (by budget), so going from one live page to
+    another keeps its subscription instead of dropping and making it again,
+    and no live update falls in the gap. %>
 <% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
 <% content_for :head, tag.meta(name: "turbo-cache-control", content: "no-preview") %>
-<%= turbo_stream_from current_budget, :members %>
+<%= turbo_stream_from current_budget, :members, id: dom_id(current_budget, :live_stream), data: { turbo_permanent: true } %>
 <div hidden data-controller="auto-refresh" data-auto-refresh-interval-value="60"></div>

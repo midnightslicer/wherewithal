@@ -64,7 +64,8 @@
     </div>
 
     <% if user_signed_in? %>
-      <%= turbo_stream_from current_user, :notifications %>
+      <%# Permanent: kept from page to page rather than resubscribed on each. %>
+      <%= turbo_stream_from current_user, :notifications, id: dom_id(current_user, :notifications_stream), data: { turbo_permanent: true } %>
       <div hidden data-controller="push-sync" data-push-sync-url-value="<%= push_subscriptions_path %>"></div>
       <%= render "layouts/changelog" %>
     <% end %>
@@ -75,5 +76,6 @@
 
     <%= render "layouts/tab_bar" if user_signed_in? %>
     <%= render "layouts/confirm" %>
+    <%= shared_icon_defs %>
   </body>
 </html>
