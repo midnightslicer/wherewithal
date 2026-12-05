@@ -6,10 +6,14 @@ namespace :demo do
   task load: :environment do
     abort "Development only." unless Rails.env.development?
 
-    user = User.find_or_initialize_by(email: "demo@example.com")
-    user.update!(first_name: "Dylan", last_name: nil, password: "demo-password-123", admin: true, color: "#4f6ef7")
-    partner = User.find_or_initialize_by(email: "partner@example.com")
-    partner.update!(first_name: "Sam", last_name: "Rivera", password: "demo-password-123", color: "#e11d48")
+    # Only made the first time: running it again leaves the people as they
+    # are (the colour, name, photo and password someone picked since).
+    user = User.find_or_create_by!(email: "demo@example.com") do |person|
+      person.assign_attributes(first_name: "Dylan", password: "demo-password-123", admin: true, color: "#4f6ef7")
+    end
+    partner = User.find_or_create_by!(email: "partner@example.com") do |person|
+      person.assign_attributes(first_name: "Sam", last_name: "Rivera", password: "demo-password-123", color: "#e11d48")
+    end
 
     Budget.where(name: "Our budget").destroy_all
     budget = Budget.create!(name: "Our budget", time_zone: "Central Time (US & Canada)", synced_at: 25.minutes.ago)
