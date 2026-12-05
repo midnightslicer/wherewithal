@@ -485,8 +485,8 @@ blockquote {
    the bottom corner above the phone's tab bar: add a category without
    scrolling to a section. Toasts float above it for the moment they're
    shown. The page ends with room for it, so it never sits on the last
-   thing on the page. .is-inline (the Month page) sits in the page instead,
-   under the envelopes. */
+   thing on the page. The Month page has a quiet .add-category-inline
+   under the envelopes instead. */
 .add-category {
   position: fixed;
   z-index: 40;
@@ -500,19 +500,8 @@ blockquote {
   animation: fade-in var(--medium) var(--ease-out) backwards;
 }
 .add-category .icon { width: 1.5rem; height: 1.5rem; }
-.add-category.is-inline {
-  position: static;
-  justify-self: center;
-  width: 2.5rem;
-  min-height: 2.5rem;
-  margin-top: 0.75rem;
-  color: var(--text-muted);
-  box-shadow: var(--shadow-sm);
-  animation: none;
-}
-.add-category.is-inline:hover { color: var(--text); }
-.add-category.is-inline .icon { width: 1.125rem; height: 1.125rem; }
-.container:has(.add-category:not(.is-inline)) { padding-bottom: calc(6rem + var(--tab-bar-h, 0px) + env(safe-area-inset-bottom, 0px)); }
+.add-category-inline { justify-self: start; margin-top: 0.25rem; }
+.container:has(.add-category) { padding-bottom: calc(6rem + var(--tab-bar-h, 0px) + env(safe-area-inset-bottom, 0px)); }
 
 /* ---------- Toasts ----------
    Flashes float in the bottom corner (.overlay-stack) so they don't push

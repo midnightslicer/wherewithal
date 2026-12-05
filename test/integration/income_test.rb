@@ -27,7 +27,7 @@ class IncomeTest < ActionDispatch::IntegrationTest
 
   test "the Month page's plus adds a category and comes back to that month" do
     get root_path
-    assert_select ".envelopes a.add-category.is-inline[href=?]", new_category_path(back: @key)
+    assert_select ".envelopes a.add-category-inline[href=?]", new_category_path(back: @key)
     get new_category_path(back: @key)
     assert_select "input[type=hidden][name=back][value=?]", @key
     assert_select "a[href=?]", root_path(month: @key), text: "Never mind"

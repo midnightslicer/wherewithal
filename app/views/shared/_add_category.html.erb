@@ -1,8 +1,12 @@
-<%# The round plus: add a category without scrolling to it. Floating in
-    the bottom corner on the Plan page; inline: true puts it in the page
-    instead, small and plain (the Month page, under the envelopes: not an
-    everyday button there). back: a month
-    ("2026-11") to go back to that Month page afterwards, not the Plan. %>
-<%= link_to icon(:plus), new_category_path(back: local_assigns[:back]),
-            class: [ "btn add-category", (local_assigns[:inline] ? "is-inline" : "btn-primary") ],
-            "aria-label": "Add a category", title: "Add a category" %>
+<%# Add a category without scrolling to it. On the Plan page, a round
+    plus floating in the bottom corner; inline: true is a quiet
+    "+ Add a category" in the page instead (the Month page, under the
+    envelopes: not an everyday button there, so it looks like "+ Cash").
+    back: a month ("2026-11") to go back to that Month page afterwards. %>
+<% if local_assigns[:inline] %>
+  <%= link_to icon_label(:plus, "Add a category"), new_category_path(back: local_assigns[:back]),
+              class: "btn btn-quiet btn-small add-category-inline" %>
+<% else %>
+  <%= link_to icon(:plus), new_category_path(back: local_assigns[:back]), class: "btn btn-primary add-category",
+                                                                         "aria-label": "Add a category", title: "Add a category" %>
+<% end %>
