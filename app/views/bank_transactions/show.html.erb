@@ -52,10 +52,11 @@
     <label class="inline-check"><%= f.check_box :remember, { checked: @rule.nil? }, "1", "0" %> Do this every time for <%= @transaction.payee %></label>
     <div class="form-actions">
       <%= f.submit "File it", class: "btn btn-primary" %>
+      <% if @transaction.sorted? %>
+        <%# Same form, sent as a DELETE: the two buttons sit in one row. %>
+        <%= f.button "Put it back in the tray", name: "_method", value: "delete", formnovalidate: true, class: "btn btn-quiet" %>
+      <% end %>
     </div>
-  <% end %>
-  <% if @transaction.sorted? %>
-    <%= button_to "Put it back in the tray", transaction_filing_path(@transaction), method: :delete, class: "btn btn-quiet" %>
   <% end %>
   <% if @rule %>
     <p class="form-hint"><%= icon(:repeat) %> <%= @transaction.payee %> is filed under <%= @rule.label %> automatically. <%= link_to "Rules", filing_rules_path %></p>

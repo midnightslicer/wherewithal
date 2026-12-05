@@ -1222,6 +1222,7 @@ a.nav-brand { color: var(--text); text-decoration: none; }
 .inline-form { display: flex; align-items: center; gap: 0.5rem; }
 .inline-form input { min-width: 8rem; }
 .inline-check { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; font-weight: 500; }
+.inline-check > input { margin-right: 0; } /* the gap spaces it */
 
 /* ---------- Account & admin pages ---------- */
 .account-section { margin-bottom: 2.75rem; }
@@ -2114,7 +2115,8 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 .envelopes .month-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 0.25rem; }
 /* One transaction: header, details and filing in one column of one width. */
 .transaction-detail { display: grid; gap: 1rem; max-width: 40rem; }
-.transaction-detail > .page-header { margin-bottom: 0.5rem; }
+.transaction-detail > .page-header { margin-bottom: 0.5rem; align-items: flex-start; }
+.transaction-detail .form-card > .form-hint { margin-top: 1rem; }
 .transaction-detail > .form-card { max-width: none; margin: 0; }
 .transaction-detail > .panel { margin: 0; }
 

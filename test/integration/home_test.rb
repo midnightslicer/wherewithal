@@ -73,6 +73,15 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_nil bank_transactions(:rent_paid).reload.filed_as
   end
 
+  test "a filed transaction's page puts it back in the tray from the filing form" do
+    get bank_transaction_path(bank_transactions(:rent_paid))
+    assert_select "form[action=?] .form-actions button[name=_method][value=delete]", transaction_filing_path(bank_transactions(:rent_paid)),
+                  text: "Put it back in the tray"
+    # What that button sends: the whole form, with _method=delete.
+    post transaction_filing_path(bank_transactions(:rent_paid)), params: { _method: "delete", to: "category-#{categories(:rent).id}", remember: "0" }
+    assert_nil bank_transactions(:rent_paid).reload.filed_as
+  end
+
   test "an unknown filing is refused" do
     post transaction_filing_path(bank_transactions(:kroger)), params: { as: "nonsense" }
     assert_response :unprocessable_content
