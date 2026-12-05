@@ -133,6 +133,18 @@
     <% if @plan.lines.any? %>
       <%= render "shared/add_category", back: month_param(@plan.month), inline: true %>
     <% end %>
+    <%# Syncing with the bank is an occasional thing (it happens by itself
+        every two hours): a small button at the bottom of the
+        envelopes (lined up with them, not the page). %>
+    <% if @connections.any? %>
+      <div class="bank-sync">
+        <%= button_to bank_refresh_path, class: "btn btn-quiet btn-small", disabled: @refresh.running? || !@refresh.early_available?,
+                                         title: refresh_hint(@refresh) do %>
+          <%= icon(:refresh) %> <%= @refresh.running? ? "Syncing…" : "Sync bank" %>
+        <% end %>
+        <small><%= synced_text(current_budget) %>.<% unless @refresh.early_available? || @refresh.running? %> Next sync <%= refresh_time(@refresh.next_automatic_at) %>.<% end %></small>
+      </div>
+    <% end %>
   </section>
 
   <%# Clicking a transaction (or its File button) brings up the places to
@@ -170,15 +182,3 @@
 
   <p class="visually-hidden" id="filing-status" role="status"></p>
 </div>
-
-<%# Syncing with the bank is an occasional thing (it happens by itself
-    every two hours): a small button at the bottom of the page. %>
-<% if @connections.any? %>
-  <div class="bank-sync">
-    <%= button_to bank_refresh_path, class: "btn btn-quiet btn-small", disabled: @refresh.running? || !@refresh.early_available?,
-                                     title: refresh_hint(@refresh) do %>
-      <%= icon(:refresh) %> <%= @refresh.running? ? "Syncing…" : "Sync bank" %>
-    <% end %>
-    <small><%= synced_text(current_budget) %>.<% unless @refresh.early_available? || @refresh.running? %> Next sync <%= refresh_time(@refresh.next_automatic_at) %>.<% end %></small>
-  </div>
-<% end %>
