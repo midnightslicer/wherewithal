@@ -1,4 +1,6 @@
 class BudgetMembership < ApplicationRecord
+  include RefreshesBudget
+
   belongs_to :user
   belongs_to :budget
 

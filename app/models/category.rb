@@ -4,6 +4,8 @@
 # non-negotiable bills: the Plan page fills those in first and plans
 # everything else around what's left.
 class Category < ApplicationRecord
+  include RefreshesBudget
+
   PLAN_TYPES = %w[amount percent].freeze
 
   belongs_to :budget

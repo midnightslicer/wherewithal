@@ -3,6 +3,8 @@
 # transactions from the same payee are filed by it on arrival
 # (MercuryImport), marked "by rule" so anyone can see and change it.
 class FilingRule < ApplicationRecord
+  include RefreshesBudget
+
   belongs_to :budget
   belongs_to :category, optional: true
   belongs_to :created_by, class_name: "User", optional: true

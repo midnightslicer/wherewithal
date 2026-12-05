@@ -3,6 +3,8 @@
 # Handy for contract work (invoices you know are coming) and for the two
 # months a year a check every two weeks comes three times.
 class MonthIncome < ApplicationRecord
+  include RefreshesBudget
+
   belongs_to :budget
 
   validates :month, presence: true, uniqueness: { scope: :budget_id }

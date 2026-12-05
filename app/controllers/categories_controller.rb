@@ -46,6 +46,7 @@ class CategoriesController < ApplicationController
     Category.transaction do
       ids.each_with_index { |id, index| categories[id]&.update_columns(position: index + 1) }
     end
+    current_budget.broadcast_refresh # update_columns skips RefreshesBudget
     head :no_content
   end
 

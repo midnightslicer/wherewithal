@@ -19,6 +19,9 @@ class Budget < ApplicationRecord
   has_many :all_categories, class_name: "Category", dependent: :delete_all
   has_many :categories, -> { where(archived_at: nil).order(:position, :id) }, inverse_of: :budget
 
+  # Its name, time zone or assistant changed: open pages show it.
+  after_update_commit :broadcast_refresh
+
   # The budget's own assistant key (Assistant), never shown again once saved.
   encrypts :assistant_api_key
 

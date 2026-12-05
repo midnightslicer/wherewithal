@@ -10,6 +10,8 @@
 #                the work by itself. `amount_cents` stands in until there's
 #                a month to go on.
 class IncomeSource < ApplicationRecord
+  include RefreshesBudget
+
   FREQUENCIES = {
     "weekly" => [ "Every week", 52 ],
     "biweekly" => [ "Every two weeks", 26 ],

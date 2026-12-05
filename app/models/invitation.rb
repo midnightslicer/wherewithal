@@ -1,4 +1,6 @@
 class Invitation < ApplicationRecord
+  include RefreshesBudget
+
   TOKEN_TTL = 7.days
 
   # Joins someone to this budget, or, with none, they make their own when

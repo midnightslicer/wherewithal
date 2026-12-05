@@ -80,6 +80,17 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
 - **Notifications** (`BudgetAlerts` → `Notifier`): new transactions to
   sort, a category over its plan (once per category per month), a bank
   connection that stopped working (at most daily), and changes by others.
+- **Live pages** (`shared/_live`: Month, Plan, Activity, Banks, Budget)
+  morph in place when anyone changes the budget (`Budget#broadcast_refresh`;
+  plan models include `RefreshesBudget`, so any save reaches everyone),
+  when the tab comes back into view, and every minute
+  (`auto_refresh_controller`). Two people changing one thing: the last save
+  wins. **A refresh never loses what someone is doing**: refreshes wait
+  while a tray card is lifted or picked, the sheet is open or a dialog is
+  open (`lib/refresh_guard.js`), and `keep_draft_controller` keeps
+  half-typed fields, a form about to be removed with words in it, and
+  menus or dialogs someone opened or closed. New interactive state a morph
+  would undo goes in `refresh_guard`'s `busy()`.
 
 ## Mercury facts we rely on
 
