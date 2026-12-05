@@ -1,0 +1,5 @@
+<%# The round plus in the bottom corner (Plan and Month pages): add a
+    category without scrolling to it. back: a month ("2026-11") to go back
+    to that Month page afterwards, instead of the Plan. %>
+<%= link_to icon(:plus), new_category_path(back: local_assigns[:back]), class: "btn btn-primary add-category",
+                                                                       "aria-label": "Add a category", title: "Add a category" %>

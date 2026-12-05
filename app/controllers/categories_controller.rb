@@ -15,7 +15,7 @@ class CategoriesController < ApplicationController
     @category = current_budget.categories.new(category_params)
     if @category.save
       tell_others("added #{@category.name} to the plan")
-      redirect_to plan_path(anchor: helpers.dom_id(@category)), notice: "Added #{@category.name}: #{plan_text(@category)}."
+      redirect_to back_path || plan_path(anchor: helpers.dom_id(@category)), notice: "Added #{@category.name}: #{plan_text(@category)}."
     else
       render :new, status: :unprocessable_content
     end
@@ -55,6 +55,12 @@ class CategoriesController < ApplicationController
   def set_category
     @category = current_budget.categories.find_by(id: params[:id]) or not_found
   end
+
+  # The Month page's plus sends back=2026-11, to return there after adding.
+  def back_path
+    root_path(month: params[:back]) if params[:back].to_s.match?(/\A\d{4}-\d{2}\z/)
+  end
+  helper_method :back_path
 
   def category_params
     params.require(:category).permit(:name, :essential, :plan_type, :amount, :percent)

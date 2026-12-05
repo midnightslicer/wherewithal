@@ -1,6 +1,7 @@
 <%= render "shared/form_errors", object: category %>
 <div class="form-card">
   <%= form_with model: category do |f| %>
+    <%= hidden_field_tag :back, params[:back] if category.new_record? && back_path %>
     <div class="form-field">
       <%= f.label :name, "Name" %>
       <%= f.text_field :name, required: true, maxlength: 60, autofocus: category.new_record?,
@@ -26,7 +27,7 @@
     <label class="inline-check"><%= f.check_box :essential %> Must pay: a bill that isn't up for debate (planned first)</label>
     <div class="form-actions">
       <%= f.submit category.new_record? ? "Add #{category.essential? ? 'must-pay' : 'category'}" : "Save #{category.name_was}", class: "btn btn-primary" %>
-      <%= link_to "Never mind", plan_path, class: "btn btn-quiet" %>
+      <%= link_to "Never mind", (category.new_record? && back_path) || plan_path, class: "btn btn-quiet" %>
     </div>
   <% end %>
 </div>

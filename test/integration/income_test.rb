@@ -22,7 +22,20 @@ class IncomeTest < ActionDispatch::IntegrationTest
 
   test "the Plan page's plus opens a new category" do
     get plan_path
-    assert_select "a.plan-add[href=?][aria-label=?]", new_category_path, "Add a category"
+    assert_select "a.add-category[href=?][aria-label=?]", new_category_path, "Add a category"
+  end
+
+  test "the Month page's plus adds a category and comes back to that month" do
+    get root_path
+    assert_select "a.add-category[href=?]", new_category_path(back: @key)
+    get new_category_path(back: @key)
+    assert_select "input[type=hidden][name=back][value=?]", @key
+    assert_select "a[href=?]", root_path(month: @key), text: "Never mind"
+    post categories_path, params: { back: @key, category: { name: "Haircuts", plan_type: "amount", amount: "40" } }
+    assert_redirected_to root_path(month: @key)
+
+    post categories_path, params: { back: "https://elsewhere.example", category: { name: "Books", plan_type: "amount", amount: "20" } }
+    assert_redirected_to plan_path(anchor: "category_#{Category.find_by!(name: 'Books').id}")
   end
 
   test "setting a month's income by hand, and putting it back" do

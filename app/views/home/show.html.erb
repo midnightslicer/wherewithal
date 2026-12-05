@@ -179,3 +179,5 @@
     <small><%= synced_text(current_budget) %>.<% unless @refresh.early_available? || @refresh.running? %> Next sync <%= refresh_time(@refresh.next_automatic_at) %>.<% end %></small>
   </div>
 <% end %>
+
+<%= render "shared/add_category", back: month_param(@plan.month) %>
