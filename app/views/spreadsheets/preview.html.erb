@@ -1,0 +1,57 @@
+<% content_for :title, "Import · Spreadsheet" %>
+<div class="page-header">
+  <div>
+    <h1>Import <%= @filename.presence || "the spreadsheet" %>?</h1>
+    <p><%= @import.anything? ? "Here's what it will do to #{current_budget.name}. Nothing has changed yet." : "There's nothing in it to change. Nothing was imported." %></p>
+  </div>
+</div>
+
+<div class="form-card">
+  <ul class="spreadsheet-notes">
+    <% if @import.count(:change).positive? %><li>Change <strong><%= pluralize(@import.count(:change), "transaction") %></strong></li><% end %>
+    <% if @import.count(:add_cash).positive? %><li>Add <strong><%= pluralize(@import.count(:add_cash), "cash transaction") %></strong></li><% end %>
+    <% if @import.count(:add_bank).positive? %><li>Add <strong><%= pluralize(@import.count(:add_bank), "bank transaction") %></strong> to their accounts</li><% end %>
+    <% if @import.new_categories.any? %><li>Add <%= pluralize(@import.new_categories.size, "category", plural: "categories") %> to the plan, at $0: <strong><%= @import.new_categories.to_sentence %></strong></li><% end %>
+    <% if @import.unchanged.positive? %><li><%= pluralize(@import.unchanged, "row") %> already match, so stay as they are</li><% end %>
+    <% if @import.bank_details_kept.positive? %><li><%= pluralize(@import.bank_details_kept, "bank transaction") %> had a different date, payee or amount in the file. Those come from the bank, so they stay as they are.</li><% end %>
+    <% if @import.problems.any? %><li><%= pluralize(@import.problems.size, "row") %> can't be imported and will be skipped (below)</li><% end %>
+  </ul>
+
+  <% if @import.anything? %>
+    <%= form_with url: import_spreadsheet_path, method: :post, data: { turbo: false } do |f| %>
+      <div class="form-actions">
+        <%= f.button type: "submit", class: "btn btn-primary" do %><%= icon_label(:upload, "Import #{pluralize(@import.changes.size, 'change')}") %><% end %>
+        <%= link_to "Never mind", spreadsheet_path, class: "btn btn-quiet" %>
+      </div>
+    <% end %>
+  <% else %>
+    <div class="form-actions"><%= link_to "Back to Spreadsheet", spreadsheet_path, class: "btn" %></div>
+  <% end %>
+</div>
+
+<% if @import.problems.any? %>
+  <div class="form-card">
+    <h2><%= icon(:alert_circle) %> Skipped</h2>
+    <ul class="spreadsheet-notes">
+      <% @import.problems.first(100).each do |_line, message| %><li><%= message %></li><% end %>
+      <% if @import.problems.size > 100 %><li>And <%= @import.problems.size - 100 %> more.</li><% end %>
+    </ul>
+  </div>
+<% end %>
+
+<% if @import.anything? %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Row</th><th>What happens</th></tr></thead>
+      <tbody>
+        <% @import.changes.first(200).each do |change| %>
+          <tr>
+            <td><%= change.line %></td>
+            <td><%= { change: "Change", add_cash: "Add", add_bank: "Add" }[change.kind] %> <%= change.description %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <% if @import.changes.size > 200 %><p class="form-hint">And <%= @import.changes.size - 200 %> more.</p><% end %>
+<% end %>

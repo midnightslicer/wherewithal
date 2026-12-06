@@ -45,6 +45,8 @@ gem "thruster", require: false
 # Backup zips (Admin > Backup, the setup page's restore, bin/rails backup:*)
 gem "rubyzip", "~> 3.0", require: "zip"
 
+# Transactions out to a spreadsheet or tax software, and back (TransactionsCsv)
+gem "csv", ">= 3.3"
 
 group :development, :test do
   # Opens sent mail in the browser during development [https://github.com/ryanb/letter_opener]

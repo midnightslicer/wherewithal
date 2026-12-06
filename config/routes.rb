@@ -33,8 +33,15 @@ Rails.application.routes.draw do
   root to: "home#show"
   post   "transactions/:id/filing", to: "filings#create",  as: :transaction_filing
   delete "transactions/:id/filing", to: "filings#destroy"
-  get    "activity", to: "bank_transactions#index", as: :bank_transactions
-  get    "activity/:id", to: "bank_transactions#show", as: :bank_transaction
+  get "activity", to: "bank_transactions#index", as: :bank_transactions
+  # The transactions as a CSV between two dates, and importing one back
+  # (before activity/:id, which would take "spreadsheet" for an id).
+  resource :spreadsheet, only: :show, path: "activity/spreadsheet" do
+    get  :download
+    post :preview
+    post :import
+  end
+  get "activity/:id", to: "bank_transactions#show", as: :bank_transaction
   # Cash, typed in by hand.
   resources :cash_transactions, except: [ :index, :show ], path: "cash"
   resources :filing_rules, only: [ :index, :destroy ], path: "rules"

@@ -71,6 +71,18 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   payee's `match_key`), which files the rest of the tray and every later
   match on arrival; the switch keeps its setting in a cookie
   (`filing_remember`).
+- **Spreadsheet** (Activity > Spreadsheet, `SpreadsheetsController`,
+  `TransactionsCsv`). Anyone on the budget downloads its transactions as
+  a CSV between two dates (one account or all; cancelled and failed left
+  out) for tax software, printing or editing, and imports one back. An
+  import is checked and summarised first (the file waits in `tmp/imports`
+  for an hour, tied to the session and budget), then applied in one
+  database transaction. Rows match on Transaction ID: filing changes for
+  anything, everything for cash, bank details never (they're Mercury's);
+  unknown Mercury IDs are added to their account by Account ID (moving
+  servers); no ID adds cash; missing rows are never removed; unknown
+  categories are made at $0. Text cells that would run as spreadsheet
+  formulas are written with a leading apostrophe.
 - **Assistant** (optional, per budget). Any OpenAI-compatible Chat
   Completions provider (OpenRouter by default, OpenAI, a local Ollama or LM
   Studio…), chosen on the Assistant page with the budget's own key. It

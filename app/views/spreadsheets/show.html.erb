@@ -1,0 +1,70 @@
+<% content_for :title, "Spreadsheet · Activity" %>
+<div class="page-header">
+  <div>
+    <h1>Spreadsheet</h1>
+    <p>Download <%= current_budget.name %>'s transactions as a CSV file, for tax software, printing or a spreadsheet. Change it and bring it back in, or take it to another server.</p>
+  </div>
+  <div class="header-actions"><%= link_to "Back to Activity", bank_transactions_path, class: "btn btn-quiet" %></div>
+</div>
+
+<div class="form-card">
+  <h2><%= icon(:download) %> Download</h2>
+  <nav class="filter-chips" aria-label="Dates">
+    <% this_year = Date.current.beginning_of_year %>
+    <% { "This year" => [ this_year, Date.current ], "Last year" => [ this_year.prev_year, this_year - 1 ],
+         "This month" => [ Date.current.beginning_of_month, Date.current ],
+         "Last month" => [ Date.current.prev_month.beginning_of_month, Date.current.prev_month.end_of_month ] }.each do |label, (from, to)| %>
+      <%= link_to label, spreadsheet_path(from: from, to: to),
+                  class: "status-chip #{[ from, to ] == [ @from, @to ] ? 'status-planned' : 'status-undone'}",
+                  "aria-current": ("true" if [ from, to ] == [ @from, @to ]) %>
+    <% end %>
+  </nav>
+  <%= form_with url: download_spreadsheet_path, method: :get, data: { turbo: false } do |f| %>
+    <div class="form-row is-even">
+      <div class="form-field">
+        <%= f.label :from, "From" %>
+        <%= f.date_field :from, value: @from, required: true %>
+      </div>
+      <div class="form-field">
+        <%= f.label :to, "To (including that day)" %>
+        <%= f.date_field :to, value: @to, required: true %>
+      </div>
+    </div>
+    <% if @accounts.size > 1 %>
+      <div class="form-field">
+        <%= f.label :account, "Account" %>
+        <%= f.select :account, options_for_select([ [ "All accounts", "" ] ] + @accounts.map { [ _1.label, _1.id ] }) %>
+      </div>
+    <% end %>
+    <div class="form-actions">
+      <%= f.button type: "submit", class: "btn btn-primary" do %><%= icon_label(:download, "Download CSV") %><% end %>
+    </div>
+  <% end %>
+  <ul class="spreadsheet-notes">
+    <li>One row per transaction: date, payee, amount (money out is negative), where it's filed, account and note.
+      Cancelled and failed ones are left out, as they never moved money.</li>
+    <li>It holds your bank transactions. Keep it somewhere safe, and delete it when you're done.</li>
+  </ul>
+</div>
+
+<div class="form-card">
+  <h2><%= icon(:upload) %> Import</h2>
+  <p>Bring back a downloaded spreadsheet after changing it. You'll see what it will do before anything changes.</p>
+  <ul class="spreadsheet-notes">
+    <li><strong>Filing</strong> (Filed as and Category) can be changed for any transaction. A category that doesn't
+      exist yet is added to the plan at $0.</li>
+    <li><strong>Cash</strong> can be changed completely, and a row with no Transaction ID is added as cash.</li>
+    <li><strong>Bank transactions</strong> keep the bank's date, payee and amount. Ones that aren't here yet
+      (from another server) are added, once their account is connected on the Banks page.</li>
+    <li>Rows you delete from the file are left alone here: importing never removes anything.</li>
+  </ul>
+  <%= form_with url: preview_spreadsheet_path, method: :post, multipart: true, data: { turbo: false } do |f| %>
+    <div class="form-field">
+      <%= f.label :file, "CSV file" %>
+      <%= f.file_field :file, accept: ".csv,text/csv", required: true %>
+    </div>
+    <div class="form-actions">
+      <%= f.button type: "submit", class: "btn" do %><%= icon_label(:upload, "Check the file") %><% end %>
+    </div>
+  <% end %>
+</div>

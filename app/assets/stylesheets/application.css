@@ -1208,8 +1208,8 @@ a.nav-brand { color: var(--text); text-decoration: none; }
 .restore-card p { color: var(--text-muted); font-size: 0.9375rem; }
 .form-card > h2 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.0625rem; margin-top: 0; }
 .form-card > h2 .icon { color: var(--accent); }
-.backup-notes { margin: 0 0 1rem; padding-left: 1.25rem; color: var(--text-muted); font-size: 0.9375rem; }
-.backup-notes li { margin: 0.25rem 0; }
+.backup-notes, .spreadsheet-notes { margin: 0 0 1rem; padding-left: 1.25rem; color: var(--text-muted); font-size: 0.9375rem; }
+.backup-notes li, .spreadsheet-notes li { margin: 0.25rem 0; }
 /* Admin > Backup's restore over everything: a danger-zone card, but stacked
    (danger-zone is a row elsewhere), with its warning above the form. */
 .danger-zone.restore-over { display: block; margin-top: 1.5rem; }
