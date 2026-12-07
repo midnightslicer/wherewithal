@@ -1,8 +1,16 @@
 <%= render "shared/form_errors", object: category %>
 <% this_month = Date.current.beginning_of_month %>
 <% saved_bill = category.persisted? && category.plan_type_was == "bill" %>
+<%# This month's plan, for "Left to plan": what's left if this category took
+    nothing, then less its share (worked out again as it's typed). %>
+<% plan = current_budget.plan %>
+<% line = (plan.lines.find { _1.category.id == category.id } if category.persisted?) %>
+<% base = plan.left_to_plan_cents + line&.planned_cents.to_i %>
+<% left = line ? plan.left_to_plan_cents : base %>
 <div class="form-card">
-  <%= form_with model: category do |f| %>
+  <%= form_with model: category, data: { controller: "left-to-plan", action: "input->left-to-plan#update change->left-to-plan#update",
+                                         left_to_plan_base_value: base, left_to_plan_income_value: plan.income_planned_cents,
+                                         left_to_plan_saved_value: line&.carried_cents.to_i, left_to_plan_month_value: plan.month.strftime("%B") } do |f| %>
     <%= hidden_field_tag :back, params[:back] if category.new_record? && back_path %>
     <%= hidden_field_tag :activity, params[:activity] if category.persisted? && activity_path %>
     <div class="form-field">
@@ -19,12 +27,13 @@
     </fieldset>
     <div class="form-field plan-amount">
       <label for="category_amount"><span class="plan-month-label">How much a month</span><span class="plan-bill-label">How much is the bill</span></label>
-      <%= f.text_field :amount, value: category.amount_cents.to_i.positive? ? category.amount : nil, inputmode: "decimal", placeholder: "$0" %>
+      <%= f.text_field :amount, value: category.amount_cents.to_i.positive? ? category.amount : nil, inputmode: "decimal", placeholder: "$0",
+                                data: { left_to_plan_target: "amount" } %>
     </div>
     <div class="form-field plan-percent">
       <%= f.label :percent, "What percent of income" %>
       <%= f.text_field :percent, value: category.percent_bps.to_i.positive? ? number_with_precision(category.percent, precision: 2, strip_insignificant_zeros: true) : nil,
-                                 inputmode: "decimal", placeholder: "10%" %>
+                                 inputmode: "decimal", placeholder: "10%", data: { left_to_plan_target: "percent" } %>
     </div>
     <div class="plan-bill">
       <div class="form-field">
@@ -35,19 +44,23 @@
         <%= f.label :due_month, "Next due" %>
         <%= f.select :due_month, (0..12).map { |ahead| month = this_month >> ahead; [ month.strftime("%B %Y"), month_param(month) ] },
                      { selected: (category.next_due(this_month).strftime("%Y-%m") if category.due_on && category.every_months),
-                       prompt: ("Choose a month" unless category.due_on && category.every_months) } %>
+                       prompt: ("Choose a month" unless category.due_on && category.every_months) },
+                     { data: { left_to_plan_target: "due" } } %>
       </div>
       <% if saved_bill %>
-        <% line = current_budget.plan.lines.find { _1.category.id == category.id } %>
         <p class="form-hint">Set aside so far: <strong><%= money(line&.left_cents.to_i) %></strong>. Each month puts in what's still needed, spread over the months until it's due.</p>
       <% else %>
         <div class="form-field">
           <%= f.label :set_aside, "Already set aside" %>
-          <%= f.text_field :set_aside, inputmode: "decimal", placeholder: "$0" %>
+          <%= f.text_field :set_aside, inputmode: "decimal", placeholder: "$0", data: { left_to_plan_target: "setAside" } %>
           <p class="form-hint">Money already saved toward it, if any. Each month puts in what's still needed, spread over the months until it's due.</p>
         </div>
       <% end %>
     </div>
+    <p class="plan-left<%= ' is-short' if left.negative? %>" data-left-to-plan-target="summary" aria-live="polite">
+      <strong data-left-to-plan-target="output"><%= money(left.abs) %></strong>
+      <span data-left-to-plan-target="note"><%= left.negative? ? "more than comes in, in #{plan.month.strftime('%B')}" : "left to plan in #{plan.month.strftime('%B')}" %></span>
+    </p>
     <label class="inline-check choice plan-carry">
       <%= f.check_box :carry_over %>
       <span><strong>Carry over what's left</strong>

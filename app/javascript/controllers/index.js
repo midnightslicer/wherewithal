@@ -64,4 +64,6 @@ import AmountPickController from "./amount_pick_controller"
 application.register("amount-pick", AmountPickController)
 
 import IncomeFormController from "./income_form_controller"
+import LeftToPlanController from "./left_to_plan_controller"
 application.register("income-form", IncomeFormController)
+application.register("left-to-plan", LeftToPlanController)

@@ -1,0 +1,55 @@
+import { Controller } from "@hotwired/stimulus"
+
+// The category form's "Left to plan": what the month has left once this
+// category takes its share, worked out again as the amount, percent or bill
+// is typed. The server renders the starting figure, so without JavaScript
+// it still says where things stand.
+//
+// Values: base (cents left to plan if this category took nothing this
+// month), income (the month's planned income), saved (a saved bill's money
+// set aside so far), month (e.g. "December").
+export default class extends Controller {
+  static targets = ["amount", "percent", "due", "setAside", "summary", "output", "note"]
+  static values = { base: Number, income: Number, saved: Number, month: String }
+
+  connect() { this.update() }
+
+  update() {
+    const left = this.baseValue - this.share()
+    this.outputTarget.textContent = this.format(Math.abs(left))
+    this.summaryTarget.classList.toggle("is-short", left < 0)
+    this.noteTarget.textContent = left < 0 ? `more than comes in, in ${this.monthValue}` : `left to plan in ${this.monthValue}`
+  }
+
+  // This month's share, as MonthPlan would want it (before a lean month trims).
+  share() {
+    const type = this.element.querySelector("input[name='category[plan_type]']:checked")?.value
+    if (type === "percent") return Math.round(this.incomeValue * this.number(this.percentTarget.value) / 100)
+    const amount = Math.round(this.number(this.amountTarget.value) * 100)
+    if (type !== "bill") return amount
+
+    const monthsLeft = this.monthsUntilDue()
+    if (!monthsLeft) return 0
+    const saved = this.hasSetAsideTarget ? Math.round(this.number(this.setAsideTarget.value) * 100) : this.savedValue
+    const needed = Math.max(amount - saved, 0)
+    return Math.min(Math.ceil(needed / monthsLeft / 100) * 100, needed)
+  }
+
+  // "2027-03" chosen in Next due: months from now to then, this one included.
+  monthsUntilDue() {
+    const [year, month] = (this.dueTarget.value || "").split("-").map(Number)
+    if (!year) return 0
+    const now = new Date()
+    return (year - now.getFullYear()) * 12 + (month - 1 - now.getMonth()) + 1
+  }
+
+  number(text) {
+    const value = parseFloat(String(text).replace(/[^0-9.]/g, ""))
+    return Number.isFinite(value) ? value : 0
+  }
+
+  format(cents) {
+    const whole = cents % 100 === 0
+    return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 })
+  }
+}

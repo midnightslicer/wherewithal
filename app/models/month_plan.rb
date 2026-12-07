@@ -87,7 +87,7 @@ class MonthPlan
   def lines
     @lines ||= begin
       spent = filed.spending.group(:category_id).sum(:amount_cents)
-      categories = budget.categories.to_a
+      categories = budget.categories.select(&:persisted?) # not one being built in a form
       carried = CarriedBalances.new(self, categories).to_h
       wanted = categories.to_h { |category| [ category.id, carried[category.id]&.wanted_cents || category.planned_cents(income_planned_cents) ] }
       fitted = fit(categories, wanted, spent)

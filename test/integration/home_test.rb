@@ -127,6 +127,19 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_redirected_to plan_path(anchor: "category_#{rent.id}")
   end
 
+  test "the category form says what's left to plan this month" do
+    plan = budgets(:smiths).plan
+    month = Date.current.strftime("%B")
+    get edit_category_path(categories(:rent))
+    assert_select ".plan-left", /left to plan in #{month}/
+    assert_select ".plan-left strong", ActionController::Base.helpers.number_to_currency(plan.left_to_plan_cents.abs / 100.0, precision: plan.left_to_plan_cents % 100 == 0 ? 0 : 2)
+    rent = plan.lines.find { _1.category == categories(:rent) }
+    assert_select "form[data-left-to-plan-base-value=?]", (plan.left_to_plan_cents + rent.planned_cents).to_s
+
+    get new_category_path
+    assert_select "form[data-left-to-plan-base-value=?]", plan.left_to_plan_cents.to_s
+  end
+
   test "a category's card opens the transactions filed under it" do
     get root_path
     assert_select ".envelope-name[href=?]", bank_transactions_path(month: Date.current.strftime("%Y-%m"), category: categories(:rent).id)

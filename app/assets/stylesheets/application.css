@@ -2439,3 +2439,13 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
   /* Tables scroll sideways on a phone; slimmer cells keep most of one in view. */
   .table-wrap :is(thead th, tbody td) { padding-inline: 0.625rem; }
 }
+
+/* The category form's running "Left to plan" for this month. */
+.plan-left {
+  display: flex; align-items: baseline; gap: 0.375rem; flex-wrap: wrap;
+  margin: 0 0 1.125rem; padding: 0.625rem 0.875rem;
+  border-radius: var(--radius); background: var(--surface-sunken);
+  color: var(--text-muted); font-size: 0.9375rem;
+}
+.plan-left strong { color: var(--text); font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+.plan-left.is-short strong { color: var(--danger); }
