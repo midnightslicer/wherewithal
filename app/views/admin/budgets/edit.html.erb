@@ -43,7 +43,7 @@
            ActiveSupport::TimeZone::MAPPING.key(cookies[:tz].to_s) || cookies[:tz].presence %>
       <div class="form-field">
         <%= f.label :time_zone, "Time zone" %>
-        <%= f.time_zone_select :time_zone, ActiveSupport::TimeZone.us_zones, { default: suggested, include_blank: "Not set (each phone uses its own)" } %>
+        <%= f.select :time_zone, time_zone_options(suggested), { include_blank: "Not set (each phone uses its own)" } %>
         <small>
           Months start and end on this clock, for everyone on the budget, wherever their phone is.
           <% unless @budget.time_zone %><strong>Not set yet:</strong> save to use the one picked here.<% end %>

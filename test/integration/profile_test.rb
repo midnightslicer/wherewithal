@@ -69,6 +69,16 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_equal "Jo", users(:member).full_name
   end
 
+  test "the time zone menu names zones without the GMT offset, so it fits a phone" do
+    get budget_path
+    assert_select "select#budget_time_zone" do
+      assert_select "option[value='']", "Not set"
+      assert_select "option[selected][value=?]", "Central Time (US & Canada)", text: "Central Time (US & Canada)"
+      assert_select "option[value=?]", "London", text: "London"
+      assert_select "option", text: /GMT/, count: 0
+    end
+  end
+
   test "saving the profile refreshes the budget's pages for the others" do
     assert_turbo_stream_broadcasts [ @smiths, :members ] do
       perform_enqueued_jobs { patch account_profile_path, params: profile_params(color: "#ec4899", custom_color: "") }

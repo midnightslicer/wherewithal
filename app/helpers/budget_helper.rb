@@ -65,4 +65,18 @@ module BudgetHelper
     choices = categories.map { |category| [ category.name, "category-#{category.id}" ] }
     choices + [ [ "Income", "income" ], [ "Transfer between our accounts", "transfer" ] ]
   end
+
+  # The time zone menu: US zones first, then the rest, as time_zone_select
+  # lays them out, but labelled by name alone ("Central Time (US & Canada)")
+  # so a phone doesn't cut "(GMT-06:00) Central Time (US & Cana…" short.
+  # The value is the zone's name, as before.
+  def time_zone_options(selected)
+    us = ActiveSupport::TimeZone.us_zones
+    names = ->(zones) { zones.map { [ _1.name, _1.name ] } }
+    safe_join([
+      options_for_select(names.(us), selected),
+      tag.option("-------------", value: "", disabled: true),
+      options_for_select(names.(ActiveSupport::TimeZone.all - us), selected)
+    ])
+  end
 end
