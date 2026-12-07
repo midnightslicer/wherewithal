@@ -93,9 +93,19 @@ class MercuryImportTest < ActiveSupport::TestCase
     assert @connection.reload.failing?
   end
 
-  test "a personal token refused at /credit just has no credit accounts" do
-    @routes["/credit"] = 404
+  test "a token refused at /credit (as Mercury does for personal accounts) just has no credit accounts" do
+    @routes["/credit"] = 403
     import = FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
     assert import.ok?, import.error
+    assert_not @connection.reload.failing?
+  end
+
+  test "a personal organization doesn't ask for credit accounts" do
+    @routes["/organization"] = { "organization" => { "kind" => "personal" } }
+    mercury = FakeMercury.new(@routes)
+    import = mercury.install { MercuryImport.new(@connection).run }
+    assert import.ok?, import.error
+    assert_equal "personal", @connection.reload.organization_kind
+    assert_not mercury.requests.any? { |_request, uri| uri.path.end_with?("/credit") }
   end
 end

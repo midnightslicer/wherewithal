@@ -66,7 +66,8 @@ class MercuryImport
                       last_four: row["accountNumber"].to_s.last(4).presence,
                       current_balance_cents: cents(row["currentBalance"]), available_balance_cents: cents(row["availableBalance"]))
     end
-    client.credit_accounts.each do |row|
+    credit_rows = connection.organization_kind == "personal" ? [] : client.credit_accounts
+    credit_rows.each do |row|
       account = existing[row["id"]] ||= connection.bank_accounts.new(budget: @budget, mercury_id: row["id"], name: "Mercury credit")
       # A credit balance is what's owed: shown as money out.
       account.update!(status: row["status"], account_type: "credit", kind: "credit",

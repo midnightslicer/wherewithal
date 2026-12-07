@@ -7,7 +7,7 @@ module Mercury
   #
   #   GET /organization   { organization: { id, kind: personal|business, legalBusinessName, ... } }
   #   GET /accounts       { accounts: [Account], page: { nextPage } }      cursor: start_after
-  #   GET /credit         { accounts: [CreditAccount] }                    business only, unpaged
+  #   GET /credit         { accounts: [CreditAccount] }                    business only (403 for personal), unpaged
   #   GET /transactions   { transactions: [Transaction], page: { nextPage } } cursor: start_after
   #
   # Personal and business accounts use the same API: an organization's
@@ -58,13 +58,15 @@ module Mercury
       paged("/accounts", "accounts")
     end
 
-    # Mercury IO credit accounts. The endpoint is for businesses; a personal
-    # token is refused, which just means there are none to show.
+    # Mercury IO credit accounts. The endpoint is for businesses: a personal
+    # token gets 403 "This action can only be performed on a business
+    # organization", which just means there are none to show. Call it after
+    # #accounts, so a refused token has already been noticed there.
     def credit_accounts
       get("/credit").fetch("accounts", [])
-    rescue Error => error
-      raise if error.is_a?(Unauthorized) || error.is_a?(RateLimited)
-
+    rescue RateLimited
+      raise
+    rescue Error
       []
     end
 
