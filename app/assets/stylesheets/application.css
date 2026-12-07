@@ -237,7 +237,7 @@ blockquote {
 }
 
 .nav-inner {
-  max-width: var(--shell);
+  max-width: var(--shell-nav, var(--shell));
   margin: 0 auto;
   padding: 0.5rem var(--gutter-end) 0.5rem var(--gutter-start);
   display: flex;
@@ -2140,12 +2140,13 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 @media (prefers-reduced-motion: reduce) { .confirm-dialog[open] { animation: none; } }
 
 /* ---------- Wide pages (body.is-wide: the Month page) ----------
- * Working pages use a big screen: the shell grows (nav included, so they
- * line up), the tray keeps a readable width, and the envelopes spread
- * into as many columns as fit.
+ * Working pages use a big screen: the shell grows, the tray keeps a
+ * readable width, and the envelopes spread into as many columns as fit.
+ * The nav is that wide on every page, so it doesn't jump between them.
  */
 .plain-zones { display: grid; gap: 0.75rem; }
 @media (min-width: 1200px) {
+  :root { --shell-nav: min(1680px, 100vw); }
   .is-wide { --shell: min(1680px, 100vw); }
   .is-wide .month-board { grid-template-columns: minmax(22rem, 28rem) minmax(0, 1fr); gap: 2rem; }
   .is-wide .plain-zones { grid-template-columns: 1fr 1fr; }
