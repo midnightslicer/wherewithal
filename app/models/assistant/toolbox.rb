@@ -77,14 +77,23 @@ class Assistant::Toolbox
            category_id: optional("integer", "The category, when file_as is category."),
            remember: optional("boolean", "Also file later transactions from the same payee this way, automatically.") }),
     tool("save_category",
-         "Add a category to the plan, or change one. A category is planned either as a fixed amount a month or as a " \
-         "percent of monthly income. Must-pay categories (rent, power, internet) are the non-negotiable bills, planned first.",
+         "Add a category to the plan, or change one. A category is planned as a fixed amount a month, as a percent of " \
+         "monthly income, or as a bill every few months (plan_type bill: car insurance every 6 months, a yearly " \
+         "subscription), which saves a share each month so the money is there when it's due and is paid from what's " \
+         "set aside. Set amounts and percents can carry over what's left (carry_over: unspent money stays for next " \
+         "month, overspending comes out of it); bills always carry. Must-pay categories (rent, power, internet) are " \
+         "the non-negotiable bills, planned first.",
          { category_id: optional("integer", "The category to change; leave out to add one."),
            name: { type: "string" },
            must_pay: optional("boolean", "A non-negotiable bill, planned first."),
-           plan_type: { type: "string", enum: %w[amount percent] },
-           amount: optional("string", "#{MONEY} A month; when plan_type is amount."),
-           percent: optional("number", "Percent of monthly income, e.g. 10; when plan_type is percent.") }),
+           plan_type: { type: "string", enum: Category::PLAN_TYPES },
+           amount: optional("string", "#{MONEY} A month when plan_type is amount; the whole bill when it's bill."),
+           percent: optional("number", "Percent of monthly income, e.g. 10; when plan_type is percent."),
+           every_months: { type: "integer", enum: Category::BILL_EVERY.keys, optional: true,
+                           description: "How often the bill comes, in months; when plan_type is bill." },
+           due_month: optional("string", "When the bill is next due, as YYYY-MM; when plan_type is bill."),
+           set_aside: optional("string", "#{MONEY} Already saved toward a new bill, if any."),
+           carry_over: optional("boolean", "Set amount or percent: carry what's left (or overspent) into next month.") }),
     tool("remove_category",
          "Take a category off the plan. Transactions already filed under it keep its name in past months.",
          { category_id: { type: "integer" } }),
@@ -134,8 +143,10 @@ class Assistant::Toolbox
       categories: plan.lines.map { |line|
         category = line.category
         { id: category.id, name: category.name, must_pay: category.essential?,
-          plan: category.percent? ? "#{category.percent}% of income" : "#{dollars(category.amount_cents)} a month",
-          planned: dollars(line.planned_cents), spent: dollars(line.spent_cents), left: dollars(line.left_cents),
+          plan: plan_of(category), planned: dollars(line.planned_cents), spent: dollars(line.spent_cents),
+          carried_in: (dollars(line.carried_cents) if category.carries?),
+          left: dollars(line.left_cents), set_aside: (dollars(line.left_cents) if category.bill?),
+          bill_due: (line.due_on.strftime("%Y-%m") if category.bill?),
           trimmed_from: (dollars(line.wanted_cents) if line.trimmed?) }.compact
       }
     }
@@ -181,14 +192,21 @@ class Assistant::Toolbox
   def tool_save_category(input)
     category = input["category_id"] ? find_category(input["category_id"]) : Category.new(budget: budget)
     category.assign_attributes(name: input["name"], essential: input["must_pay"] || false, plan_type: input["plan_type"])
-    if input["plan_type"] == "percent"
+    category.carry_over = input["carry_over"] if input.key?("carry_over")
+    if input["plan_type"] == "bill"
+      category.amount = input["amount"].to_s
+      category.every_months = input["every_months"]
+      category.due_month = input["due_month"].to_s
+      # Only when it starts as a bill; after that what's set aside is worked out.
+      category.set_aside = input["set_aside"].to_s if input.key?("set_aside") && category.plan_type_was != "bill"
+    elsif input["plan_type"] == "percent"
       category.percent = input["percent"].to_s
     else
       category.amount = input["amount"].to_s
     end
     new_record = category.new_record?
     category.save!
-    plan = category.percent? ? "#{category.percent}% of income" : "#{dollars(category.amount_cents)} a month"
+    plan = plan_of(category)
     done("#{new_record ? 'Added' : 'Changed'} #{category.name}: #{plan}#{', must pay' if category.essential?}.", id: category.id)
   end
 
@@ -242,6 +260,16 @@ class Assistant::Toolbox
   def done(sentence, **extra)
     @changes << sentence
     { done: sentence, **extra }
+  end
+
+  # "$40 a month", "10% of income" or "$900 every 6 months", and whether it carries.
+  def plan_of(category)
+    text =
+      if category.percent? then "#{category.percent}% of income"
+      elsif category.bill? then "#{dollars(category.amount_cents)} #{category.every_label.downcase}"
+      else "#{dollars(category.amount_cents)} a month"
+      end
+    category.carry_over? && !category.bill? ? "#{text}, carrying over what's left" : text
   end
 
   def find_category(id)

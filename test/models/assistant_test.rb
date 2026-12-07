@@ -85,6 +85,31 @@ class AssistantTest < ActiveSupport::TestCase
     assert_equal 340_000, @budget.plan(Date.current).income_planned_cents
   end
 
+  test "the toolbox adds bills every few months and fun money that carries over" do
+    toolbox = Assistant::Toolbox.new(@budget, user: @user)
+    due = (Date.current.beginning_of_month >> 3).strftime("%Y-%m")
+    result = toolbox.call("save_category", "name" => "Car insurance", "plan_type" => "bill", "amount" => "$900",
+                                           "every_months" => 6, "due_month" => due, "set_aside" => "300")
+    assert_equal "Added Car insurance: $900.00 every 6 months.", result[:done]
+    car = Category.find(result[:id])
+    assert_equal [ 6, due, 30_000 ], [ car.every_months, car.due_month, car.set_aside_cents ]
+    assert_raises(Assistant::Toolbox::Refused) { toolbox.call("save_category", "name" => "Taxes", "plan_type" => "bill", "amount" => "500") }
+
+    result = toolbox.call("save_category", "name" => "Dylan's Fun Money", "plan_type" => "amount", "amount" => "100", "carry_over" => true)
+    assert_equal "Added Dylan's Fun Money: $100.00 a month, carrying over what's left.", result[:done]
+    fun = Category.find(result[:id])
+    fun.update!(carries_from: Date.current.beginning_of_month.prev_month)
+    @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "fun-1", amount_cents: -5_000, status: "sent",
+                                      counterparty_name: "Arcade", occurred_at: 1.month.ago, occurred_on: Date.current.beginning_of_month.prev_month + 2,
+                                      filed_as: "category", category: fun)
+
+    summary = toolbox.call("month_summary", {})[:categories].index_by { _1[:name] }
+    assert_equal({ carried_in: "$50.00", left: "$150.00", plan: "$100.00 a month, carrying over what's left" },
+                 summary["Dylan's Fun Money"].slice(:carried_in, :left, :plan))
+    assert_equal({ carried_in: "$300.00", set_aside: "$450.00", bill_due: due }, summary["Car insurance"].slice(:carried_in, :set_aside, :bill_due))
+    assert_nil summary["Groceries"][:carried_in]
+  end
+
   test "sorting the tray files only with the file tool" do
     fake = FakeChatCompletions.new(
       FakeChatCompletions.tool_call("c1", "remove_category", category_id: categories(:rent).id),

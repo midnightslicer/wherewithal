@@ -35,8 +35,11 @@ namespace :demo do
     [ [ "Rent", true, "1650" ], [ "Electric", true, "140" ], [ "Gas", true, "60" ], [ "Internet", true, "75" ], [ "Car insurance", true, "118" ] ].each do |name, must, amount|
       cats[name] = budget.categories.create!(name: name, essential: must, plan_type: "amount", amount: amount)
     end
+    # Car insurance every six months, saved for since two months ago.
+    cats["Car insurance"].update!(plan_type: "bill", amount: "708", every_months: 6, due_on: Date.current.beginning_of_month >> 3,
+                                  carries_from: Date.current.beginning_of_month << 2)
     [ [ "Tithe", "10" ], [ "Savings", "15" ], [ "Fun money", "5" ] ].each do |name, percent|
-      cats[name] = budget.categories.create!(name: name, plan_type: "percent", percent: percent)
+      cats[name] = budget.categories.create!(name: name, plan_type: "percent", percent: percent, carry_over: name == "Fun money")
     end
     [ [ "Groceries", "800" ], [ "Eating out", "250" ], [ "Gas for the car", "200" ], [ "Subscriptions", "45" ], [ "Kids", "150" ] ].each do |name, amount|
       cats[name] = budget.categories.create!(name: name, plan_type: "amount", amount: amount)
