@@ -109,6 +109,24 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select ".tray-item", 1 # the tray is everything unsorted, whichever month you're looking at
   end
 
+  test "a category can be changed from its own page, and saving goes back there" do
+    rent = categories(:rent)
+    month = Date.current.strftime("%Y-%m")
+    get bank_transactions_path(category: rent.id, month: month)
+    assert_select ".category-summary a[href=?]", edit_category_path(rent, activity: month), text: /Change Rent/
+
+    get edit_category_path(rent, activity: month)
+    assert_select "input[type=hidden][name=activity][value=?]", month
+    assert_select ".form-actions a[href=?]", bank_transactions_path(category: rent.id, month: month), text: "Never mind"
+
+    patch category_path(rent), params: { activity: month, category: { name: "Rent", plan_type: "amount", amount: "1700" } }
+    assert_redirected_to bank_transactions_path(category: rent.id, month: month)
+    assert_equal 170_000, rent.reload.amount_cents
+
+    patch category_path(rent), params: { category: { name: "Rent", plan_type: "amount", amount: "1650" } }
+    assert_redirected_to plan_path(anchor: "category_#{rent.id}")
+  end
+
   test "a category's card opens the transactions filed under it" do
     get root_path
     assert_select ".envelope-name[href=?]", bank_transactions_path(month: Date.current.strftime("%Y-%m"), category: categories(:rent).id)

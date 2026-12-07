@@ -30,7 +30,12 @@
       </p>
       <div class="checklist-progress" style="--progress: <%= @category.bill? && !@line.over? ? @line.saved_progress : @line.progress %>%"></div>
     <% end %>
-    <%= link_to icon_label(:x, "All activity"), bank_transactions_path(request.query_parameters.except("category")), class: "btn btn-quiet btn-small" %>
+    <div class="category-summary-actions">
+      <% unless @category.archived_at %>
+        <%= link_to icon_label(:pencil, "Change #{@category.name}"), edit_category_path(@category, activity: month_param(@month)), class: "btn btn-small" %>
+      <% end %>
+      <%= link_to icon_label(:x, "All activity"), bank_transactions_path(request.query_parameters.except("category")), class: "btn btn-quiet btn-small" %>
+    </div>
   </div>
 <% end %>
 

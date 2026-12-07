@@ -4,6 +4,7 @@
 <div class="form-card">
   <%= form_with model: category do |f| %>
     <%= hidden_field_tag :back, params[:back] if category.new_record? && back_path %>
+    <%= hidden_field_tag :activity, params[:activity] if category.persisted? && activity_path %>
     <div class="form-field">
       <%= f.label :name, "Name" %>
       <%= f.text_field :name, required: true, maxlength: 60, autofocus: category.new_record?,
@@ -59,7 +60,7 @@
     </label>
     <div class="form-actions">
       <%= f.submit category.new_record? ? "Add #{category.essential? ? 'must-pay' : 'category'}" : "Save #{category.name_was}", class: "btn btn-primary" %>
-      <%= link_to "Never mind", (category.new_record? && back_path) || plan_path, class: "btn btn-quiet" %>
+      <%= link_to "Never mind", (category.new_record? ? back_path : activity_path) || plan_path, class: "btn btn-quiet" %>
     </div>
   <% end %>
 </div>

@@ -30,7 +30,7 @@ class CategoriesController < ApplicationController
   def update
     if @category.update(category_params)
       tell_others("changed #{@category.name} in the plan")
-      redirect_to plan_path(anchor: helpers.dom_id(@category)), notice: "Saved #{@category.name}: #{plan_text(@category)}."
+      redirect_to activity_path || plan_path(anchor: helpers.dom_id(@category)), notice: "Saved #{@category.name}: #{plan_text(@category)}."
     else
       render :edit, status: :unprocessable_content
     end
@@ -64,6 +64,13 @@ class CategoriesController < ApplicationController
     root_path(month: params[:back]) if params[:back].to_s.match?(/\A\d{4}-\d{2}\z/)
   end
   helper_method :back_path
+
+  # A category's own Activity page sends activity=2026-11, to return there
+  # after changing it.
+  def activity_path
+    bank_transactions_path(category: @category.id, month: params[:activity]) if params[:activity].to_s.match?(/\A\d{4}-\d{2}\z/)
+  end
+  helper_method :activity_path
 
   def category_params
     params.require(:category).permit(:name, :essential, :plan_type, :amount, :percent, :every_months, :due_month, :set_aside, :carry_over)
