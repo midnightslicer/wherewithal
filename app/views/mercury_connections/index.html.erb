@@ -32,7 +32,7 @@
       </div>
       <%= form_with model: connection, url: mercury_connection_path(connection), method: :patch, class: "inline-form" do |f| %>
         <%= f.label :api_token, "New token for #{connection.label}", class: "visually-hidden" %>
-        <%= f.password_field :api_token, value: nil, required: true, autocomplete: "off", spellcheck: false, placeholder: "Paste a new Mercury API token" %>
+        <%= f.password_field :api_token, value: nil, required: true, autocomplete: "off", spellcheck: false, placeholder: "New Mercury token" %>
         <%= f.submit "Reconnect", class: "btn btn-primary" %>
       <% end %>
     <% end %>
