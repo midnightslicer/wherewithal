@@ -42,3 +42,4 @@
 
 # Local Kamal settings, including the registry token.
 /.env.kamal
+/.claude/worktrees/
