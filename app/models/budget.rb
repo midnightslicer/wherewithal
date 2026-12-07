@@ -99,7 +99,9 @@ class Budget < ApplicationRecord
   def income_history(before: Date.current, count: 6)
     first = first_transaction_on or return []
     start = before.to_date.beginning_of_month
-    months = (1..count).map { |back| start << back }.select { |month| month.end_of_month >= first }.reverse
+    # Only months the bank's history covers (near enough) from the start: a
+    # month whose first transaction is on the 31st would show as $0.
+    months = (1..count).map { |back| start << back }.select { |month| first < month + 7 }.reverse
     return [] if months.empty?
 
     received = bank_transactions.counted.filed.where(filed_as: "income", occurred_on: months.first..months.last.end_of_month)

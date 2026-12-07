@@ -20,6 +20,16 @@ class IncomeTest < ActionDispatch::IntegrationTest
     assert_select ".form-hint", /lean month fills the plan from the top/
   end
 
+  test "with nothing filed as income yet, the history says so instead of drawing empty bars" do
+    budget = budgets(:smiths)
+    budget.bank_transactions.where(filed_as: "income").update_all(filed_as: nil)
+    budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "old", amount_cents: -500, status: "sent",
+                                     counterparty_name: "Shop", occurred_at: 2.months.ago, occurred_on: 2.months.ago.to_date.beginning_of_month)
+    get new_income_source_path
+    assert_select ".income-bars", 0
+    assert_select ".income-history .form-hint", /Nothing has been filed as Income yet/
+  end
+
   test "the Plan page's plus opens a new category" do
     get plan_path
     assert_select "a.add-category[href=?][aria-label=?]", new_category_path, "Add a category"

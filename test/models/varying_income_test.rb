@@ -84,6 +84,14 @@ class VaryingIncomeTest < ActiveSupport::TestCase
     assert_nil budget.income_received_in(@month << 2)
   end
 
+  test "a month the bank only reaches at its very end isn't in the history" do
+    @budget.bank_transactions.delete_all
+    last_day = @month.prev_month - 1 # the last day of the month before last
+    @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "late", amount_cents: -500,
+                                      status: "sent", counterparty_name: "Shop", occurred_at: last_day.to_time, occurred_on: last_day)
+    assert_equal [ [ @month.prev_month, 0 ] ], Budget.find(@budget.id).income_history(before: @month)
+  end
+
   test "the assistant can set a month and put it back" do
     toolbox = Assistant::Toolbox.new(@budget, user: users(:member))
     toolbox.call("set_month_income", "amount" => "$4,200")

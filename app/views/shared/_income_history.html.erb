@@ -10,7 +10,16 @@
 <% months = history.map { |month, cents| [ month, [ cents - less, 0 ].max ] } %>
 <% if months.any? || (pickable && picks.any?) %>
   <div class="income-history">
-    <% if months.any? %>
+    <% if months.any? && months.all? { |_, cents| cents.zero? } %>
+      <%# Empty bars read as broken; say why there's nothing instead. %>
+      <p class="form-hint">
+        <% if history.all? { |_, cents| cents.zero? } %>
+          Nothing has been filed as Income yet. Put paychecks on Income on the Month page and what came in shows here, month by month.
+        <% else %>
+          Nothing came in besides your other income the last <%= pluralize(months.size, "month") %>.
+        <% end %>
+      </p>
+    <% elsif months.any? %>
       <% values = months.map(&:last) %>
       <% top = [ values.max, 1 ].max %>
       <p class="income-history-title"><%= less.positive? ? "What came in besides your other income" : "What came in" %>, the last <%= pluralize(months.size, "month") %></p>
