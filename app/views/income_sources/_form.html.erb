@@ -6,7 +6,7 @@
       <%= f.label :name, "Name" %>
       <%= f.text_field :name, required: true, maxlength: 60, placeholder: "e.g. #{(first = current_user.display_name.to_s.split.first) ? "#{first}'s paycheck" : 'My paycheck'}, or Contract work", autofocus: income_source.new_record? %>
     </div>
-    <div class="form-row">
+    <div class="form-row is-even stacks-narrow">
       <div class="form-field">
         <%= f.label :frequency, "How often" %>
         <%= f.select :frequency, IncomeSource::FREQUENCIES.map { |key, (label, _)| [ key == "varies" ? "It varies (contract, freelance, commission)" : label, key ] },

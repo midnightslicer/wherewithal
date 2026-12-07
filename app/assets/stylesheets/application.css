@@ -823,6 +823,9 @@ input[type="radio"]:disabled { opacity: 0.5; cursor: not-allowed; }
 .form-card + .table-wrap { margin-top: 2.5rem; }
 h2 + .table-wrap { margin-top: 1rem; }
 .form-card + .form-card { margin-top: 1rem; }
+/* A bare page title straight above its form (the Change… pages). */
+h1 + .form-card,
+h1 + .flash-alert { margin-top: 1.5rem; }
 
 table {
   width: 100%;
@@ -1434,19 +1437,21 @@ a.person-card-link:hover { text-decoration: none; }
 }
 .btn-wide { min-width: 12rem; }
 
-/* Destructive things live at the bottom, in their own box. */
+/* Destructive things live at the bottom, in their own box: as wide as the
+   form above it, heading, then a sentence, then the button. */
 .danger-zone {
-  margin-top: 2rem;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
-  padding: 1rem 1.25rem;
+  margin-top: 1.5rem;
+  max-width: 520px;
+  display: grid;
+  justify-items: start;
+  gap: 0.625rem;
+  padding: 1.125rem 1.25rem;
   border: 1px solid var(--danger-border);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
-.danger-zone p { flex: 1 1 16rem; margin: 0; color: var(--text-muted); }
+.danger-zone > h2 { margin: 0; font-size: 1rem; }
+.danger-zone p { margin: 0; color: var(--text-muted); font-size: 0.9375rem; }
 .danger-zone strong { color: var(--danger-fg); }
 
 /* Getting-started checklist: progress bar, then steps that tick off. */
@@ -1618,6 +1623,7 @@ form[aria-busy="true"] .btn {
   /* A phone has no width to spare for boxes in boxes: a slimmer card, and
      the fieldsets in it lose their own box (the legend still heads them). */
   .form-card { max-width: none; --card-pad: 1rem; }
+  .danger-zone { max-width: none; }
   .form-card fieldset.form-field { border: 0; border-radius: 0; padding: 0; background: none; }
   .form-card fieldset.form-field > legend { padding: 0; margin-bottom: 0.5rem; }
 
@@ -2371,4 +2377,10 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
 .form-card + .page-intro { margin-top: 1.25rem; }
 @media (max-width: 719px) {
   .page-alert > a { margin-left: 1.875rem; } /* under the text, past the icon */
+}
+
+/* A long button (it names the thing) wraps inside its box on a phone. */
+.danger-zone .btn { max-width: 100%; white-space: normal; text-align: left; }
+@media (max-width: 479px) {
+  .form-row.stacks-narrow { grid-template-columns: minmax(0, 1fr); }
 }
