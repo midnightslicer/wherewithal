@@ -73,7 +73,7 @@
         <%= check_box_tag "notifications[quiet_hours]", "1", @user.quiet_hours?, id: "notifications_quiet_hours" %>
         Quiet hours
       </label>
-      <div class="form-row quiet-hours">
+      <div class="form-row is-even quiet-hours">
         <div class="form-field">
           <%= f.label :quiet_hours_start, "From" %>
           <%= f.select :quiet_hours_start, quiet_hours_options(@user.quiet_hours_start || 22 * 60) %>

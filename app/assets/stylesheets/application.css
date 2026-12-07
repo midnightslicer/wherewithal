@@ -196,7 +196,7 @@ code {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 0.15em 0.4em;
-  word-break: break-all;
+  overflow-wrap: anywhere; /* a long key breaks; a short path moves down a line whole */
 }
 
 blockquote {
@@ -444,6 +444,9 @@ blockquote {
 }
 .page-header h1 { margin: 0; }
 .page-header p { margin: 0.25rem 0 0; color: var(--text-muted); }
+/* A title with a sentence under it takes the room it needs, so a header
+   button sits beside it on a wide screen instead of dropping below. */
+.page-header > div:first-child:not(:only-child):has(> p:not([class])) { flex: 1 1 22rem; min-width: 0; }
 
 .page-intro {
   color: var(--text-muted);
@@ -570,6 +573,8 @@ fieldset.form-field {
   border-radius: var(--radius);
   padding: 1rem 1.125rem;
   margin-top: 1.5rem;
+  margin-inline: 0;
+  min-width: 0;
   background: var(--surface-sunken);
 }
 details.form-field > summary {
@@ -1213,9 +1218,12 @@ a.nav-brand { color: var(--text); text-decoration: none; }
 .form-card > h2 .icon { color: var(--accent); }
 .backup-notes, .spreadsheet-notes { margin: 0 0 1rem; padding-left: 1.25rem; color: var(--text-muted); font-size: 0.9375rem; }
 .backup-notes li, .spreadsheet-notes li { margin: 0.25rem 0; }
+form + .spreadsheet-notes { margin-top: 1rem; }
+.backup-notes:last-child, .spreadsheet-notes:last-child { margin-bottom: 0; }
 /* Admin > Backup's restore over everything: a danger-zone card, but stacked
    (danger-zone is a row elsewhere), with its warning above the form. */
-.danger-zone.restore-over { display: block; margin-top: 1.5rem; }
+.danger-zone.restore-over { display: block; margin-top: 1.5rem; padding: var(--card-pad); }
+.danger-zone.restore-over > h2 { margin-bottom: 0.75rem; }
 .restore-over .flash-alert { align-items: flex-start; box-shadow: none; animation: none; margin-bottom: 1rem; font-weight: 450; }
 .restore-over .flash-alert > .icon { margin-top: 0.125rem; }
 .restore-over .flash-alert p { margin: 0; color: inherit; }
@@ -1224,8 +1232,8 @@ a.nav-brand { color: var(--text); text-decoration: none; }
 
 .inline-form { display: flex; align-items: center; gap: 0.5rem; }
 .inline-form input { min-width: 8rem; }
-.inline-check { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; font-weight: 500; }
-.inline-check > input { margin-right: 0; } /* the gap spaces it */
+.inline-check { display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 0.5rem; font-weight: 500; }
+.inline-check > input { margin-right: 0; margin-top: 0.1rem; } /* the gap spaces it; level with the first line when the label wraps */
 
 /* ---------- Account & admin pages ---------- */
 .account-section { margin-bottom: 2.75rem; }
@@ -1415,7 +1423,7 @@ a.person-card-link:hover { text-decoration: none; }
 .form-row > .form-field { margin-bottom: 0; }
 .form-row.is-even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .form-row.is-even:has(+ .name-hint) { margin-bottom: 0; }
-.name-hint { margin-bottom: 1.125rem; }
+.form-hint.name-hint { margin-bottom: 1.125rem; } /* .form-hint below would zero it */
 .form-hint { font-size: 0.875rem; color: var(--text-muted); margin: 0.375rem 0 0; }
 
 /* A form's buttons stuck to the bottom of a long card (the tab bar hides). */
@@ -1632,6 +1640,7 @@ form[aria-busy="true"] .btn {
 
   .page-header .header-actions { width: 100%; }
   .page-header .header-actions .btn { flex: 1; }
+  .page-header .header-actions > .btn-quiet:only-child { flex: none; } /* a lone quiet link stays a link */
   .item-list { gap: 0.625rem; }
   .item-card { flex-wrap: wrap; padding: 0.75rem 0.75rem 0.75rem 1rem; }
   .item-actions { width: 100%; justify-content: flex-start; }
@@ -1673,7 +1682,8 @@ form[aria-busy="true"] .btn {
 .notification-matrix tbody tr:last-child th { border-bottom: 0; }
 .notification-matrix input:disabled { opacity: 0.4; cursor: not-allowed; }
 .matrix-hints { margin: 1rem 0 0; display: grid; gap: 0.25rem; }
-.quiet-hours { margin-top: 0.5rem; }
+.quiet-hours { margin: 0.75rem 0 0.5rem; }
+#quiet .form-field > .inline-check:first-child { margin-top: 0; }
 .setting-facts { display: grid; grid-template-columns: minmax(6rem, max-content) 1fr; gap: 0.75rem 1.25rem; margin: 0; }
 .setting-facts dt { font-weight: 600; }
 .setting-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -2187,6 +2197,8 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 .income-bars small { color: var(--text-muted); font-size: 0.75rem; }
 .income-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin-top: 0.75rem; }
 .income-picks .btn { font-variant-numeric: tabular-nums; }
+/* Outlined, so a pick that wraps to a second line still reads as a button. */
+.income-picks .btn-quiet { border-color: var(--border); }
 
 .inline-check.choice { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 0.625rem; margin-top: 0.75rem; }
 .choice input { margin-top: 0.2rem; flex: none; }
@@ -2383,4 +2395,6 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
 .danger-zone .btn { max-width: 100%; white-space: normal; text-align: left; }
 @media (max-width: 479px) {
   .form-row.stacks-narrow { grid-template-columns: minmax(0, 1fr); }
+  /* Tables scroll sideways on a phone; slimmer cells keep most of one in view. */
+  .table-wrap :is(thead th, tbody td) { padding-inline: 0.625rem; }
 }

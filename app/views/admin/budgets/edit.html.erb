@@ -56,8 +56,8 @@
   </div>
 </section>
 
-<section class="account-section">
+<div class="danger-zone">
   <h2>Delete</h2>
   <%= button_to "Delete budget", admin_budget_path(@budget), method: :delete, class: "btn btn-danger",
                 form: { data: { turbo_confirm: "Delete #{@budget.name}, its plan, bank connections and every transaction? This can't be undone." } } %>
-</section>
+</div>
