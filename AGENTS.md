@@ -58,8 +58,18 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   (contract work: frequency `varies`) plans on a month they can count on,
   or on what came in the month before (`plans_on`). Any one month's income
   can be set by hand (`MonthIncome`, the Month page's "Change"). `Category`
-  is a fixed monthly amount or a percent of income; must-pays (`essential`)
-  are planned first. `MonthPlan` does the arithmetic for a month: when
+  is a fixed monthly amount, a percent of income, or a bill every few
+  months (plan_type `bill`: the bill, every 2–12 months, a due month that
+  anchors the rest); must-pays (`essential`) are planned first. A bill
+  saves a share each month (what's still needed over the months left,
+  whole dollars) and is paid from what's set aside; a set amount or
+  percent can carry over what's left (`carry_over`, from the month it was
+  ticked). `CarriedBalances` works out what carries into a month from
+  `carries_from` on, with today's settings (one grouped spending query);
+  spending counts toward the nearest due month, so a bill paid a month
+  early or late is still that bill. Lines carry it (`carried_cents`):
+  left = carried + planned − spent; left to plan counts this month's
+  shares only. `MonthPlan` does the arithmetic for a month: when
   income varies or the month was set by hand, a lean month fills from the
   top and trims the rest (never must-pays, never below what's spent); a
   steady budget isn't trimmed, so over-planning shows as a shortfall.
