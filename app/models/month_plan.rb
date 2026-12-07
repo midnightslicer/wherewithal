@@ -9,15 +9,34 @@
 # (must-pays, then percentages, then everything else, in Plan order) and
 # whatever doesn't fit is trimmed for this month only. A steady budget
 # isn't trimmed: planning more than comes in shows as a shortfall to fix.
+#
+# Bills every few months, and categories that carry over what's left, bring
+# a balance in from earlier months (CarriedBalances). It was planned in
+# those months, so it isn't counted against this month's income.
 class MonthPlan
   # `wanted_cents` is what the category asks for; `planned_cents` what it
-  # gets this month (less only when a lean month trims it).
-  Line = Data.define(:category, :planned_cents, :spent_cents, :wanted_cents) do
+  # gets this month (less only when a lean month trims it); `carried_cents`
+  # what came in from earlier months (bills, carry-over; below nothing
+  # after overspending); `due_on` the month a bill is saving for.
+  Line = Data.define(:category, :planned_cents, :spent_cents, :wanted_cents, :carried_cents, :due_on) do
+    def initialize(category:, planned_cents:, spent_cents:, wanted_cents:, carried_cents: 0, due_on: nil)
+      super
+    end
+
     def trimmed? = planned_cents < wanted_cents
-    def left_cents = planned_cents - spent_cents
-    def over? = spent_cents > planned_cents
+    # What there is to spend this month: its share and what carried in.
+    def available_cents = carried_cents + planned_cents
+    def left_cents = available_cents - spent_cents
+    def over? = spent_cents > available_cents
+    def carried? = !carried_cents.zero?
     # 0..100 for a progress bar (over the plan stays at 100).
-    def progress = planned_cents.positive? ? [ (spent_cents * 100.0 / planned_cents).round, 100 ].min : (spent_cents.positive? ? 100 : 0)
+    def progress = available_cents.positive? ? [ (spent_cents * 100.0 / available_cents).round, 100 ].min : (spent_cents.positive? ? 100 : 0)
+
+    # A bill: 0..100 of it set aside so far.
+    def saved_progress
+      bill = category.amount_cents
+      bill.positive? ? (left_cents * 100.0 / bill).round.clamp(0, 100) : 0
+    end
   end
 
   attr_reader :budget, :month
@@ -30,6 +49,13 @@ class MonthPlan
   # From the income sources, as every month is unless set by hand.
   def income_usual_cents
     @income_usual_cents ||= budget.income_sources.sum { |source| source.planned_cents_in(month) }
+  end
+
+  # Month => what it plans on for income, for many months at once (set by
+  # hand, or the usual figure); CarriedBalances' percentages use it.
+  def self.planned_incomes(budget, months)
+    by_hand = budget.month_incomes.where(month: months).pluck(:month, :amount_cents).to_h
+    months.to_h { |month| [ month, by_hand[month] || budget.income_sources.sum { |source| source.planned_cents_in(month) } ] }
   end
 
   # What this month plans on.
@@ -62,11 +88,13 @@ class MonthPlan
     @lines ||= begin
       spent = filed.spending.group(:category_id).sum(:amount_cents)
       categories = budget.categories.to_a
-      fitted = fit(categories, spent)
+      carried = CarriedBalances.new(self, categories).to_h
+      wanted = categories.to_h { |category| [ category.id, carried[category.id]&.wanted_cents || category.planned_cents(income_planned_cents) ] }
+      fitted = fit(categories, wanted, spent)
       categories.map do |category|
-        wanted = category.planned_cents(income_planned_cents)
-        Line.new(category: category, planned_cents: fitted.fetch(category.id, wanted), wanted_cents: wanted,
-                 spent_cents: -spent.fetch(category.id, 0))
+        balance = carried[category.id]
+        Line.new(category: category, planned_cents: fitted.fetch(category.id, wanted[category.id]), wanted_cents: wanted[category.id],
+                 spent_cents: -spent.fetch(category.id, 0), carried_cents: balance&.carried_cents || 0, due_on: balance&.due_on)
       end
     end
   end
@@ -111,14 +139,16 @@ class MonthPlan
   # Must-pays are never trimmed: if they don't fit, it shows as a shortfall.
   # Nor is anything trimmed below what's already spent from it: that money
   # is gone, so it comes out of what's left for the categories after it.
-  def fit(categories, spent)
+  # (A bill's or carry-over's share is trimmed like any other; what carried
+  # in from earlier months is still there.)
+  def fit(categories, wanted_by_id, spent)
     return {} unless fits_to_income?
 
     must, rest = categories.partition(&:essential?)
     ordered = rest.select(&:percent?) + rest.reject(&:percent?)
-    available = income_planned_cents - must.sum { |category| category.planned_cents(income_planned_cents) }
+    available = income_planned_cents - must.sum { |category| wanted_by_id.fetch(category.id) }
     ordered.to_h do |category|
-      wanted = category.planned_cents(income_planned_cents)
+      wanted = wanted_by_id.fetch(category.id)
       share = [ [ available, 0 ].max, [ -spent.fetch(category.id, 0), 0 ].max ].max.clamp(0, wanted)
       available -= share
       [ category.id, share ]

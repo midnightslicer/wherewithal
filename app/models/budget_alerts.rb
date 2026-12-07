@@ -44,7 +44,7 @@ class BudgetAlerts
       next unless AlertSent.claim(@budget, "over:#{line.category.id}:#{plan.month.strftime('%Y-%m')}")
 
       @budget.notify_members(category: "over_plan", title: "#{line.category.name} is over the plan for #{plan.month.strftime('%B')}",
-                             body: "#{format_money(line.spent_cents)} spent of #{format_money(line.planned_cents)}.",
+                             body: "#{format_money(line.spent_cents)} spent of #{format_money(line.available_cents)}.",
                              path: "/", tag: "over-#{line.category.id}")
     end
   end
