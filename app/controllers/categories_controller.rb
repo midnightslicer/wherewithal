@@ -8,7 +8,10 @@ class CategoriesController < ApplicationController
 
   def new
     @category = current_budget.categories.new(essential: params[:essential] == "1",
-                                              plan_type: params[:percent] == "1" ? "percent" : "amount")
+                                              plan_type: if params[:percent] == "1" then "percent"
+                                                         elsif params[:bill] == "1" then "bill"
+                                                         else "amount"
+                                                         end)
   end
 
   def create
@@ -63,12 +66,10 @@ class CategoriesController < ApplicationController
   helper_method :back_path
 
   def category_params
-    params.require(:category).permit(:name, :essential, :plan_type, :amount, :percent)
+    params.require(:category).permit(:name, :essential, :plan_type, :amount, :percent, :every_months, :due_month, :set_aside, :carry_over)
   end
 
-  def plan_text(category)
-    category.percent? ? "#{helpers.number_with_precision(category.percent, precision: 2, strip_insignificant_zeros: true)}% of income" : "#{helpers.money(category.amount_cents)} a month"
-  end
+  def plan_text(category) = helpers.plan_text(category)
 
   def tell_others(what)
     current_budget.notify_members(except: current_user, category: "budget_changes",

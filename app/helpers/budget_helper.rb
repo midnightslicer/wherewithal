@@ -28,13 +28,68 @@ module BudgetHelper
     end
   end
 
-  # "$40 a month" or "10% of income".
+  # "$40 a month", "10% of income" or "$900 every 6 months" ("carried over"
+  # added when what's left carries).
   def plan_text(category)
-    if category.percent?
-      "#{number_with_precision(category.percent, precision: 2, strip_insignificant_zeros: true)}% of income"
-    else
-      "#{money(category.amount_cents)} a month"
+    text =
+      if category.percent?
+        "#{number_with_precision(category.percent, precision: 2, strip_insignificant_zeros: true)}% of income"
+      elsif category.bill?
+        "#{money(category.amount_cents)} #{category.every_label.downcase}"
+      else
+        "#{money(category.amount_cents)} a month"
+      end
+    category.carry_over? && !category.bill? ? "#{text}, what's left carries over" : text
+  end
+
+  # A bill's due month, from a month's point of view: "due in March", "due
+  # this month", or "was due in June" (not paid yet).
+  def due_text(line, month)
+    due = line.due_on
+    if due == month then "due this month"
+    elsif due < month then "was due in #{due.strftime('%B')}"
+    else "due in #{due.strftime('%B')}#{" #{due.year}" if Category.months_between(month, due) >= 12}"
     end
+  end
+
+  # What a category has left in a month, in one wording everywhere: "$150
+  # left", a bill's "$450 set aside", or "$20 over".
+  def left_text(line)
+    return "#{money(-line.left_cents)} over" if line.over?
+
+    "#{money(line.left_cents)} #{line.category.bill? ? 'set aside' : 'left'}"
+  end
+
+  # Where a carrying category's money came from: "$100 this month + $50
+  # carried", or for a bill "$150 this month · $900 due in March".
+  def carried_text(line, month)
+    share = "#{money(line.planned_cents)} this month"
+    share += " (trimmed from #{money(line.wanted_cents)})" if line.trimmed?
+    if line.category.bill?
+      "#{share} · #{money(line.category.amount_cents)} #{due_text(line, month)}"
+    elsif line.carried_cents.negative?
+      "#{share} − #{money(-line.carried_cents)} overspent before"
+    else
+      "#{share} + #{money(line.carried_cents)} carried"
+    end
+  end
+
+  # The Plan page's line under a category: its plan, a lean month's trim,
+  # and what carried in. Nothing for a plain set amount.
+  def plan_meta(line, month)
+    category = line.category
+    parts = []
+    parts << plan_text(category) if category.percent? || category.bill?
+    parts << due_text(line, month).sub(/\Adue in /, "due ") if category.bill?
+    if category.bill?
+      parts << "#{money(line.carried_cents)} set aside" if line.carried_cents.positive?
+      parts << "#{money(-line.carried_cents)} to make up" if line.carried_cents.negative?
+    elsif line.carried_cents.positive?
+      parts << "#{money(line.carried_cents)} carried from last month"
+    elsif line.carried_cents.negative?
+      parts << "#{money(-line.carried_cents)} overspent last month"
+    end
+    parts
   end
 
   # "$2,850 every two weeks", or for income that varies, what it plans on.

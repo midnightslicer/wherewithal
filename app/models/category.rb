@@ -144,7 +144,7 @@ class Category < ApplicationRecord
 
   validate do
     # Only the one that matches the plan type counts: the form sends both.
-    errors.add(:amount, "isn't an amount we can read (try 120 or $1,249.50)") if @amount_error && !percent?
+    errors.add(:amount, "isn't an amount we can read (try 120 or $1,249.50)") if @amount_error && plan_type == "amount"
     errors.add(:percent, "isn't a percent we can read (try 10 or 12.5)") if @percent_error && percent?
     errors.add(:base, "Already set aside isn't an amount we can read (try 300 or $1,249.50)") if @set_aside_error && bill?
   end
@@ -157,7 +157,11 @@ class Category < ApplicationRecord
   end
 
   def bill_complete
-    errors.add(:base, "How much is the bill? Put in more than $0") unless @amount_error || amount_cents.to_i.positive?
+    if @amount_error.present?
+      errors.add(:base, "The bill isn't an amount we can read (try 900 or $1,249.50)")
+    elsif @amount_error || !amount_cents.to_i.positive?
+      errors.add(:base, "How much is the bill? Put in more than $0")
+    end
     errors.add(:base, "How often does the bill come? Choose one") unless BILL_EVERY.key?(every_months)
     errors.add(:base, "When is the bill next due? Choose a month") if due_on.nil?
   end

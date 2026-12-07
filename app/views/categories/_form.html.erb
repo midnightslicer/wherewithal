@@ -1,20 +1,23 @@
 <%= render "shared/form_errors", object: category %>
+<% this_month = Date.current.beginning_of_month %>
+<% saved_bill = category.persisted? && category.plan_type_was == "bill" %>
 <div class="form-card">
   <%= form_with model: category do |f| %>
     <%= hidden_field_tag :back, params[:back] if category.new_record? && back_path %>
     <div class="form-field">
       <%= f.label :name, "Name" %>
       <%= f.text_field :name, required: true, maxlength: 60, autofocus: category.new_record?,
-                              placeholder: category.essential? ? "e.g. Electric" : (category.percent? ? "e.g. Savings" : "e.g. Groceries") %>
+                              placeholder: if category.bill? then "e.g. Car insurance" elsif category.essential? then "e.g. Electric" elsif category.percent? then "e.g. Savings" else "e.g. Groceries" end %>
     </div>
-    <%# Only the field for the choice shows (CSS :has; the other is sent but ignored). %>
+    <%# Only the fields for the choice show (CSS :has; the others are sent but ignored). %>
     <fieldset class="form-field plan-type">
       <legend class="visually-hidden">How much</legend>
       <label class="segment"><%= f.radio_button :plan_type, "amount" %><span>A set amount</span></label>
       <label class="segment"><%= f.radio_button :plan_type, "percent" %><span>A percent of income</span></label>
+      <label class="segment"><%= f.radio_button :plan_type, "bill" %><span>Every few months</span></label>
     </fieldset>
     <div class="form-field plan-amount">
-      <%= f.label :amount, "How much a month" %>
+      <label for="category_amount"><span class="plan-month-label">How much a month</span><span class="plan-bill-label">How much is the bill</span></label>
       <%= f.text_field :amount, value: category.amount_cents.to_i.positive? ? category.amount : nil, inputmode: "decimal", placeholder: "$0" %>
     </div>
     <div class="form-field plan-percent">
@@ -22,6 +25,33 @@
       <%= f.text_field :percent, value: category.percent_bps.to_i.positive? ? number_with_precision(category.percent, precision: 2, strip_insignificant_zeros: true) : nil,
                                  inputmode: "decimal", placeholder: "10%" %>
     </div>
+    <div class="plan-bill">
+      <div class="form-field">
+        <%= f.label :every_months, "How often" %>
+        <%= f.select :every_months, Category::BILL_EVERY.invert, { prompt: ("Choose one" unless category.every_months) } %>
+      </div>
+      <div class="form-field">
+        <%= f.label :due_month, "Next due" %>
+        <%= f.select :due_month, (0..12).map { |ahead| month = this_month >> ahead; [ month.strftime("%B %Y"), month_param(month) ] },
+                     { selected: (category.next_due(this_month).strftime("%Y-%m") if category.due_on && category.every_months),
+                       prompt: ("Choose a month" unless category.due_on && category.every_months) } %>
+      </div>
+      <% if saved_bill %>
+        <% line = current_budget.plan.lines.find { _1.category.id == category.id } %>
+        <p class="form-hint">Set aside so far: <strong><%= money(line&.left_cents.to_i) %></strong>. Each month puts in what's still needed, spread over the months until it's due.</p>
+      <% else %>
+        <div class="form-field">
+          <%= f.label :set_aside, "Already set aside" %>
+          <%= f.text_field :set_aside, inputmode: "decimal", placeholder: "$0" %>
+          <p class="form-hint">Money already saved toward it, if any. Each month puts in what's still needed, spread over the months until it's due.</p>
+        </div>
+      <% end %>
+    </div>
+    <label class="inline-check choice plan-carry">
+      <%= f.check_box :carry_over %>
+      <span><strong>Carry over what's left</strong>
+        <small>What isn't spent stays for next month; spending more comes out of next month.</small></span>
+    </label>
     <label class="inline-check choice">
       <%= f.check_box :essential %>
       <span><strong>Must pay</strong>

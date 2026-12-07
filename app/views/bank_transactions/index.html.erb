@@ -22,11 +22,13 @@
 <% if @category %>
   <div class="category-summary">
     <% if @line %>
+      <% carries = @category.bill? || @line.carried? %>
       <p>
-        <strong><%= money(@line.spent_cents) %></strong> spent of <%= money(@line.planned_cents) %> planned ·
-        <span class="<%= 'is-negative' if @line.over? %>"><%= @line.over? ? "#{money(-@line.left_cents)} over" : "#{money(@line.left_cents)} left" %></span>
+        <strong><%= money(@line.spent_cents) %></strong> spent of <%= money(@line.available_cents) %><%= " planned" unless carries %> ·
+        <span class="<%= 'is-negative' if @line.over? %>"><%= left_text(@line) %></span>
+        <% if carries %><small><%= carried_text(@line, @month) %></small><% end %>
       </p>
-      <div class="checklist-progress" style="--progress: <%= @line.progress %>%"></div>
+      <div class="checklist-progress" style="--progress: <%= @category.bill? && !@line.over? ? @line.saved_progress : @line.progress %>%"></div>
     <% end %>
     <%= link_to icon_label(:x, "All activity"), bank_transactions_path(request.query_parameters.except("category")), class: "btn btn-quiet btn-small" %>
   </div>

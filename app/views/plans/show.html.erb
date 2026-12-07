@@ -57,7 +57,7 @@
   <section class="panel" aria-labelledby="must-title">
     <h2 id="must-title"><%= icon(:shield) %> 2. Must pay</h2>
     <p class="form-hint">The bills that aren't up for debate: rent, power, gas, internet, insurance.</p>
-    <%= render "plans/category_list", lines: @plan.must_pay, group: "must" %>
+    <%= render "plans/category_list", lines: @plan.must_pay, group: "must", month: @plan.month %>
     <div class="form-actions">
       <%= link_to icon_label(:plus, "Add a must-pay"), new_category_path(essential: 1), class: "btn" %>
       <span class="plan-total">After these: <strong class="<%= 'is-negative' if @plan.after_must_pay_cents.negative? %>"><%= money(@plan.after_must_pay_cents) %></strong> to plan</span>
@@ -68,7 +68,7 @@
   <section class="panel" aria-labelledby="percent-title">
     <h2 id="percent-title"><%= icon(:percent) %> 3. Percentages of income</h2>
     <p class="form-hint">Saving, giving, fun money: a share of whatever comes in.</p>
-    <%= render "plans/category_list", lines: @plan.percentages, group: "percent" %>
+    <%= render "plans/category_list", lines: @plan.percentages, group: "percent", month: @plan.month %>
     <div class="form-actions">
       <%= link_to icon_label(:plus, "Add a percentage"), new_category_path(percent: 1), class: "btn" %>
     </div>
@@ -78,7 +78,7 @@
   <section class="panel" aria-labelledby="else-title">
     <h2 id="else-title"><%= icon(:tag) %> 4. Everything else</h2>
     <p class="form-hint">Groceries, subscriptions, eating out: a set amount each month.</p>
-    <%= render "plans/category_list", lines: @plan.everything_else, group: "else" %>
+    <%= render "plans/category_list", lines: @plan.everything_else, group: "else", month: @plan.month %>
     <div class="form-actions">
       <%= link_to icon_label(:plus, "Add a category"), new_category_path, class: "btn" %>
     </div>
