@@ -714,6 +714,13 @@ input[type="radio"]:disabled { opacity: 0.5; cursor: not-allowed; }
   gap: 0.625rem;
   flex-wrap: wrap;
 }
+/* A quiet button after the main one ("Never mind") has no box to show its
+   padding, so when a narrow screen wraps it onto its own line it looked
+   indented. Pull it left by its padding and give the button before it the
+   same room back: on one row the spacing is unchanged, wrapped its words
+   line up with the card's edge. */
+.form-actions > * + .btn-quiet:not(.btn-small, .btn-icon) { margin-inline-start: -1.125rem; }
+.form-actions > :has(+ .btn-quiet:not(.btn-small, .btn-icon)) { margin-inline-end: 1.125rem; }
 
 .btn {
   display: inline-flex;
@@ -1339,6 +1346,9 @@ form + .spreadsheet-notes { margin-top: 1rem; }
 .panel + .panel { animation-delay: 60ms; }
 .panel > h2 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.0625rem; margin-bottom: 1rem; }
 .panel > h2 .icon { color: var(--accent); }
+/* A line under the heading (the Plan's steps) belongs to it, with room
+   before the cards rather than touching the first one. */
+.panel > h2 + .form-hint { margin: -0.5rem 0 1rem; }
 .panel .form-actions { margin-top: 1.25rem; }
 .panel .empty-hint { margin-top: 0; }
 
@@ -1640,10 +1650,22 @@ form[aria-busy="true"] .btn {
 
   .page-header .header-actions { width: 100%; }
   .page-header .header-actions .btn { flex: 1; }
-  .page-header .header-actions > .btn-quiet:only-child { flex: none; } /* a lone quiet link stays a link */
+  /* Quiet links beside a button take only their own width, so Activity's
+     "Add cash · Rules · Spreadsheet" share one row instead of leaving
+     Spreadsheet floating alone on a second. */
+  .page-header .header-actions:has(> .btn:not(.btn-quiet)) { gap: 0.375rem; }
+  .page-header .header-actions .btn-quiet { flex: none; padding-inline: 0.625rem; }
+  /* A lone quiet link ("Back to Activity") stays a link, its words in line
+     with the title above rather than indented by its padding. */
+  .page-header .header-actions > .btn-quiet:only-child,
+  .page-header .header-actions > form:only-child > .btn-quiet:only-child { margin-inline-start: -0.625rem; }
   .item-list { gap: 0.625rem; }
   .item-card { flex-wrap: wrap; padding: 0.75rem 0.75rem 0.75rem 1rem; }
-  .item-actions { width: 100%; justify-content: flex-start; }
+  /* A card's actions stay on the right while the words keep 7.5rem (a
+     person's "Leave"); only when they'd squeeze the words do they drop
+     to their own line (a bank account's "In the budget · Rename"). */
+  .item-card:has(> .item-actions) > .item-main { flex-basis: 7.5rem; }
+  .item-actions { justify-content: flex-start; }
 }
 
 /* ---------- Reduced motion ---------- */
@@ -1821,6 +1843,8 @@ form[aria-busy="true"] .btn {
 
 /* ---------- Month page ---------- */
 .month-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.5rem; }
+/* Its first link's chevron lines up with the month's name, not its padding. */
+.month-nav > .btn-quiet:first-child { margin-inline-start: -0.75rem; }
 
 .month-totals {
   display: grid;
@@ -1830,6 +1854,7 @@ form[aria-busy="true"] .btn {
 }
 .total {
   display: grid;
+  align-content: start; /* a shorter tile's figure stays under its label, in line with its neighbours' */
   gap: 0.125rem;
   padding: 0.875rem 1rem;
   background: var(--surface);
@@ -1953,7 +1978,13 @@ form[aria-busy="true"] .btn {
 /* ---------- Banks ---------- */
 .connection { margin-bottom: 1.25rem; }
 .connection > h2 { flex-wrap: wrap; }
-.connection .item-actions form { display: flex; align-items: center; }
+.connection .item-actions > form { display: flex; align-items: center; }
+/* An account's Rename menu floats over the card, under its right edge, and
+   above the next card (the card-link rule above had made it sit in the
+   card's flow, squeezing "Call it" and running off a phone's edge). */
+.connection .file-menu { position: static; }
+.connection .item-card .file-menu-form { display: grid; position: absolute; z-index: 20; top: calc(100% - 0.5rem); right: 0.75rem; }
+.connection .item-card:has(.file-menu[open]) { z-index: 2; }
 
 /* ---------- Assistant ---------- */
 .chat { display: grid; gap: 0.75rem; margin-bottom: 1rem; }
@@ -2324,6 +2355,7 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 .category-summary p { margin: 0; color: var(--text-muted); }
 .category-summary p strong { color: var(--text); font-variant-numeric: tabular-nums; }
 .category-summary .btn { justify-self: start; }
+.category-summary .btn-quiet { margin-inline-start: -0.75rem; } /* its × lines up with the words above */
 
 /* On a phone the whole category card opens its transactions (filing there
    happens in the sheet, so the cards aren't drop targets you tap). */
