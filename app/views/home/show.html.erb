@@ -24,8 +24,13 @@
   </div>
 <% end %>
 
-<% if current_budget.sync_error.present? %>
-  <p class="flash flash-alert" role="alert"><%= icon(:alert_circle) %> <%= current_budget.sync_error %> <%= link_to "See Banks", bank_accounts_path %></p>
+<%# Straight from the connections, so it goes the moment one is fixed. %>
+<% if (failing = @connections.select(&:failing?)).any? %>
+  <div class="flash flash-alert page-alert" role="alert">
+    <%= icon(:alert_circle) %>
+    <span><%= safe_join(failing.map { _1.last_error.presence || "Mercury turned #{_1.label}'s token down." }, " ") %></span>
+    <%= link_to "See Banks", bank_accounts_path %>
+  </div>
 <% end %>
 
 <%= render "shared/notifications_banner" %>

@@ -85,8 +85,7 @@ class BankRefresh
     yield budget
     imports = budget.mercury_connections.where.not(api_token: nil).map { |connection| MercuryImport.new(connection).run }
     failed = imports.reject(&:ok?)
-    budget.update_columns(synced_at: Time.current, sync_started_at: nil,
-                          sync_error: failed.map(&:error).join(" ").presence)
+    budget.update_columns(synced_at: Time.current, sync_started_at: nil)
     after_import(imports)
     Result.new(failed.empty? || failed.size < imports.size ? :done : :failed, next_automatic_at, imports)
   ensure

@@ -6,15 +6,16 @@
     <h1>Banks</h1>
     <p>The Mercury accounts <%= current_budget.name %> reads from. Add as many as you like: personal and business both work the same way.</p>
   </div>
-  <% if @connections.any? %>
-    <div class="header-actions refresh-status">
-      <%= button_to bank_refresh_path, class: "btn", disabled: @refresh.running? || !@refresh.early_available? do %>
-        <%= icon(:refresh) %> <%= @refresh.running? ? "Refreshing…" : "Refresh now" %>
-      <% end %>
-      <small><%= synced_text(current_budget) %>. <%= refresh_hint(@refresh) %></small>
-    </div>
-  <% end %>
 </div>
+
+<% if @connections.any? %>
+  <div class="refresh-bar">
+    <%= button_to bank_refresh_path, class: "btn", disabled: @refresh.running? || !@refresh.early_available? do %>
+      <%= icon(:refresh) %> <%= @refresh.running? ? "Refreshing…" : "Refresh now" %>
+    <% end %>
+    <small><%= synced_text(current_budget) %>. <%= refresh_hint(@refresh) %></small>
+  </div>
+<% end %>
 
 <% @connections.each do |connection| %>
   <section class="panel connection" id="<%= dom_id(connection) %>">

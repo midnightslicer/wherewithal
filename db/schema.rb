@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_000400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_161046) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -123,7 +123,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000400) do
     t.datetime "synced_at"
     t.datetime "sync_started_at"
     t.boolean "manual_refresh_available", default: true, null: false
-    t.string "sync_error"
     t.string "assistant_base_url"
     t.text "assistant_api_key"
     t.string "assistant_model"

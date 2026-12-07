@@ -17,6 +17,18 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select ".file-sheet .sheet-zone", 5 # the phone's sheet: income, transfer and the three categories
   end
 
+  test "a bank that stopped working is shown until it's reconnected, and no longer" do
+    connection = budgets(:smiths).mercury_connections.create!(name: "Personal", api_token: "abc", added_by: users(:member))
+    connection.record_failure!("Mercury didn't accept Personal's token.")
+    get root_path
+    assert_select ".page-alert", /didn't accept Personal's token/
+    assert_select ".page-alert a[href=?]", bank_accounts_path
+
+    connection.replace_token!("def")
+    get root_path
+    assert_select ".page-alert", 0
+  end
+
   test "the tray stays light: no form per card, and one copy of the grip's drawing" do
     get root_path
     kroger = bank_transactions(:kroger)
