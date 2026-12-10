@@ -3,7 +3,8 @@
 # lambdas, read each time.
 HearthAuth.configure do |config|
   config.app_name = -> { AppSettings.app_name }
-  config.email_enabled = -> { AppSettings.smtp_configured? }
+  # In development, letter_opener opens sent mail in the browser, no SMTP needed.
+  config.email_enabled = -> { AppSettings.smtp_configured? || Rails.env.development? }
   config.url_options = -> { AppSettings.url_options }
   config.account_parent_controller = "Account::BaseController"
   config.account_template = "account/profiles/show"
