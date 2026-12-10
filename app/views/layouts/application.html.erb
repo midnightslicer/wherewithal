@@ -35,7 +35,8 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
     <%# Includes all stylesheet files in app/assets/stylesheets %>
-    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+    <%# Hearth Auth's sign-in, passkey and two-step styles come from the gem. %>
+    <%= stylesheet_link_tag :app, "hearth_auth", "data-turbo-track": "reload" %>
     <%# Their profile colour, as accent and tint tokens (after the stylesheet, so it wins). %>
     <%= theme_tokens_tag %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>

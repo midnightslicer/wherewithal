@@ -1189,43 +1189,10 @@ a.nav-brand { color: var(--text); text-decoration: none; }
 .section-title { margin-top: 2.5rem; display: flex; align-items: center; gap: 0.5rem; }
 .section-title .icon { color: var(--status-completed); }
 
-/* ---------- Passkeys & sign-in ---------- */
-.passkey-signin { display: grid; gap: 0.75rem; }
-.passkey-signin:has(.btn:not([hidden])) {
-  margin-bottom: 1.25rem;
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid var(--border);
-}
-.passkey-choice { margin-bottom: 1.125rem; }
-.passkey-hint {
-  background: var(--accent-soft);
-  border-radius: var(--radius);
-  padding: 0.75rem 1rem;
-  font-size: 0.9375rem;
-}
-.passkey-add { margin-top: 1rem; }
-
-/* "Email me a sign-in link", under the password form (Hearth Auth). */
-.email-signin { display: grid; gap: 0.75rem; margin-top: 1.25rem; }
-.email-signin small { text-align: center; }
-.or-divider {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--text-muted);
-}
-.or-divider::before,
-.or-divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
-
-.code-input {
-  font-family: var(--font-mono);
-  font-size: 1.25rem;
-  letter-spacing: 0.15em;
-  max-width: 16rem;
-}
-
+/* ---------- Sign-in ----------
+ * Sign-in, passkey and two-step styles are in Hearth Auth's own
+ * stylesheet (hearth_auth.css, shipped in the gem).
+ */
 .help-details { margin-top: 1rem; font-size: 0.9375rem; }
 .help-details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .help-details[open] summary { margin-bottom: 0.5rem; }
@@ -1288,26 +1255,6 @@ form + .spreadsheet-notes { margin-top: 1rem; }
 .copy-field { display: flex; gap: 0.5rem; align-items: stretch; flex-wrap: wrap; }
 .copy-field input { flex: 1 1 16rem; font-family: var(--font-mono); font-size: 0.875rem; }
 .copy-field + .form-actions { margin-top: 1rem; }
-
-/* ---------- Two-step verification ---------- */
-.setup-steps { margin: 0; padding-left: 1.25rem; display: grid; gap: 1.5rem; }
-.setup-steps > li > strong { display: block; margin-bottom: 0.25rem; }
-.setup-steps > li > small { display: block; margin-bottom: 0.75rem; }
-.qr-frame { width: min(240px, 100%); }
-.qr-code { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); }
-.qr-code .qr-light { fill: var(--qr-light); }
-.qr-code .qr-dark { fill: var(--qr-dark); }
-.secret-key { font-size: 1rem; letter-spacing: 0.08em; word-break: break-all; }
-
-.recovery-codes {
-  list-style: none;
-  margin: 0 0 1.25rem;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: 0.5rem;
-}
-.recovery-codes code { display: block; text-align: center; font-size: 1rem; padding: 0.5rem; }
 
 /* ---------- Pages & profiles ----------
  * Every card says what's true now and puts the next action one tap away.
