@@ -6,7 +6,6 @@ module Account
 
     def load_account_page
       @user = current_user
-      @passkeys = current_user.passkeys.order(:created_at).to_a
     end
   end
 end

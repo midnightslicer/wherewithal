@@ -65,7 +65,7 @@ class BackupTest < ActionDispatch::IntegrationTest
     ActiveStorage::Blob.service.delete(blob_key)
     wipe!
 
-    post setup_unlock_path, params: { code: AppSettings.setup_code }
+    post setup_unlock_path, params: { code: HearthAuth::SetupCode.code }
     post setup_restore_path, params: { backup: Rack::Test::UploadedFile.new(zip_path, "application/zip") }
     assert_redirected_to new_user_session_path
     assert_match(/Restored 3 people in 2 budgets/, flash[:notice])
@@ -132,7 +132,7 @@ class BackupTest < ActionDispatch::IntegrationTest
     post setup_restore_path, params: { backup: Rack::Test::UploadedFile.new(zip_path("junk.zip"), "application/zip") }
     assert_response :forbidden
 
-    post setup_unlock_path, params: { code: AppSettings.setup_code }
+    post setup_unlock_path, params: { code: HearthAuth::SetupCode.code }
     get setup_path
     assert_select "form[action='#{setup_restore_path}'] input[type=file][name=backup]"
 

@@ -59,22 +59,4 @@ module AppSettings
   def value(key)
     Setting.get(key).presence || ENV[key.upcase].presence
   end
-
-  # Four groups of four from an HMAC of the secret key base: stable across
-  # restarts, different on every install, and only useful until the first
-  # account exists. Printed to the server log at boot (see
-  # config/initializers/setup_code.rb) and by `bin/rails setup:code`.
-  def setup_code
-    digest = OpenSSL::HMAC.digest("SHA256", Rails.application.secret_key_base, "wherewithal setup code")
-    Totp.base32_encode(digest)[0, 16].downcase.scan(/.{4}/).join("-")
-  end
-
-  def setup_code_required?
-    !Rails.env.development?
-  end
-
-  def valid_setup_code?(code)
-    normalized = code.to_s.downcase.gsub(/[^a-z2-7]/, "")
-    ActiveSupport::SecurityUtils.secure_compare(normalized, setup_code.delete("-"))
-  end
 end

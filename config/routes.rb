@@ -6,27 +6,11 @@ Rails.application.routes.draw do
   get "manifest.webmanifest", to: "pwa#manifest",       as: :pwa_manifest,       format: false
   get "service-worker.js",    to: "pwa#service_worker", as: :pwa_service_worker, format: false
 
-  # First-run setup (also the target of the first-run gate)
-  get  "setup",                 to: "setup#show",            as: :setup
-  post "setup",                 to: "setup#create"
-  post "setup/unlock",          to: "setup#unlock",          as: :setup_unlock
-  post "setup/passkey_options", to: "setup#passkey_options", as: :setup_passkey_options
-  post "setup/restore",         to: "setup#restore",         as: :setup_restore
-
-  # Sign-in: Devise password flow (no public sign-up), then an optional
-  # authenticator-code step; or a passkey.
-  devise_for :users, skip: :registrations,
-                     controllers: { sessions: "users/sessions", passwords: "users/passwords" }
-  get  "users/two_factor",        to: "users/two_factor#show",            as: :user_two_factor
-  post "users/two_factor",        to: "users/two_factor#create"
-  post "users/passkey/options",   to: "users/passkey_sessions#options",   as: :user_passkey_options
-  post "users/passkey",           to: "users/passkey_sessions#create",    as: :user_passkey_session
-
-  # Public invitation join flow
-  get  "invitations/:token",                 to: "invitations#show",            as: :invitation
-  post "invitations/:token/join",            to: "invitations#join",            as: :join_invitation
-  post "invitations/:token/accept",          to: "invitations#accept",          as: :accept_invitation
-  post "invitations/:token/passkey_options", to: "invitations#passkey_options", as: :invitation_passkey_options
+  # Sign-in (password, passkey, email link, two-step), first-run setup,
+  # invitation links and the account's security actions: Hearth Auth.
+  # SetupController and InvitationsController add the budget to them.
+  hearth_auth_routes controllers: { setup: "setup", invitations: "invitations" }
+  post "setup/restore", to: "setup#restore", as: :setup_restore
 
   # The month: what's planned, what's spent, and the tray of transactions
   # to sort (dragged onto a category: FilingsController).
@@ -92,21 +76,16 @@ Rails.application.routes.draw do
                                            constraints: { token: /[A-Za-z0-9_\-=]+/ }
   post "notifications/unsubscribe/:token", to: "notification_unsubscribes#create", constraints: { token: /[A-Za-z0-9_\-=]+/ }
 
-  # Everyone's own account: profile, password, passkeys, two-step verification
+  # Everyone's own account: profile, email, notifications. Password,
+  # passkeys and two-step verification come from hearth_auth_routes.
   namespace :account do
     root to: "profiles#show"
     resource :profile, only: :update
-    resource :password, only: :update
     resource :email, only: :update
     # "What's new" closed: don't show it again until the next version.
     resource :changelog, only: [] do
       post :seen
     end
-    resources :passkeys, only: [ :create, :update, :destroy ] do
-      post :options, on: :collection
-    end
-    resource :two_factor, only: [ :new, :create, :destroy ], controller: "two_factor"
-    resource :recovery_codes, only: :create
     # How you hear about updates: devices, and push/email per kind of update.
     resource :notifications, only: [ :show, :update ] do
       post :pause

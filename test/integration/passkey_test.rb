@@ -69,7 +69,7 @@ class PasskeyTest < ActionDispatch::IntegrationTest
 
     post user_passkey_options_path, as: :json
     stale = authenticator.get(challenge: response.parsed_body["challenge"])
-    authenticator.user_handle = WebAuthn::Base64Url.decode(@member.reload.webauthn_id)
+    authenticator.user_handle = HearthAuth::WebAuthn::Base64Url.decode(@member.reload.webauthn_id)
     post user_passkey_session_path, params: { credential: stale }, as: :json
     assert_response :success
 
@@ -85,7 +85,7 @@ class PasskeyTest < ActionDispatch::IntegrationTest
 
     impostor = new_authenticator
     impostor.instance_variable_set(:@credential_id, authenticator.credential_id)
-    impostor.user_handle = WebAuthn::Base64Url.decode(@member.reload.webauthn_id)
+    impostor.user_handle = HearthAuth::WebAuthn::Base64Url.decode(@member.reload.webauthn_id)
     post user_passkey_options_path, as: :json
     post user_passkey_session_path, params: { credential: impostor.get(challenge: response.parsed_body["challenge"]) }, as: :json
     assert_response :unprocessable_content

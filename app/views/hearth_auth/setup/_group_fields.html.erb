@@ -1,0 +1,6 @@
+<%# The budget the first account starts (SetupController#after_first_account). %>
+<div class="form-field">
+  <%= label_tag :budget_name, "Budget name" %>
+  <%= text_field_tag :budget_name, params[:budget_name], placeholder: "e.g. The Smiths", required: true, maxlength: 80, autofocus: true %>
+  <small>Everyone on it shares its bank accounts and plan. You can rename it later.</small>
+</div>

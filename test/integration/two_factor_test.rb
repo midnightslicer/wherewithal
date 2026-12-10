@@ -11,10 +11,10 @@ class TwoFactorTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".qr-code"
     secret = css_select(".secret-key").first.text.delete(" ")
-    post account_two_factor_path, params: { code: Totp.code_at(secret, Totp.time_step) }
+    post account_two_factor_path, params: { code: HearthAuth::Totp.code_at(secret, HearthAuth::Totp.time_step) }
     assert_response :success
     codes = css_select(".recovery-codes code").map(&:text)
-    assert_equal User::RECOVERY_CODE_COUNT, codes.size
+    assert_equal HearthAuth.config.recovery_code_count, codes.size
     delete destroy_user_session_path
     [ secret, codes ]
   end
@@ -42,7 +42,7 @@ class TwoFactorTest < ActionDispatch::IntegrationTest
     post user_two_factor_path, params: { code: "000000" }
     assert_response :unprocessable_content
 
-    post user_two_factor_path, params: { code: Totp.code_at(secret, Totp.time_step + 1) }
+    post user_two_factor_path, params: { code: HearthAuth::Totp.code_at(secret, HearthAuth::Totp.time_step + 1) }
     assert_redirected_to root_path # back to the page asked for before signing in
     get root_path
     assert_response :success
@@ -50,7 +50,7 @@ class TwoFactorTest < ActionDispatch::IntegrationTest
 
   test "a code can't be used twice" do
     secret, = enable_two_factor
-    code = Totp.code_at(secret, Totp.time_step + 1)
+    code = HearthAuth::Totp.code_at(secret, HearthAuth::Totp.time_step + 1)
     password_step
     post user_two_factor_path, params: { code: code }
     delete destroy_user_session_path
@@ -65,7 +65,7 @@ class TwoFactorTest < ActionDispatch::IntegrationTest
     password_step
     post user_two_factor_path, params: { code: codes.first.upcase }
     assert_redirected_to root_path
-    assert_equal User::RECOVERY_CODE_COUNT - 1, @member.reload.recovery_codes_remaining
+    assert_equal HearthAuth.config.recovery_code_count - 1, @member.reload.recovery_codes_remaining
     delete destroy_user_session_path
 
     password_step
@@ -92,7 +92,7 @@ class TwoFactorTest < ActionDispatch::IntegrationTest
     sign_in @member
     delete account_two_factor_path, params: { code: "000000" }
     assert @member.reload.two_factor_enabled?
-    delete account_two_factor_path, params: { code: Totp.code_at(secret, Totp.time_step + 1) }
+    delete account_two_factor_path, params: { code: HearthAuth::Totp.code_at(secret, HearthAuth::Totp.time_step + 1) }
     assert_not @member.reload.two_factor_enabled?
   end
 

@@ -1,0 +1,10 @@
+<p class="page-intro">
+  <% if invitation.own_budget? %>
+    <%= invitation.invited_by&.full_name || "Your admin" %> invited you to <%= app_name %> to keep a budget of your
+    own: plan your month, connect your Mercury accounts and sort what you spend. Only you, and anyone you invite onto it, see it.
+  <% else %>
+    <%= invitation.invited_by&.full_name || "Someone" %> invited you to share their budget: the same bank accounts,
+    the same plan, and you both sort what comes in.
+  <% end %>
+  Create your account below; it takes a few seconds.
+</p>

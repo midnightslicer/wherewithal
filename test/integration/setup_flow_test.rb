@@ -9,7 +9,7 @@ class SetupFlowTest < ActionDispatch::IntegrationTest
   end
 
   def unlock
-    post setup_unlock_path, params: { code: AppSettings.setup_code }
+    post setup_unlock_path, params: { code: HearthAuth::SetupCode.code }
     assert_redirected_to setup_path
   end
 
@@ -41,7 +41,7 @@ class SetupFlowTest < ActionDispatch::IntegrationTest
   end
 
   test "the code works in the link, and in any case or spacing" do
-    get setup_path(code: AppSettings.setup_code.upcase.tr("-", " "))
+    get setup_path(code: HearthAuth::SetupCode.code.upcase.tr("-", " "))
     assert_redirected_to setup_path
     follow_redirect!
     assert_select "input[name='user[email]']"

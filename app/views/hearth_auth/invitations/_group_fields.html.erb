@@ -1,0 +1,8 @@
+<%# An invitation without a budget starts one: its name (InvitationsController#join_group). %>
+<% if invitation.own_budget? %>
+  <div class="form-field">
+    <%= label_tag :budget_name, "Name your budget" %>
+    <%= text_field_tag :budget_name, params[:budget_name], placeholder: "e.g. The Smiths", required: true, maxlength: 80 %>
+    <small>You can invite your family onto it once you're in.</small>
+  </div>
+<% end %>

@@ -2,7 +2,7 @@
   "name": "wherewithal",
   "private": true,
   "scripts": {
-    "build": "esbuild app/javascript/*.* --bundle --minify --sourcemap --format=esm --outdir=app/assets/builds --public-path=/assets"
+    "build": "NODE_PATH=\"$(bundle info --path hearth_auth)/app/javascript:$PWD/node_modules\" esbuild app/javascript/*.* --bundle --minify --sourcemap --format=esm --outdir=app/assets/builds --public-path=/assets"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
