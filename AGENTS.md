@@ -21,8 +21,10 @@ in cents, the simplest sign-in and setup). Port from them rather than
 reinventing, and rename their nouns to fit.
 
 Stack: Rails 8.1, SQLite, propshaft (raw CSS, no framework), esbuild via
-jsbundling (`npm run build`), Turbo + Stimulus, Devise + hand-rolled
-WebAuthn/TOTP/Web Push in `lib/`, Solid Queue/Cache/Cable, Puma behind
+jsbundling (`npm run build`), Turbo + Stimulus, the
+[Hearth Auth](https://github.com/midnightslicer/hearth-auth) gem for
+sign-in (Devise, passkeys, TOTP, setup, invitations), hand-rolled Web Push
+in `lib/`, Solid Queue/Cache/Cable, Puma behind
 Thruster, Docker + Kamal. Ruby and Node versions are pinned in
 `.ruby-version` and `.node-version` (mise).
 
@@ -175,13 +177,22 @@ copy of the app.
   `tabular-nums`. Form input like "$1,249.50" is parsed; unreadable input
   is an error, never $0 (as Wishlists' `Wish#price`).
 - **Accounts by invitation only** (Devise `:registerable` off). First run is
-  `/setup` behind a setup code. Passkeys first, passwords, optional TOTP
-  with recovery codes. Never sign anyone in before the two-step check.
+  `/setup` behind a setup code. Sign in with a passkey, an emailed link or
+  a password; optional TOTP with recovery codes. Never sign anyone in
+  before the two-step check: a new `before_action` that calls
+  `current_user` goes in `config.skip_before_password_sign_in`.
+- **Sign-in lives in Hearth Auth.** Change it there, not here. This app
+  keeps `SetupController` and `InvitationsController` (subclasses of the
+  gem's: making the first budget, joining one, restoring a backup), its
+  parts of the gem's pages in `app/views/hearth_auth/`, and
+  `config/initializers/hearth_auth.rb` and
+  `config/locales/hearth_auth.en.yml`.
 - **Scope everything** to the current budget; other budgets' things are
   404s, never 403s. Never interpolate user text into HTML strings.
 - **Private**: `noindex`, `robots.txt` disallows all,
   `referrer same-origin`, outbound links `rel=noreferrer`. Email only for
-  invitations, resets, notifications someone chose, and tests.
+  invitations, sign-in links, resets, notifications someone chose, and
+  tests. Sign-in links and resets only go to addresses with an account.
 - **Phone first**: 44px tap targets, tab bar under 720px, safe-area insets,
   inputs at least 1rem on phones.
 - No CSS framework, web fonts, icon fonts or third-party scripts. No bank
@@ -209,8 +220,9 @@ copy of the app.
   categories on the Plan page.
 - `app/helpers/`: `IconsHelper`, `ThemeHelper`, `ApplicationHelper`,
   `BudgetHelper` (refresh wording, plan text, filing choices).
-- `lib/`: dependency-free security and push code, tested in `test/lib`.
-  There are no auth or push gems beyond Devise; keep it that way.
+- `lib/`: dependency-free Web Push code, tested in `test/lib`. There are no
+  push gems, and no auth gems beyond Hearth Auth (and its Devise); keep it
+  that way.
 - `lib/tasks/demo.rake`: `bin/rails demo:load` fills a development
   database with a demo budget (no Mercury needed).
 
