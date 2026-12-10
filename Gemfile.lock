@@ -1,5 +1,7 @@
-PATH
-  remote: ../hearth-auth
+GIT
+  remote: https://github.com/midnightslicer/hearth-auth.git
+  revision: 140937bd26f0d74b7a6075da5ea4712803e2a4e1
+  tag: v0.3.0
   specs:
     hearth_auth (0.3.0)
       devise (>= 4.9)
