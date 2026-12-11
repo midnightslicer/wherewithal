@@ -39,7 +39,7 @@ Needs the Ruby in `.ruby-version` and the Node in `.node-version`.
 
 ```sh
 bin/setup                 # gems, npm packages, database, then bin/dev
-bin/dev                   # JS watcher + rails server on http://localhost:3000
+bin/dev                   # JS watcher + rails server on http://localhost:3300
 bin/rails demo:load       # a demo budget: demo@example.com / demo-password-123
 bin/rails test
 bin/ci                    # rubocop, audits, brakeman, tests, seeds

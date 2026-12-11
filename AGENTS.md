@@ -230,10 +230,16 @@ copy of the app.
 
 ```sh
 bin/setup                   # gems, npm, database, then bin/dev
-bin/dev                     # esbuild --watch + rails server on :3000
+bin/dev                     # esbuild --watch + rails server on :3300
 bin/rails demo:load         # a demo budget: demo@example.com / demo-password-123
 bin/rails profile           # time, queries, N+1s and page weight of every page
 ```
+
+**The dev server always runs on http://localhost:3300** (`bin/dev`'s
+default; don't pass another `PORT`). The development database's
+`app_url` setting (Admin > Settings) is `http://localhost:3300` to match,
+since push and links are built from it; if it drifts, set it back with
+`bin/rails runner 'Setting.set("app_url", "http://localhost:3300")'`.
 
 `bin/rails profile` (`lib/tasks/profile.rake`) builds a big throwaway
 budget (a year of history, a full tray), requests each page in-process,
