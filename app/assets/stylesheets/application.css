@@ -73,7 +73,12 @@
   --radius-pill: 999px;
 
   --tap: 44px;
-  --shell: 1040px;
+  /* The one column every page uses: cards, lists and tables all fill it,
+     so their edges line up. Wide, to use a desktop screen. */
+  --shell: 1440px;
+  /* The narrowest a person, pet or place card gets: one size for every
+     card grid, so cards line up from section to section. */
+  --card-min: 280px;
   --gutter: clamp(1rem, 4vw, 2rem);
   /* The gutter, widened to clear a notch or rounded corner where the
      installed app draws edge to edge (viewport-fit=cover, landscape). */
@@ -237,7 +242,7 @@ blockquote {
 }
 
 .nav-inner {
-  max-width: var(--shell-nav, var(--shell));
+  max-width: var(--shell);
   margin: 0 auto;
   padding: 0.5rem var(--gutter-end) 0.5rem var(--gutter-start);
   display: flex;
@@ -549,8 +554,10 @@ blockquote {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
   padding: var(--card-pad);
-  max-width: 520px;
 }
+/* Signed out (sign-in, setup, invitations: no tab bar after <main>), a
+   form is the whole page: compact, not the width of the screen. */
+.container:not(:has(~ .tab-bar)) .form-card { max-width: 520px; }
 
 .form-field { margin-bottom: 1.125rem; display: block; border: 0; padding: 0; }
 .form-field:last-of-type { margin-bottom: 0; }
@@ -816,7 +823,6 @@ input[type="radio"]:disabled { opacity: 0.5; cursor: not-allowed; }
   border-radius: var(--radius);
   padding: 1rem 1.25rem;
   margin-bottom: 1.25rem;
-  max-width: 520px;
 }
 #error_explanation h2 { font-size: 0.9375rem; color: var(--danger-fg); margin-bottom: 0.375rem; }
 #error_explanation ul { margin: 0; padding-left: 1.125rem; color: var(--danger-fg); }
@@ -877,7 +883,7 @@ tbody tr:hover { background: var(--surface-sunken); }
 /* ---------- Dashboard ---------- */
 .dashboard-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr));
   gap: 1rem;
   align-items: start;
 }
@@ -1224,7 +1230,6 @@ form + .spreadsheet-notes { margin-top: 1rem; }
 .inline-check > input { margin-right: 0; margin-top: 0.1rem; } /* the gap spaces it; level with the first line when the label wraps */
 
 /* ---------- Account & admin pages ---------- */
-.account-page { max-width: 40rem; }
 .account-section { margin-bottom: 2.75rem; }
 .account-section > h2 { margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
 .account-section > h2 .icon { color: var(--accent); }
@@ -1421,7 +1426,6 @@ a.person-card-link:hover { text-decoration: none; }
    form above it, heading, then a sentence, then the button. */
 .danger-zone {
   margin-top: 1.5rem;
-  max-width: 520px;
   display: grid;
   justify-items: start;
   gap: 0.625rem;
@@ -1602,8 +1606,7 @@ form[aria-busy="true"] .btn {
 
   /* A phone has no width to spare for boxes in boxes: a slimmer card, and
      the fieldsets in it lose their own box (the legend still heads them). */
-  .form-card { max-width: none; --card-pad: 1rem; }
-  .danger-zone { max-width: none; }
+  .form-card { --card-pad: 1rem; }
   .form-card fieldset.form-field { border: 0; border-radius: 0; padding: 0; background: none; }
   .form-card fieldset.form-field > legend { padding: 0; margin-bottom: 0.5rem; }
 
@@ -2117,10 +2120,10 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 .item-card .card-link:hover { text-decoration: none; }
 .envelopes .month-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 0.25rem; }
 /* One transaction: header, details and filing in one column of one width. */
-.transaction-detail { display: grid; gap: 1rem; max-width: 40rem; }
+.transaction-detail { display: grid; gap: 1rem; }
 .transaction-detail > .page-header { margin-bottom: 0.5rem; align-items: flex-start; }
 .transaction-detail .form-card > .form-hint { margin-top: 1rem; }
-.transaction-detail > .form-card { max-width: none; margin: 0; }
+.transaction-detail > .form-card { margin: 0; }
 .transaction-detail > .panel { margin: 0; }
 
 /* ---------- Are you sure? (layouts/_confirm, lib/confirm.js) ---------- */
@@ -2149,18 +2152,15 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 @media (prefers-reduced-motion: reduce) { .confirm-dialog[open] { animation: none; } }
 
 /* ---------- Wide pages (body.is-wide: the Month page) ----------
- * Working pages use a big screen: the shell grows, the tray keeps a
- * readable width, and the envelopes spread into as many columns as fit.
- * The nav is that wide on every page, so it doesn't jump between them.
+ * On a big screen the Month page sets the tray beside the envelopes: the
+ * tray keeps a readable width, and the envelopes spread into as many
+ * columns as fit. Same --shell as every page, so the edges line up.
  */
 .plain-zones { display: grid; gap: 0.75rem; }
 @media (min-width: 1200px) {
-  :root { --shell-nav: min(1680px, 100vw); }
-  .is-wide { --shell: min(1680px, 100vw); }
   .is-wide .month-board { grid-template-columns: minmax(22rem, 28rem) minmax(0, 1fr); gap: 2rem; }
   .is-wide .plain-zones { grid-template-columns: 1fr 1fr; }
   .is-wide .envelope-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-  .is-wide .invite-banner { max-width: none; }
 }
 
 /* ---------- Income that varies ---------- */

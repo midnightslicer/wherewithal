@@ -6,7 +6,7 @@
 #
 # A release: bump CURRENT and add its entry at the top of the changelog.
 module AppVersion
-  CURRENT = "1.0".freeze
+  CURRENT = "1.1".freeze
 
   def self.changelog
     @changelog ||= YAML.load_file(Rails.root.join("config/changelog.yml"), permitted_classes: [ Date ])

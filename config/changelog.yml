@@ -1,6 +1,9 @@
 # What's new, newest first: what people read in the "What's new" popup and
 # from the version number on the account page (AppVersion). Plain words,
 # one change per line, the way the family would say it. date is optional.
+- version: "1.1"
+  changes:
+    - "Pages use more of a big screen, and everything on a page lines up to the same width."
 - version: "1.0"
   date: 2026-12-04
   changes:
