@@ -42,6 +42,7 @@ module Wherewithal
     # Storage's analysis and previews rather than log a failure per upload.
     config.active_storage.analyzers = []
     config.active_storage.previewers = []
+    config.active_storage.variant_processor = :disabled
 
     # Configuration for the application, engines, and railties goes here.
     #
