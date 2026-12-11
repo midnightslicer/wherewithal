@@ -76,12 +76,11 @@ Rails.application.routes.draw do
                                            constraints: { token: /[A-Za-z0-9_\-=]+/ }
   post "notifications/unsubscribe/:token", to: "notification_unsubscribes#create", constraints: { token: /[A-Za-z0-9_\-=]+/ }
 
-  # Everyone's own account: profile, email, notifications. Password,
+  # Everyone's own account: profile and notifications. Email, password,
   # passkeys and two-step verification come from hearth_auth_routes.
   namespace :account do
     root to: "profiles#show"
     resource :profile, only: :update
-    resource :email, only: :update
     # "What's new" closed: don't show it again until the next version.
     resource :changelog, only: [] do
       post :seen

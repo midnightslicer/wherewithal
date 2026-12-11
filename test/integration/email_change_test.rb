@@ -1,21 +1,23 @@
 require "test_helper"
 
+# Changing email comes from Hearth Auth (its own tests cover the details);
+# these check it's wired into Wherewithal's account page and settings.
 class EmailChangeTest < ActionDispatch::IntegrationTest
   setup do
     @member = users(:member)
     sign_in @member
   end
 
-  test "change your email with your password" do
+  test "without SMTP, the email changes straight away, with the password" do
     get account_root_path
-    assert_select "form[action='#{account_email_path}'] input[name='user[email]'][value='member@example.com']"
+    assert_select "#email form[action='#{account_email_path}'] input[name='email_change[email]']"
 
-    patch account_email_path, params: { user: { email: "new@example.com", current_password: "wrong" } }
+    patch account_email_path, params: { email_change: { email: "new@example.com", current_password: "wrong" } }
     assert_response :unprocessable_content
-    assert_select ".flash-alert", text: /Current password is incorrect/
+    assert_select "#email .flash-alert", text: /Current password is incorrect/
     assert_equal "member@example.com", @member.reload.email
 
-    patch account_email_path, params: { user: { email: "new@example.com", current_password: "password" } }
+    patch account_email_path, params: { email_change: { email: "new@example.com", current_password: "password" } }
     assert_redirected_to account_root_path
     assert_equal "new@example.com", @member.reload.email
 
@@ -25,16 +27,26 @@ class EmailChangeTest < ActionDispatch::IntegrationTest
   end
 
   test "an email someone else has is refused" do
-    patch account_email_path, params: { user: { email: users(:admin).email, current_password: "password" } }
+    patch account_email_path, params: { email_change: { email: users(:admin).email, current_password: "password" } }
     assert_response :unprocessable_content
     assert_equal "member@example.com", @member.reload.email
   end
 
-  test "the old address hears about it when email is set up" do
+  test "with SMTP, the new address confirms it, and the old one hears about it" do
     Setting.set("smtp_host", "smtp.example.com")
+    patch account_email_path, params: { email_change: { email: "new@example.com", current_password: "password" } }
+    assert_redirected_to account_root_path
+    assert_equal "member@example.com", @member.reload.email
+
+    perform_enqueued_jobs
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal [ "new@example.com" ], mail.to
+    token = Rack::Utils.parse_query(URI(mail.text_part.body.to_s[%r{http://\S+/users/email_change\?token=\S+}]).query)["token"]
+
     assert_enqueued_emails 1 do
-      patch account_email_path, params: { user: { email: "new@example.com", current_password: "password" } }
+      post user_email_change_path, params: { token: token }
     end
+    assert_equal "new@example.com", @member.reload.email
   ensure
     Setting.set("smtp_host", nil)
   end
