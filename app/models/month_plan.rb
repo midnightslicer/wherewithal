@@ -1,6 +1,6 @@
 # One month of a budget: what the plan says (income, and each category's
 # share of it) next to what actually happened (transactions filed in that
-# month). Loads everything in a few queries; the pages and the assistant
+# month). Loads everything in a few queries; the pages and the API
 # both read it.
 #
 # The month's income is the usual figure from the income sources, unless

@@ -96,9 +96,5 @@ class BankRefresh
     fresh = imports.flat_map(&:new_transactions)
     BudgetAlerts.new(budget).after_import(fresh, failures: imports.reject(&:ok?))
     budget.broadcast_refresh
-    # Let the assistant have a go at what the rules didn't file.
-    if budget.assistant_sorts_new? && Assistant.available_for?(budget) && fresh.any? { !_1.reload.sorted? }
-      AssistantSortJob.perform_later(budget.id)
-    end
   end
 end

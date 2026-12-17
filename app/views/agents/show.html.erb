@@ -1,0 +1,105 @@
+<% content_for :title, "Agents" %>
+
+<div class="page-header">
+  <div>
+    <h1>Agents</h1>
+    <p>
+      Use your own AI agent to look after <%= current_budget.name %>: ask how the month is going, sort the tray, change the plan.
+      <%= app_name %> doesn't run an AI itself. Make a key for your agent here, and it learns the rest by itself.
+    </p>
+  </div>
+</div>
+
+<% if @new_token %>
+  <% agent = @new_key&.name || "your agent" %>
+  <section class="panel" id="new-key" aria-labelledby="new-key-title">
+    <h2 id="new-key-title"><%= icon(:key) %> Give this to <%= agent %></h2>
+    <p>Paste it to <%= agent %> as it is: it has the key and where to find <%= current_budget.name %>, and <%= agent %> sets itself up from there. Copy it now: the key won't be shown again.</p>
+    <div class="copy-field" data-controller="clipboard">
+      <textarea readonly rows="8" data-clipboard-target="source" aria-label="A message for <%= agent %>" spellcheck="false"><%= message_for_agent(@new_token) %></textarea>
+      <button type="button" class="btn btn-primary" data-action="clipboard#copy" data-clipboard-target="button">Copy</button>
+    </div>
+    <details class="help-details">
+      <summary>Just the key</summary>
+      <div class="copy-field" data-controller="clipboard">
+        <input type="text" readonly value="<%= @new_token %>" data-clipboard-target="source" aria-label="The key" autocomplete="off" spellcheck="false">
+        <button type="button" class="btn" data-action="clipboard#copy" data-clipboard-target="button">Copy</button>
+      </div>
+      <p>For an agent that has the skill installed already: give it the key as <code>WHEREWITHAL_API_KEY</code> (in its settings, or <code>export WHEREWITHAL_API_KEY=…</code> where it runs).</p>
+    </details>
+    <p class="form-hint">Anyone who has the key can <%= @new_key&.can_change? == false ? "read" : "read and change" %> <%= current_budget.name %> as <%= agent %>.</p>
+  </section>
+<% end %>
+
+<div class="profile-panels">
+  <section class="panel" aria-labelledby="make-title">
+    <h2 id="make-title"><%= icon(:key) %> Make a key for your agent</h2>
+    <p>One key for each agent, so you can turn one off without the others. It reaches only <%= current_budget.name %>.</p>
+    <%= form_with model: @key, url: api_keys_path do |f| %>
+      <div class="form-field">
+        <%= f.label :name, "What's your agent called?" %>
+        <%= f.text_field :name, required: true, maxlength: 40, placeholder: "Hermes", autocomplete: "off" %>
+        <small>
+          Use its name, the one you call it by: everyone on <%= current_budget.name %> sees it on what it does
+          (“Filed under Groceries by Hermes”, “Hermes added Haircuts to the plan”).
+        </small>
+      </div>
+      <label class="inline-check"><%= f.check_box :can_change %> Let it change the budget (filing, the plan, cash), not just read it</label>
+      <div class="form-actions">
+        <%= f.submit "Make a key", class: "btn btn-primary" %>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="panel" aria-labelledby="skill-title">
+    <h2 id="skill-title"><%= icon(:download) %> Or install the skill yourself</h2>
+    <p>
+      The skill is a short guide that teaches an agent how <%= current_budget.name %>'s plan works and every way it can read and
+      change it. Agents fetch it with their key, and keep it up to date by themselves. If yours can't, install it by hand.
+    </p>
+    <div class="form-actions">
+      <%= link_to icon_label(:download, "Download the skill"), agent_skill_path, class: "btn", data: { turbo: false }, download: "" %>
+    </div>
+    <details class="help-details">
+      <summary>Where does it go?</summary>
+      <ul>
+        <li><strong>Claude</strong> (the app or claude.ai): Settings, then Capabilities, then Skills: upload the zip as it is.</li>
+        <li><strong>Claude Code</strong>: unzip it into <code>~/.claude/skills/</code> (it makes a <code>wherewithal</code> folder there).</li>
+        <li><strong>Other agents</strong> that read skills (the open Agent Skills format): unzip it into their skills folder.</li>
+        <li><strong>Anything else</strong>: give it <code>SKILL.md</code> and <code>reference/api.md</code> to read. It's plain instructions and HTTP.</li>
+      </ul>
+      <p>Your agent has to be able to reach <code><%= api_url %></code> on the internet (or your network).</p>
+    </details>
+  </section>
+</div>
+
+<h2 class="section-title">Agents on <%= current_budget.name %></h2>
+<% if @keys.any? %>
+  <ul class="item-list">
+    <% @keys.each do |key| %>
+      <li class="item-card" id="<%= dom_id(key) %>">
+        <span class="person-avatar" aria-hidden="true" style="--user-color: <%= key.user.color %>; --user-fg: <%= contrast_color(key.user.color) %>"><%= avatar_content(key.user) %></span>
+        <div class="item-main">
+          <p class="item-name"><%= key.name %></p>
+          <div class="item-meta">
+            <span><%= key.user == current_user ? "Yours" : "#{key.user.display_name}'s" %></span>
+            <span><%= key.can_change? ? "Reads and changes" : "Only reads" %></span>
+            <span><%= key.last_used_at ? "Used #{time_ago_in_words(key.last_used_at)} ago" : "Not used yet" %></span>
+            <span><code><%= key.hint %></code></span>
+          </div>
+        </div>
+        <div class="item-actions">
+          <%= button_to "Turn off", api_key_path(key), method: :delete, class: "btn btn-quiet btn-small",
+                        form: { data: { turbo_confirm: "Turn off #{key.name}'s key? It stops working straight away." } } %>
+        </div>
+      </li>
+    <% end %>
+  </ul>
+  <p class="form-hint">Anyone on <%= current_budget.name %> can see these and turn one off. A key stops working by itself if its person leaves the budget.</p>
+<% else %>
+  <div class="empty-state">
+    <span class="banner-icon"><%= icon(:bot) %></span>
+    <h2>No agents yet</h2>
+    <p>Make a key, paste the message to your agent, and it can start: “How are we doing this month?” “Sort the tray.” “Add $60 a month for haircuts.”</p>
+  </div>
+<% end %>

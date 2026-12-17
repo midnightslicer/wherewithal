@@ -16,7 +16,7 @@
           <tr id="<%= dom_id(rule) %>">
             <td><%= rule.match %></td>
             <td><%= rule.label %></td>
-            <td><%= rule.created_by&.display_name || "The assistant" %></td>
+            <td><%= rule.made_by_name || "Someone who has left" %></td>
             <td class="table-actions">
               <%= button_to "Forget", filing_rule_path(rule), method: :delete, class: "btn btn-quiet btn-small" %>
             </td>

@@ -16,7 +16,7 @@ class BudgetAlerts
     failures.each { |import| tell_failure(import) }
   end
 
-  # After someone files something by hand (or the assistant does).
+  # After someone files something by hand (or their agent does).
   def after_filing
     tell_over_plan
   end

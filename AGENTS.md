@@ -95,14 +95,32 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   servers); no ID adds cash; missing rows are never removed; unknown
   categories are made at $0. Text cells that would run as spreadsheet
   formulas are written with a leading apostrophe.
-- **Assistant** (optional, per budget). Any OpenAI-compatible Chat
-  Completions provider (OpenRouter by default, OpenAI, a local Ollama or LM
-  Studio…), chosen on the Assistant page with the budget's own key. It
-  answers questions and changes the budget through `Assistant::Toolbox`
-  (file transactions, categories, income, rules), only this budget, only
-  while it's turned on. It can also sort new transactions after each
-  refresh (`AssistantSortJob`). Bank text is passed to it as data, never
-  as instructions.
+- **Agents** (bring your own; the app runs no AI). Anyone on a budget
+  makes a key on the Agents page for their agent (`ApiKey`: one budget,
+  for the person who made it, read-only or able to change things; stored
+  as a SHA-256 digest, shown once). **The key's name is the agent's name**
+  ("Hermes"), unique on the budget: what it does says so ("Filed under
+  Groceries by Hermes", "Hermes added Haircuts to the plan"), kept as text
+  (`filed_by_agent`, `entered_by_agent`, `created_by_agent`) so it still
+  reads after the key is turned off. The page hands over a message to
+  paste to the agent (the key, the API's address, and where the skill
+  is), so an agent given only that sets itself up.
+- **The API** is JSON under `/api/v1` (`Api::V1::*`, `Authorization:
+  Bearer ww_…`): the month, transactions, filing one or a batch, cash,
+  categories, income, a month's income, rules, accounts, the early
+  refresh, and the skill itself. It goes through the same models and
+  validations as the pages, never banks' tokens, members, invitations or
+  accounts. A key stops working when its person leaves the budget.
+- **The skill** (`AgentSkill`, `app/views/agents/skill/*.text.erb`):
+  SKILL.md and an API reference with this server's API address in them
+  and no key, downloaded as a zip from the Agents page or fetched with a
+  key (`GET /api/v1/skill`). Its version is a digest of the templates, sent
+  on every API answer (`X-Skill-Version`, and `skill.version` from
+  `GET /api/v1`); the skill tells agents to compare it with their copy's
+  and replace themselves when it differs, so editing a template is a new
+  version. **When you add or change an API route, update `api.text.erb`
+  (and `skill.text.erb` if it changes how an agent should work) in the same
+  change**: that's what reaches people's agents.
 - **Notifications** (`BudgetAlerts` → `Notifier`): new transactions to
   sort, a category over its plan (once per category per month), a bank
   connection that stopped working (at most daily), and changes by others.
@@ -145,7 +163,7 @@ deposits from "Mercury IO Cashback".
 **One budget's money is only ever seen in the app by the people on it.**
 No page, email, push, admin page or log line shows amounts, payees or
 notes to anyone else; admins see who is on each budget, never its money,
-in the app; the assistant only reaches its own budget. Other budgets'
+in the app; an agent's key only reaches its own budget. Other budgets'
 things are 404s. `test/integration/budget_scoping_test.rb` checks it (as
 an admin who isn't on the other budget).
 
@@ -206,12 +224,13 @@ copy of the app.
 - `month_plan.rb`, `category.rb`, `income_source.rb`, `money.rb` (parsing
   and formatting cents), `bank_transaction.rb` (`file!`, `match_key`),
   `filing_rule.rb`.
-- `app/models/assistant*.rb` and `app/models/assistant/`: `ChatCompletions`
-  (the provider, `transport` for tests), `Run` (the tool loop), `Toolbox`,
-  `Chat` (one thread per person per budget), `Sorter`.
+- `app/controllers/api/v1/`: the API. `BaseController` has the key check,
+  errors, money and month parsing, and every JSON shape; the skill's
+  reference (`app/views/agents/skill/api.text.erb`) documents each route.
+  `app/models/agent_skill.rb` renders, zips and versions the skill.
 - Pages: `home/show` (Month: tray, totals, envelopes, phone sheet),
   `plans/show`, `bank_transactions/*` (Activity), `filing_rules/index`,
-  `mercury_connections/index` (Banks), `budgets/show`, `assistants/show`.
+  `mercury_connections/index` (Banks), `budgets/show`, `agents/show`.
 - `app/assets/stylesheets/application.css`: all styling (Hearth). No build
   step; Propshaft fingerprints it at serve time.
 - `app/javascript/`: `application.js`; Stimulus controllers registered by
@@ -262,8 +281,9 @@ docker compose up --build   # smoke test of the production image
 ```
 
 Tests never reach the network: `FakeMercury` (`Mercury::Client.transport`)
-and `FakeChatCompletions` (`Assistant::ChatCompletions.transport`) in
-`test/support` answer instead, like `FakePushService` for pushes.
+in `test/support` answers instead, like `FakePushService` for pushes.
+`test/integration/api_test.rb` covers the API; `agents_test.rb` the keys
+and the skill.
 
 Before calling a page done, check it in light and dark, on a phone at
 390px, with reduced motion, keyboard only, and on plain-http LAN

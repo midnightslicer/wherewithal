@@ -58,7 +58,7 @@ class User < ApplicationRecord
   has_many :push_subscriptions, dependent: :delete_all
   has_many :notification_preferences, dependent: :delete_all
   has_many :invitations_sent, class_name: "Invitation", foreign_key: :invited_by_id, dependent: :nullify
-  has_many :assistant_messages, dependent: :delete_all
+  has_many :api_keys, dependent: :delete_all
 
   # The colour picker's "Custom color" box. It has its own name so it can't
   # override the palette swatch (both used to post user[color], and the box,

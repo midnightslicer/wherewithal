@@ -8,7 +8,7 @@ class AccountMenuTest < ActionDispatch::IntegrationTest
     get root_path
     assert_select ".user-menu .user-menu-header", text: /Member User/
     assert_select ".user-menu a[href=?]", account_root_path
-    assert_select ".user-menu a[href=?]", assistant_path
+    assert_select ".user-menu a[href=?]", agents_path
     assert_select ".user-menu form[action=?]", destroy_user_session_path
     assert_select "a[href=?]", admin_root_path, count: 0
 

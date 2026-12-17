@@ -1,0 +1,358 @@
+# Wherewithal API reference (v1)
+
+Base: `<%= api_url %>`
+Every request: `Authorization: Bearer $WHEREWITHAL_API_KEY`. Bodies are JSON
+(`Content-Type: application/json`). Responses are JSON.
+
+- Money is **integer cents**. Negative amounts are money out. Fields
+  ending in `_cents` are integers, and `amount` alongside one is the same
+  value formatted for people. To send money, use `amount` (a string as
+  written: `"120"`, `"$1,250.50"`, or a number of dollars) or
+  `amount_cents` (an integer). Unreadable amounts are refused, never saved
+  as $0.
+- A month is `YYYY-MM`. Use `current` for this month. A date is
+  `YYYY-MM-DD`. Both are on the budget's clock.
+- A change returns `message`, one sentence saying what happened, plus the
+  record as it is now.
+- An error returns `{"error": "…"}` (and `errors: [...]` for
+  validations). Nothing is saved on an error.
+- Writes need a key that can change the budget (403 otherwise).
+- At most 600 requests in 10 minutes per key (429 after that).
+- Every response has an `X-Skill-Version` header: the current version of
+  the skill (see `GET /skill`).
+
+---
+
+## Overview
+
+### GET /
+
+The place to start.
+
+```json
+{
+  "budget": {"id": 1, "name": "The Smiths", "time_zone": "America/Chicago", "today": "2026-12-17", "this_month": "2026-12"},
+  "key": {"name": "Hermes", "can_change": true, "acts_as": "Dana"},
+  "skill": {"version": "3f9a1c2b7d4e", "url": "<%= api_url %>/skill"},
+  "people": ["Dana", "Sam"],
+  "unsorted_count": 7,
+  "bank_refresh": {"last_refreshed_at": "…", "running": false, "next_automatic_at": "…", "early_refresh_available": true},
+  "categories": [Category, …],
+  "income_sources": [IncomeSource, …],
+  "accounts": [Account, …]
+}
+```
+
+- `key.name` is your name in the app: what you do shows as "by Hermes".
+- `key.acts_as` is the person whose key it is.
+
+### GET /skill
+
+The skill itself, current version. Any key can fetch it, read-only ones
+too.
+
+```json
+{"name": "wherewithal", "version": "3f9a1c2b7d4e", "instructions": "…",
+ "files": {"SKILL.md": "…", "reference/api.md": "…"}}
+```
+
+---
+
+## Months
+
+### GET /months/{month}
+
+One month: the plan next to what happened.
+
+```json
+{
+  "month": "2026-12", "label": "December 2026", "current": true,
+  "income": {"planned_cents": 620000, "usual_cents": 620000, "set_by_hand": false,
+             "received_cents": 310000, "extra_cents": 0, "varies": false},
+  "planned_cents": 598000,
+  "left_to_plan_cents": 22000,
+  "spent_cents": 241233,
+  "spent_in_removed_categories_cents": 0,
+  "trimmed_for_lean_month_cents": 0,
+  "unsorted_count": 7,
+  "income_sources": [{"id": 2, "name": "Dana's paycheck", "this_month_cents": 520000}],
+  "categories": [
+    {"id": 12, "name": "Groceries", "must_pay": false, "plan_type": "amount", "plan": "$900 a month",
+     "planned_cents": 90000, "available_cents": 90000, "spent_cents": 61210, "left_cents": 28790, "over": false},
+    {"id": 15, "name": "Car insurance", "must_pay": true, "plan_type": "bill", "plan": "$900 every 6 months",
+     "planned_cents": 15000, "carried_in_cents": 45000, "available_cents": 60000, "spent_cents": 0,
+     "left_cents": 60000, "over": false, "due_month": "2027-03", "due_this_month": false}
+  ]
+}
+```
+
+- `available_cents` = `carried_in_cents` (when it carries) + `planned_cents`.
+- `left_cents` = `available_cents` − `spent_cents`. It's negative when the
+  category is over.
+- `wanted_cents` only appears when a lean month trimmed the category below
+  its plan.
+- `extra_cents` is income received beyond what was planned.
+
+### PUT /months/{month}/income
+
+Sets the income this month plans on, in place of the usual figure. Other
+months are untouched. Allowed up to 24 months either way of today.
+Body: `{"amount": "4200"}` or `{"amount_cents": 420000}`.
+Returns `message` and `month` (as GET).
+
+### DELETE /months/{month}/income
+
+Puts the month back to its usual income. Returns `message` and `month`.
+
+---
+
+## Transactions
+
+Transaction:
+
+```json
+{
+  "id": 345, "date": "2026-12-14", "payee": "Kroger", "description": "KROGER #512 COLUMBUS OH",
+  "note": null, "amount_cents": -8412, "amount": "-$84.12", "status": "sent", "pending": false,
+  "counts": true, "account_id": 3, "account": "Checking ••4821", "cash": false,
+  "mercury_category": "Groceries",
+  "filed_as": "category", "category_id": 12, "filed_under": "Groceries",
+  "filed_via": "agent", "filed_by": "Hermes", "entered_by": null
+}
+```
+
+- `filed_as` is `category`, `income`, `transfer`, or `null` (in the tray).
+- `filed_via` is `person`, `rule`, `agent`, or `null`.
+- `filed_by` says who: a person's name, an agent's name, or "a rule".
+- `entered_by` (cash only) is who typed it in, a person or an agent.
+- `counts` is false for cancelled or failed transactions, and for accounts
+  left out of the budget.
+
+### GET /transactions
+
+Newest first. All parameters are optional:
+
+| Param | Meaning |
+|---|---|
+| `month` | `YYYY-MM` or `current` |
+| `from`, `to` | Dates, inclusive. These win over `month`. |
+| `unsorted=true` | Only the ones in the tray |
+| `filed_as` | `category`, `income` or `transfer` |
+| `category_id` | Filed under this category (archived ones too) |
+| `account_id` | From this account |
+| `search` | Payee, bank description or note contains this text (case ignored) |
+| `include_uncounted=true` | Also cancelled or failed ones, and accounts left out of the budget |
+| `limit` | 1–500, default 100 |
+| `page` | 1, 2, … |
+
+Returns `{"transactions": [...], "page": 1, "next_page": 2}`.
+`next_page` is null on the last page.
+
+### GET /transactions/{id}
+
+Returns one Transaction.
+
+### POST /transactions (cash only)
+
+Adds cash spent or received.
+
+| Field | |
+|---|---|
+| `payee` | Required. What it was. |
+| `amount` / `amount_cents` | Required. More than 0. Send it positive and use `direction` for the sign. |
+| `direction` | `out` (spent, the default) or `in` (received) |
+| `date` | Defaults to today. Not in the future, and no more than 24 months back. |
+| `file_as` | `category` (plus `category_id`), `income`, `transfer`, or `unsorted`. Defaults to the tray. |
+| `note` | Optional |
+
+Returns 201 with `message` and `transaction`.
+
+### PATCH /transactions/{id} (cash only)
+
+Takes the same fields as POST. Only the fields you send change.
+
+### DELETE /transactions/{id} (cash only)
+
+Removes a cash transaction. Bank transactions can't be changed or removed,
+because they come from Mercury. You can only change their filing.
+
+---
+
+## Filing
+
+### PUT /transactions/{id}/filing
+
+```json
+{"file_as": "category", "category_id": 12, "remember": false}
+```
+
+- `file_as`: `category` (with `category_id`), `income`, `transfer`, or
+  `unsorted` (back to the tray).
+- `remember: true` also makes a rule for this payee. The rule files the
+  payee's other waiting transactions now, and later ones as they arrive.
+
+Returns `message`, `transaction`, and `also_filed` (how many others the new
+rule filed).
+
+### DELETE /transactions/{id}/filing
+
+Puts the transaction back in the tray.
+
+### POST /filings
+
+Files many transactions at once, up to 200. The whole batch is checked
+first. If any item is wrong, nothing is filed, and the error names the
+item.
+
+```json
+{"filings": [
+  {"transaction_id": 345, "file_as": "category", "category_id": 12},
+  {"transaction_id": 346, "file_as": "transfer"},
+  {"transaction_id": 350, "file_as": "income", "remember": true}
+]}
+```
+
+Returns `message`, `filed`, `also_filed`, and `transactions` (each as it is
+now).
+
+---
+
+## Categories
+
+Category:
+
+```json
+{"id": 12, "name": "Groceries", "must_pay": false, "plan_type": "amount", "plan": "$900 a month",
+ "amount_cents": 90000, "carry_over": false, "position": 3}
+```
+
+- A `percent` category has `percent` (for example `10.0`) and no
+  `amount_cents`.
+- A `bill` has `amount_cents` (the whole bill), `every_months` and
+  `due_month`. Its `carry_over` is always true.
+
+### GET /categories
+
+Returns `{"categories": [...]}` in plan order. Archived categories are
+left out.
+
+### GET /categories/{id}
+
+Returns one Category.
+
+### POST /categories
+
+| Field | |
+|---|---|
+| `name` | Required. Unique in the budget. Up to 60 characters. |
+| `plan_type` | `amount` (default), `percent` or `bill` |
+| `amount` / `amount_cents` | For `amount`, what it gets a month. For `bill`, the whole bill. |
+| `percent` | For `percent`: `10`, `12.5` |
+| `every_months` | For `bill`: 2, 3, 4, 6 or 12 |
+| `due_month` | For `bill`: `YYYY-MM`, a month it's due (that anchors the others) |
+| `set_aside` / `set_aside_cents` | For a new `bill`: what's already saved toward it |
+| `must_pay` | `true` for non-negotiable bills, which are planned first |
+| `carry_over` | For `amount` and `percent`: unspent (or overspent) money carries into next month |
+
+Returns 201 with `message` and `category`. Everyone else on the budget is
+told.
+
+### PATCH /categories/{id}
+
+Takes the same fields. Only the fields you send change. When you switch
+`plan_type`, send the fields the new type needs.
+
+### DELETE /categories/{id}
+
+Takes the category off the plan. If money was filed under it, it's
+archived instead, so past months keep its name. Its rules go too.
+
+### PUT /categories/order
+
+Body: `{"ids": [12, 15, 9, …]}`. Sets the plan order.
+
+---
+
+## Income
+
+IncomeSource:
+
+```json
+{"id": 2, "name": "Dana's paycheck", "amount_cents": 240000, "frequency": "biweekly",
+ "frequency_label": "Every two weeks", "monthly_cents": 520000, "this_month_cents": 520000}
+```
+
+Income that varies also has `plans_on`, which is `amount` or
+`last_month`.
+
+### GET /income · GET /income/{id}
+
+### POST /income
+
+| Field | |
+|---|---|
+| `name` | Required |
+| `amount` / `amount_cents` | Required. One check. For `varies`, a month they can count on. |
+| `frequency` | `weekly`, `biweekly`, `semimonthly`, `monthly` (default), `quarterly`, `yearly` or `varies` |
+| `plans_on` | `varies` only: `amount` (the same every month) or `last_month` (what came in the month before) |
+
+### PATCH /income/{id}
+
+Only the fields you send change.
+
+### DELETE /income/{id}
+
+---
+
+## Rules
+
+Rule: `{"id": 4, "payee": "shell oil", "filed_as": "category", "category_id": 9, "files_under": "Gas", "made_by": "Hermes"}`
+
+`payee` is the lowercased payee with store numbers removed. That's what
+matches new transactions.
+
+### GET /rules
+
+### DELETE /rules/{id}
+
+Forgets the rule. What it already filed stays where it is.
+
+Rules are made by filing with `remember: true`.
+
+---
+
+## Accounts
+
+Account:
+
+```json
+{"id": 3, "name": "Checking ••4821", "account_type": "deposit", "kind": "checking", "status": "active",
+ "last_four": "4821", "current_balance_cents": 1204511, "available_balance_cents": 1198000,
+ "included": true, "connection": "Personal"}
+```
+
+- `account_type` is `deposit`, `credit` or `cash`. A credit balance is
+  what's owed.
+- Balances are as of the last refresh.
+
+### GET /accounts
+
+### PATCH /accounts/{id}
+
+Body: `{"included": false}` leaves the account out of the budget, and
+`{"nickname": "Joint"}` renames it. Connecting banks happens in the app,
+not here.
+
+---
+
+## Refreshing from Mercury
+
+### POST /refresh
+
+Starts an early read from Mercury. It runs in the background. New
+transactions land in the tray within a minute or two.
+
+- 202: started, or already running.
+- 429 with `next_automatic_at`: this round's early refresh is already
+  used.
+- 422: no bank connected.

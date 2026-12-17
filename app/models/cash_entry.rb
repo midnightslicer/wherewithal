@@ -38,17 +38,19 @@ class CashEntry
 
   def persisted? = transaction.present?
 
-  def save(by:)
+  # `via`: "agent" when it came through the API, and `agent` its name.
+  def save(by:, via: "person", agent: nil)
     return false unless valid?
 
     BankTransaction.transaction do
       @transaction ||= @budget.bank_transactions.new(bank_account: BankAccount.cash_for(@budget), mercury_id: "cash-#{SecureRandom.uuid}",
-                                                     status: "sent", kind: "cash", entered_by: by)
+                                                     status: "sent", kind: "cash", entered_by: by,
+                                                     entered_by_agent: agent)
       noon = occurred_on.in_time_zone(@budget.zone || Time.zone).change(hour: 12)
       @transaction.update!(counterparty_name: payee.squish, amount_cents: direction == "out" ? -cents : cents,
                            occurred_on: occurred_on, occurred_at: noon, posted_at: noon, note: note.to_s.strip.presence)
       as, category = place
-      as ? @transaction.file!(as: as, category: category, by: by) : @transaction.unfile!
+      as ? @transaction.file!(as: as, category: category, by: by, via: via, agent: agent) : @transaction.unfile!
     end
     true
   end

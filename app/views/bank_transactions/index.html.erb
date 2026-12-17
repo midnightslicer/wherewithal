@@ -40,7 +40,7 @@
 <% end %>
 
 <nav class="filter-chips" aria-label="Show">
-  <% { "all" => "Everything", "unsorted" => "To sort", "rule" => "Filed by a rule", "assistant" => "Filed by the assistant" }.each do |key, label| %>
+  <% { "all" => "Everything", "unsorted" => "To sort", "rule" => "Filed by a rule", "agent" => "Filed by an agent" }.each do |key, label| %>
     <%= link_to label, bank_transactions_path(request.query_parameters.merge(show: key == "all" ? nil : key)),
                 class: "status-chip #{key == @filter ? 'status-planned' : 'status-undone'}", "aria-current": ("page" if key == @filter) %>
   <% end %>

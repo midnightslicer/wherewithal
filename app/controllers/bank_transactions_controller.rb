@@ -20,10 +20,10 @@ class BankTransactionsController < ApplicationController
       scope = scope.where(filed_as: "category", category: @category)
       @line = current_budget.plan(@month).lines.find { _1.category == @category }
     end
-    @filter = params[:show].presence_in(%w[unsorted rule assistant]) || "all"
+    @filter = params[:show].presence_in(%w[unsorted rule agent]) || "all"
     scope = case @filter
     when "unsorted" then scope.unsorted
-    when "rule", "assistant" then scope.where(filed_via: @filter)
+    when "rule", "agent" then scope.where(filed_via: @filter)
     else scope
     end
     @transactions = scope.limit(PER_PAGE).to_a

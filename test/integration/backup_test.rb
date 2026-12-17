@@ -85,7 +85,7 @@ class BackupTest < ActionDispatch::IntegrationTest
     @admin.update!(otp_secret: "JBSWY3DPEHPK3PXP")
     Setting.set("smtp_password", "hunter2")
     @member.push_subscriptions.create!(endpoint: "https://fcm.googleapis.com/fcm/send/backup-test", **push_keys)
-    budgets(:smiths).update!(assistant_model: "some/model", assistant_api_key: "sk-backup", assistant_enabled: true)
+    key = budgets(:smiths).api_keys.create!(user: @member, name: "Agent")
     Backup.write(zip_path)
 
     wipe!
@@ -94,7 +94,7 @@ class BackupTest < ActionDispatch::IntegrationTest
     assert_equal "hunter2", Setting.get("smtp_password")
     assert_equal 0, PushSubscription.count, "this server signs pushes with its own key"
     assert_equal "secret-token:smiths", mercury_connections(:smiths_personal).reload.api_token
-    assert_equal "sk-backup", budgets(:smiths).reload.assistant_api_key
+    assert_equal key, ApiKey.authenticate(key.token), "agents' keys are digests: they survive a restore"
 
     wipe!
     other_server = ActiveRecord::Encryption::DerivedSecretKeyProvider.new("another server's key")
@@ -104,12 +104,9 @@ class BackupTest < ActionDispatch::IntegrationTest
     assert_nil @admin.reload.otp_secret
     assert_not @admin.two_factor_enabled?
     assert_nil Setting.get("smtp_password")
-    assert_equal 3, result.tokens_cleared # two Mercury tokens and the assistant key
+    assert_equal 2, result.tokens_cleared # two Mercury tokens
     assert_match "add them again", result.summary
-    smiths = Budget.find(budgets(:smiths).id)
-    assert_nil smiths.assistant_api_key
-    assert_not smiths.assistant_enabled?
-    assert_equal "The Smiths", smiths.name
+    assert_equal "The Smiths", Budget.find(budgets(:smiths).id).name
   end
 
   test "restore refuses a server that has accounts, and a newer app's backup" do

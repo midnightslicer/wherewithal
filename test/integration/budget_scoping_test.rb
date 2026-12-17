@@ -66,13 +66,22 @@ class BudgetScopingTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the assistant only ever reaches its own budget" do
-    toolbox = Assistant::Toolbox.new(budgets(:smiths), user: users(:admin))
-    assert_raises(Assistant::Toolbox::Refused) do
-      toolbox.call("file_transaction", "transaction_id" => @secret.id, "file_as" => "income")
-    end
-    rows = toolbox.call("list_transactions", {})[:transactions]
-    assert_not_includes rows.map { _1[:payee] }, "Jones Secret Vendor"
+  test "an agent's key only ever reaches its own budget" do
+    key = budgets(:smiths).api_keys.create!(user: users(:admin), name: "Agent")
+    auth = { "Authorization" => "Bearer #{key.token}" }
+
+    put api_v1_transaction_filing_path(@secret), params: { file_as: "income" }, headers: auth, as: :json
+    assert_response :not_found
+    get api_v1_transaction_path(@secret), headers: auth
+    assert_response :not_found
+    get api_v1_transactions_path, params: { include_uncounted: true, limit: 500 }, headers: auth
+    assert_not_includes response.parsed_body["transactions"].map { _1["payee"] }, "Jones Secret Vendor"
+    patch api_v1_category_path(categories(:joneses_payroll)), params: { name: "Mine" }, headers: auth, as: :json
+    assert_response :not_found
+    get api_v1_transactions_path, params: { category_id: categories(:joneses_payroll).id }, headers: auth
+    assert_response :not_found
+    patch api_v1_account_path(@secret.bank_account), params: { included: false }, headers: auth, as: :json
+    assert_response :not_found
     assert_nil @secret.reload.filed_as
   end
 end

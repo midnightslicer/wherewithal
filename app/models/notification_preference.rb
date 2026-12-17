@@ -10,7 +10,7 @@ class NotificationPreference < ApplicationRecord
     Category.new("new_transactions", "New transactions to sort", "Money came in or went out and is waiting in the tray", true, false),
     Category.new("over_plan", "Over the plan", "A category goes over what you planned for the month", true, false),
     Category.new("bank_problems", "Bank connection problems", "Mercury stopped answering, or a token stopped working", true, true),
-    Category.new("budget_changes", "Changes by others", "Someone else on your budget changed the plan, or the assistant did", false, false)
+    Category.new("budget_changes", "Changes by others", "Someone else on your budget, or their agent, changed the plan", false, false)
   ].index_by(&:key).freeze
 
   belongs_to :user

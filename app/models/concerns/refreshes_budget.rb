@@ -1,7 +1,7 @@
 # Anything shown on the budget's pages: saving, changing or removing it
 # asks everyone's open pages to refresh (Budget#broadcast_refresh, which is
 # debounced, so a burst of changes is one refresh). Covers changes made
-# from any page, the assistant and the console alike.
+# from any page, the API and the console alike.
 module RefreshesBudget
   extend ActiveSupport::Concern
 

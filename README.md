@@ -19,9 +19,10 @@ sends notifications.
 - New transactions wait in a tray; drag each onto where it goes (or tap it
   on a phone). Tick "Remember" and later ones from the same place file
   themselves.
-- Optional assistant: bring your own AI from any OpenAI-compatible
-  provider (OpenRouter, OpenAI, Ollama, LM Studio…), set per budget. It can
-  answer questions, sort the tray and change the plan when asked.
+- Bring your own AI agent: make a key on the Agents page and download a
+  skill that teaches any agent (Claude, Claude Code, or anything that can
+  make HTTP requests) the budget's JSON API. It can answer questions, sort
+  the tray, record cash and change the plan. The app itself runs no AI.
 
 It is the third app in the **Hearth** family, after
 [Whereabouts](https://github.com/midnightslicer/whereabouts) (a family

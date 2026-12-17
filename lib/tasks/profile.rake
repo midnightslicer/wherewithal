@@ -28,7 +28,7 @@ desc "Profile the app's pages: time, queries, N+1s, page weight (development onl
 task profile: "profile:run"
 
 class Profiler
-  PAGES = %w[/ /?month=PREV /plan /activity /activity?page=2 /rules /banks /budget /assistant /account /account/notifications].freeze
+  PAGES = %w[/ /?month=PREV /plan /activity /activity?page=2 /rules /banks /budget /agents /account /account/notifications].freeze
   AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
   EMAIL = "profiler@example.invalid"
 

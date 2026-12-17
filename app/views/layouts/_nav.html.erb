@@ -21,7 +21,7 @@
   <div class="nav-user">
     <details class="user-menu" data-controller="menu" data-action="click@document->menu#outside keydown.esc@document->menu#close">
       <summary class="user-menu-button" title="<%= current_user.display_name %>"
-               <%= "aria-current=page" if request.path.start_with?("/account", "/admin", "/budget", "/assistant") %>>
+               <%= "aria-current=page" if request.path.start_with?("/account", "/admin", "/budget", "/agents") %>>
         <span class="person-avatar nav-avatar" aria-hidden="true"
               style="--user-color: <%= current_user.color %>; --user-fg: <%= contrast_color(current_user.color) %>"><%= avatar_content(current_user) %></span>
         <span class="visually-hidden">Account menu for <%= current_user.display_name %></span>
@@ -36,8 +36,8 @@
           <%= link_to icon_label(:users, "Budget & people"), budget_path %>
           <%# Banks are set up once and rarely visited, so they live here, not in the tab bar. %>
           <%= link_to icon_label(:landmark, "Banks"), bank_accounts_path %>
-          <%# Always there: if it isn't set up, the page is where to set it up. %>
-          <%= link_to icon_label(:sparkles, "Assistant"), assistant_path %>
+          <%# Your own AI agent: its keys and the skill to download. %>
+          <%= link_to icon_label(:bot, "Agents"), agents_path %>
         <% end %>
         <% if current_user.may_start_budgets? %>
           <%= link_to icon_label(:plus, "Start another budget"), new_budget_path %>

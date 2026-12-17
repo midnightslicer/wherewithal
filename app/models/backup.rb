@@ -9,7 +9,7 @@
 #   files/<key>       every Active Storage file (photos), by blob key
 #
 # No secret leaves in the clear: the encrypted columns (SMTP password, TOTP
-# secrets, Mercury tokens, each budget's assistant key, push subscription keys) stay encrypted under this server's keys
+# secrets, Mercury tokens, push subscription keys) stay encrypted under this server's keys
 # (from SECRET_KEY_BASE), and the push signing key (storage/.vapid_key)
 # isn't in the zip at all. Restored onto a server with the same
 # SECRET_KEY_BASE they all still read; anywhere else whatever can't be read
@@ -58,8 +58,8 @@ class Backup
         ("#{missing_files} #{'photo'.pluralize(missing_files)} weren't in the backup." if missing_files.positive?),
         ("Two-step verification was turned off for #{two_factor_reset} #{'person'.pluralize(two_factor_reset)}; set it up again in your account." if two_factor_reset.positive?),
         ("Enter the email (SMTP) password again in Admin > Settings." if smtp_password_cleared),
-        ("#{tokens_cleared} Mercury #{'token'.pluralize(tokens_cleared)} or assistant #{'key'.pluralize(tokens_cleared)} couldn't be read here; " \
-         "add them again on each budget's Banks or Budget page." if tokens_cleared.to_i.positive?),
+        ("#{tokens_cleared} Mercury #{'token'.pluralize(tokens_cleared)} couldn't be read here; " \
+         "add them again on each budget's Banks page." if tokens_cleared.to_i.positive?),
         ("What was here before is saved as #{File.basename(safety_copy)} in storage/backups." if safety_copy)
       ].compact.join(" ")
     end
@@ -170,9 +170,7 @@ class Backup
       tokens = MercuryConnection.where.not(api_token: nil).select { |connection| unreadable.(connection, :api_token) }
       MercuryConnection.where(id: tokens.map(&:id))
                        .update_all(api_token: nil, failed_at: Time.current, last_error: MercuryConnection::TOKEN_LOST)
-      keys = Budget.where.not(assistant_api_key: nil).select { |budget| unreadable.(budget, :assistant_api_key) }
-      Budget.where(id: keys.map(&:id)).update_all(assistant_api_key: nil, assistant_enabled: false)
-      [ reset.size, lost.any? { |setting| setting.key == "smtp_password" }, tokens.size + keys.size ]
+      [ reset.size, lost.any? { |setting| setting.key == "smtp_password" }, tokens.size ]
     end
 
     def restore_files(zip)

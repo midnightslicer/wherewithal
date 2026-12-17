@@ -46,20 +46,46 @@ Rails.application.routes.draw do
   resources :bank_account_settings, only: :update, path: "banks/accounts", controller: "bank_accounts"
   post "banks/refresh", to: "refreshes#create", as: :bank_refresh
 
-  # The budget itself: name, clock, who's on it, inviting someone onto it,
-  # the assistant's access; starting another one; switching.
+  # The budget itself: name, clock, who's on it, inviting someone onto it;
+  # starting another one; switching.
   resource :budget, only: [ :show, :update, :new, :create ]
   get "budget/none", to: "budgets#none", as: :no_budget
   post "switch_budget", to: "budgets#switch", as: :switch_budget
   resources :budget_invitations, only: [ :new, :create, :show, :destroy ], path: "budget/invitations"
   resources :budget_members, only: :destroy, path: "budget/members"
 
-  # The budget's assistant (an AI model its members chose): a conversation
-  # that can read and change the budget, sorting the tray, and its settings.
-  resource :assistant, only: [ :show, :update, :destroy ] do
-    post :messages, to: "assistants#message"
-    post :sort
-    post :test
+  # Bring your own agent: keys for the API (each reaches one budget as one
+  # person on it), and the skill that teaches an agent to use it.
+  resources :api_keys, only: [ :create, :destroy ], path: "agents/keys"
+  get "agents", to: "agents#show", as: :agents
+  get "agents/skill", to: "agents#skill", as: :agent_skill
+
+  # The API an agent uses (Api::V1, a key in the Authorization header).
+  # JSON in, JSON out; the skill's reference (app/views/agents/skill)
+  # describes every route here.
+  namespace :api, defaults: { format: :json } do
+    namespace :v1 do
+      root to: "budgets#show"
+      # The skill that explains all of this, for an agent to install or update itself.
+      get "skill", to: "skills#show", as: :skill
+      get "months/:month", to: "months#show", as: :month, constraints: { month: /\d{4}-\d{2}|current/ }
+      put "months/:month/income", to: "months#set_income", as: :month_income, constraints: { month: /\d{4}-\d{2}|current/ }
+      delete "months/:month/income", to: "months#clear_income", constraints: { month: /\d{4}-\d{2}|current/ }
+      resources :transactions, only: [ :index, :show, :create, :update, :destroy ] do
+        resource :filing, only: [ :update, :destroy ]
+      end
+      # Many filings at once (sorting a whole tray): all or nothing.
+      post "filings", to: "filings#batch", as: :filings
+      resources :categories, only: [ :index, :show, :create, :update, :destroy ] do
+        put :order, on: :collection
+      end
+      resources :income_sources, only: [ :index, :show, :create, :update, :destroy ], path: "income"
+      resources :rules, only: [ :index, :destroy ]
+      resources :accounts, only: [ :index, :update ]
+      post "refresh", to: "refreshes#create", as: :refresh
+      # Anything else under /api: a JSON 404, not the HTML page.
+      match "*path", to: "budgets#missing", via: :all
+    end
   end
 
   # Devices that get push notifications (always the signed-in person's own).

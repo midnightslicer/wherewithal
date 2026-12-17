@@ -57,9 +57,6 @@
                           data: { filing_target: "remember", action: "filing#syncRemember" } %>
       </label>
       <p class="sort-hint">Tap one to choose where it goes.</p>
-      <% if assistant_here? %>
-        <%= button_to icon_label(:sparkles, "Sort the tray for me"), sort_assistant_path, class: "btn btn-quiet btn-small", form_class: "tray-assist" %>
-      <% end %>
       <ul class="item-list tray-list">
         <%= render partial: "home/tray_item", collection: @tray, as: :transaction %>
       </ul>

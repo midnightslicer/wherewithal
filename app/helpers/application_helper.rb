@@ -69,10 +69,4 @@ module ApplicationHelper
       [ "Activity", :receipt, bank_transactions_path, request.path.start_with?("/activity", "/rules") ]
     ]
   end
-
-  # The assistant is set up and turned on for this budget (its members
-  # bring their own: Assistant).
-  def assistant_here?
-    current_budget && Assistant.available_for?(current_budget)
-  end
 end

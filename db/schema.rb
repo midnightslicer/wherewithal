@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_134935) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_000200) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -46,14 +46,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_134935) do
     t.index ["budget_id", "key"], name: "index_alerts_sent_on_budget_id_and_key", unique: true
   end
 
-  create_table "assistant_messages", force: :cascade do |t|
+  create_table "api_keys", force: :cascade do |t|
     t.integer "budget_id", null: false
     t.integer "user_id", null: false
-    t.string "role", null: false
-    t.json "content", null: false
+    t.string "name", null: false
+    t.string "token_digest", null: false
+    t.string "last_four", null: false
+    t.boolean "can_change", default: true, null: false
+    t.datetime "last_used_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["budget_id", "user_id", "id"], name: "index_assistant_messages_on_budget_id_and_user_id_and_id"
+    t.index ["budget_id"], name: "index_api_keys_on_budget_id"
+    t.index ["token_digest"], name: "index_api_keys_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_api_keys_on_user_id"
   end
 
   create_table "bank_accounts", force: :cascade do |t|
@@ -98,6 +103,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_134935) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "entered_by_id"
+    t.string "filed_by_agent"
+    t.string "entered_by_agent"
     t.index ["bank_account_id"], name: "index_bank_transactions_on_bank_account_id"
     t.index ["budget_id", "filed_as", "occurred_on"], name: "idx_on_budget_id_filed_as_occurred_on_2cba989810"
     t.index ["budget_id", "mercury_id"], name: "index_bank_transactions_on_budget_id_and_mercury_id", unique: true
@@ -123,11 +130,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_134935) do
     t.datetime "synced_at"
     t.datetime "sync_started_at"
     t.boolean "manual_refresh_available", default: true, null: false
-    t.string "assistant_base_url"
-    t.text "assistant_api_key"
-    t.string "assistant_model"
-    t.boolean "assistant_enabled", default: false, null: false
-    t.boolean "assistant_sorts_new", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "started_by_id"
@@ -162,6 +164,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_134935) do
     t.integer "created_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "created_by_agent"
     t.index ["budget_id", "match"], name: "index_filing_rules_on_budget_id_and_match", unique: true
     t.index ["category_id"], name: "index_filing_rules_on_category_id"
     t.index ["created_by_id"], name: "index_filing_rules_on_created_by_id"
@@ -316,8 +319,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_134935) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "alerts_sent", "budgets", on_delete: :cascade
-  add_foreign_key "assistant_messages", "budgets"
-  add_foreign_key "assistant_messages", "users"
+  add_foreign_key "api_keys", "budgets"
+  add_foreign_key "api_keys", "users"
   add_foreign_key "bank_accounts", "budgets"
   add_foreign_key "bank_accounts", "mercury_connections"
   add_foreign_key "bank_transactions", "bank_accounts"

@@ -3,12 +3,12 @@
 #
 # A new one waits in the sorting tray (`filed_as` nil) until someone drags
 # it into a category, or marks it income or a transfer between their own
-# accounts; a FilingRule (learned from an earlier drag) or the assistant
-# can file it first. `filed_via` says which, so the Activity page can show
+# accounts; a FilingRule (learned from an earlier drag) or someone's agent
+# (through the API) can file it first. `filed_via` says which, so the Activity page can show
 # it and anyone can change it.
 class BankTransaction < ApplicationRecord
   FILED_AS = %w[category income transfer].freeze
-  FILED_VIA = %w[person rule assistant].freeze
+  FILED_VIA = %w[person rule agent].freeze
   # Mercury statuses that never moved money: they're kept but not counted.
   VOID = %w[cancelled failed reversed blocked].freeze
 
@@ -52,14 +52,31 @@ class BankTransaction < ApplicationRecord
   end
 
   # Files it: into a category, or as income or a transfer. `by` is the
-  # person who did it, if a person did.
-  def file!(as:, category: nil, by: nil, via: "person")
-    update!(filed_as: as, category: (category if as == "category"), filed_by: by, filed_via: via, filed_at: Time.current)
+  # person who did it, if a person did (or whose agent did); `agent` the
+  # agent's name, when it came through the API.
+  def file!(as:, category: nil, by: nil, via: "person", agent: nil)
+    update!(filed_as: as, category: (category if as == "category"), filed_by: by, filed_via: via,
+            filed_by_agent: (agent if via == "agent"), filed_at: Time.current)
   end
 
   # Back to the tray.
   def unfile!
-    update!(filed_as: nil, category: nil, filed_by: nil, filed_via: nil, filed_at: nil)
+    update!(filed_as: nil, category: nil, filed_by: nil, filed_via: nil, filed_by_agent: nil, filed_at: nil)
+  end
+
+  # Who filed it, for "Filed under Groceries by …": a person, an agent by
+  # its name ("Hermes"), "a rule", or nil.
+  def filed_by_name
+    case filed_via
+    when "rule" then "a rule"
+    when "agent" then filed_by_agent.presence || (filed_by ? "#{filed_by.display_name}'s agent" : "an agent")
+    else filed_by&.display_name
+    end
+  end
+
+  # Who typed in cash: the agent's name, or the person.
+  def entered_by_name
+    entered_by_agent.presence || entered_by&.display_name
   end
 
   # "Groceries", "Income", "Transfer", or nil while unsorted.

@@ -3,7 +3,6 @@ require_relative "../config/environment"
 require "rails/test_help"
 require "hearth_auth/test_helpers"
 require_relative "support/fake_mercury"
-require_relative "support/fake_chat_completions"
 
 module ActiveSupport
   class TestCase

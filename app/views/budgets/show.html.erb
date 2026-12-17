@@ -74,7 +74,7 @@
   <section class="panel">
     <h2><%= icon(:repeat) %> More</h2>
     <p><%= link_to "Rules", filing_rules_path %>: <%= pluralize(@rules_count, "payee") %> filed automatically.</p>
-    <p><%= link_to "Assistant", assistant_path %>: <%= Assistant.available_for?(@budget) ? "on, using #{@budget.assistant_model}" : "off" %>.</p>
+    <p><%= link_to "Agents", agents_path %>: <%= pluralize(@budget.api_keys.count, "key") %> for people's own AI agents.</p>
     <p><%= link_to "Banks", bank_accounts_path %>: the Mercury accounts it reads.</p>
   </section>
 </div>

@@ -91,16 +91,4 @@ class VaryingIncomeTest < ActiveSupport::TestCase
                                       status: "sent", counterparty_name: "Shop", occurred_at: last_day.to_time, occurred_on: last_day)
     assert_equal [ [ @month.prev_month, 0 ] ], Budget.find(@budget.id).income_history(before: @month)
   end
-
-  test "the assistant can set a month and put it back" do
-    toolbox = Assistant::Toolbox.new(@budget, user: users(:member))
-    toolbox.call("set_month_income", "amount" => "$4,200")
-    assert_equal 420_000, @budget.plan(@month).income_planned_cents
-    toolbox.call("set_month_income", {})
-    assert_equal 300_000, @budget.plan(@month).income_planned_cents
-
-    result = toolbox.call("save_income", "income_source_id" => @paycheck.id, "name" => "Contract work", "amount" => "2500",
-                                         "frequency" => "varies", "plans_on" => "last_month")
-    assert_match "it varies, planning on what came in the month before", result[:done]
-  end
 end
