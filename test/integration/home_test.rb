@@ -39,14 +39,22 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select "svg[hidden] symbol#icon-def-grip", 1
   end
 
-  test "Remember for next time comes back the way it was last set" do
+  test "Remember for next time is only in a card's sheet, and starts off" do
     get root_path
-    assert_select "input.switch[name=remember][checked]"
     assert_select ".page-header .refresh-status", 0 # the bank sync is at the bottom
-    cookies[:filing_remember] = "0"
+    # No switch over the whole tray: the one in the sheet (or panel beside
+    # the card) is the only one, and it is off.
+    assert_select ".tray input.switch", 0
+    assert_select ".file-sheet input.switch[name=remember_here]:not([checked])", 1
+    # The old cookie that used to carry the choice from card to card no
+    # longer turns it on.
+    cookies[:filing_remember] = "1"
     get root_path
-    assert_select "input.switch[name=remember]:not([checked])"
-    assert_select "input.switch[name=remember_here]:not([checked])"
+    assert_select ".file-sheet input.switch[name=remember_here]:not([checked])", 1
+    # The transaction's own page, the no-JavaScript route to the same
+    # choice, starts off too.
+    get bank_transaction_path(bank_transactions(:kroger))
+    assert_select "input[type=checkbox][name=remember]:not([checked])", 1
   end
 
   test "dropping a transaction on a category files it and answers with a turbo stream" do

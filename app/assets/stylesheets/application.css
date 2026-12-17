@@ -2039,10 +2039,6 @@ input[type="checkbox"].switch::after {
 }
 input[type="checkbox"].switch:checked { background: var(--accent); }
 input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
-/* In the tray, on the tray's sunken background. On a phone the sheet's
-   switch is the one: the tray stays quiet. */
-.tray-remember { margin: 0.25rem 0 0.75rem; background: var(--surface); }
-@media (max-width: 719px) { .tray-remember { display: none; } }
 .file-sheet-backdrop[hidden] { display: none; }
 .file-sheet-backdrop { position: fixed; inset: 0; z-index: 38; background: var(--backdrop); animation: fade-in var(--medium) var(--ease-out); }
 @keyframes fade-in { from { opacity: 0; } }

@@ -21,8 +21,9 @@ import { markEntered, clearEntered } from "../lib/entered"
 // they're a long scroll below the tray, a sheet along the bottom of the
 // screen; on a wider screen, a panel beside the card.
 //
-// "Remember for next time" is kept in a cookie, so the page comes back
-// (reloaded or refreshed) the way it was last set.
+// "Remember for next time" lives only in a card's sheet/panel and starts
+// off for every card: turning it on applies to that filing alone and is
+// never carried to the next card, so a straight drag never makes a rule.
 const MOVE_THRESHOLD = 4
 const SETTLE_MS = 180
 const SCROLL_EDGE = 70
@@ -88,6 +89,7 @@ export default class extends Controller {
 
   lift(item, event, start = { x: event.clientX, y: event.clientY }) {
     this.drop() // a tap-picked card goes back first
+    this.resetRemember() // a drag files this one only, however the last card was filed
     const box = item.getBoundingClientRect()
     const gap = document.createElement("li")
     gap.className = "sort-gap"
@@ -277,13 +279,13 @@ export default class extends Controller {
     })
   }
 
-  // The tray's "Remember" and the sheet's are one choice.
-  syncRemember(event) {
-    const on = event.target.checked
-    this.rememberTargets.forEach((box) => { box.checked = on })
-    // Kept for next time: the server renders the switches from it.
-    document.cookie = `filing_remember=${on ? 1 : 0}; path=/; max-age=31536000; SameSite=Lax`
-    this.sayRemember()
+  // Every card starts with "Remember for next time" off, whatever the
+  // last card was filed with. Called as each card is picked up to drag
+  // (a wide screen drags without opening the sheet) and as the sheet
+  // opens; it runs before the filing itself reads the switch, so turning
+  // it on in the sheet still counts for that filing.
+  resetRemember() {
+    this.rememberTargets.forEach((box) => { box.checked = false })
   }
 
   // Under the sheet's switch: what it'll do for this payee.
@@ -306,6 +308,7 @@ export default class extends Controller {
     if (!this.hasSheetTarget) return
     this.sheetTitleTarget.textContent = `File ${this.payee(item)}`
     this.sheetPayee = this.payee(item)
+    this.resetRemember()
     this.sayRemember()
     if (this.hasSheetAmountTarget) this.sheetAmountTarget.textContent = item.querySelector(".amount")?.textContent.trim() || ""
     const beside = !this.narrow()

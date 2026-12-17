@@ -81,8 +81,10 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   places to tap: a panel beside the card on a wide screen, a bottom sheet
   on a phone. "Remember for next time" makes a `FilingRule` (on the
   payee's `match_key`), which files the rest of the tray and every later
-  match on arrival; the switch keeps its setting in a cookie
-  (`filing_remember`).
+  match on arrival. The switch lives only in that sheet/panel (and on
+  the transaction's own page) and starts off for every card: it is
+  never carried from one filing to the next, so a straight drag never
+  makes a rule.
 - **Spreadsheet** (Activity > Spreadsheet, `SpreadsheetsController`,
   `TransactionsCsv`). Anyone on the budget downloads its transactions as
   a CSV between two dates (one account or all; cancelled and failed left

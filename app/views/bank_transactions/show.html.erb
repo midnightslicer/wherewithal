@@ -45,7 +45,7 @@
                    { selected: (@transaction.filed_as == "category" ? "category-#{@transaction.category_id}" : @transaction.filed_as),
                      prompt: ("Choose…" unless @transaction.sorted?) }, required: true %>
     </div>
-    <label class="inline-check"><%= f.check_box :remember, { checked: @rule.nil? }, "1", "0" %> Do this every time for <%= @transaction.payee %></label>
+    <label class="inline-check"><%= f.check_box :remember, { checked: false }, "1", "0" %> Do this every time for <%= @transaction.payee %></label>
     <div class="form-actions">
       <%= f.submit "File it", class: "btn btn-primary" %>
       <% if @transaction.sorted? %>

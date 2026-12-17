@@ -46,16 +46,6 @@
       <%= link_to icon_label(:plus, "Cash"), new_cash_transaction_path, class: "btn btn-quiet btn-small tray-cash", title: "Add cash spent or received" %>
     </div>
     <% if @tray.any? %>
-      <%# Remember, as a switch that says what it does (the sheet has a copy,
-          kept in step; on a phone that one is the only one shown). %>
-      <label class="file-sheet-remember tray-remember">
-        <span class="file-sheet-remember-text">
-          <strong>Remember for next time</strong>
-          <small>Later ones from the same place file themselves.</small>
-        </span>
-        <%= check_box_tag :remember, "1", @remember, role: "switch", class: "switch",
-                          data: { filing_target: "remember", action: "filing#syncRemember" } %>
-      </label>
       <p class="sort-hint">Tap one to choose where it goes.</p>
       <ul class="item-list tray-list">
         <%= render partial: "home/tray_item", collection: @tray, as: :transaction %>
@@ -159,15 +149,16 @@
       <p class="file-sheet-title"><span data-filing-target="sheetTitle">Where does it go?</span> <strong class="file-sheet-amount" data-filing-target="sheetAmount"></strong></p>
       <button type="button" class="btn btn-quiet btn-small" data-action="filing#drop">Never mind</button>
     </div>
-    <%# The sheet's copy of the tray's Remember (kept in step), as a switch
-        that says what it will do for this payee. %>
+    <%# "Remember for next time" lives only here, in the card's sheet (or
+        panel beside it), and starts off for every card: filing_controller.js
+        clears it each time a card is opened or picked up to drag. %>
     <label class="file-sheet-remember">
       <span class="file-sheet-remember-text">
         <strong>Remember for next time</strong>
-        <small data-filing-target="rememberHint">Later ones from the same place file themselves.</small>
+        <small data-filing-target="rememberHint">Just this one. Later ones from the same place will wait here to be sorted.</small>
       </span>
-      <%= check_box_tag :remember_here, "1", @remember, role: "switch", class: "switch",
-                        data: { filing_target: "remember", action: "filing#syncRemember" } %>
+      <%= check_box_tag :remember_here, "1", false, role: "switch", class: "switch",
+                        data: { filing_target: "remember", action: "filing#sayRemember" } %>
     </label>
     <div class="file-sheet-zones">
       <div class="sheet-zone is-income" data-filing-target="zone" data-as="income" data-label="Income"><%= icon(:download) %> Income</div>
