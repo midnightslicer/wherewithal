@@ -40,6 +40,19 @@ class BudgetScopingTest < ActionDispatch::IntegrationTest
     assert_nil bank_transactions(:kroger).reload.filed_as
   end
 
+  test "split categories, refund charges and mixed-payee transactions stay on their budget" do
+    transaction = bank_transactions(:kroger)
+    assert_raises(ActiveRecord::RecordInvalid) do
+      transaction.split!(slices: [ { category: categories(:groceries), amount_cents: -12_000 },
+                                   { category: categories(:joneses_payroll), amount_cents: -345 } ], by: users(:admin))
+    end
+    assert_raises(ActiveRecord::RecordInvalid) do
+      transaction.split!(slices: [ { category: categories(:groceries), amount_cents: -12_345 } ],
+                         refund_of: @secret, by: users(:admin))
+    end
+    assert_empty transaction.reload.slices
+  end
+
   test "switching to a budget you aren't on does nothing" do
     post switch_budget_path, params: { budget_id: budgets(:joneses).id }
     get bank_transactions_path

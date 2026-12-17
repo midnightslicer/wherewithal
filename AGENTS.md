@@ -85,6 +85,15 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   the transaction's own page) and starts off for every card: it is
   never carried from one filing to the next, so a straight drag never
   makes a rule.
+- **Splits.** A bank charge can be cut into signed `TransactionSlice`s
+  (category, amount, note and optional receipt items); they are the only
+  source of category spending and must add up to the parent exactly.
+  Splitting marks the payee `MixedPayee` ("sells everything") and removes
+  its filing rule. Cash keeps one slice and cannot be split. Unfiling, or
+  Mercury changing a charge's amount, keeps slices as a draft for the
+  editor. Refunds can point at the original charge with `refund_of_id`.
+  The splits API is how a person's agent files receipt detail; the app
+  itself runs no AI and reads no email.
 - **Spreadsheet** (Activity > Spreadsheet, `SpreadsheetsController`,
   `TransactionsCsv`). Anyone on the budget downloads its transactions as
   a CSV between two dates (one account or all; cancelled and failed left
@@ -224,8 +233,8 @@ copy of the app.
   `mercury_import.rb` (one connection), `bank_refresh.rb` (the schedule),
   `budget_alerts.rb` (what people hear afterwards).
 - `month_plan.rb`, `category.rb`, `income_source.rb`, `money.rb` (parsing
-  and formatting cents), `bank_transaction.rb` (`file!`, `match_key`),
-  `filing_rule.rb`.
+  and formatting cents), `transaction_slice.rb`, `mixed_payee.rb`,
+  `bank_transaction.rb` (`file!`, `split!`, `match_key`), `filing_rule.rb`.
 - `app/controllers/api/v1/`: the API. `BaseController` has the key check,
   errors, money and month parsing, and every JSON shape; the skill's
   reference (`app/views/agents/skill/api.text.erb`) documents each route.

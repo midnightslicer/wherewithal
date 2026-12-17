@@ -83,7 +83,12 @@ class SpreadsheetsController < ApplicationController
   # The file, saved under a random name only the session knows.
   def keep(raw)
     FileUtils.mkdir_p(DIR)
-    Dir.glob(DIR.join("*.csv")).each { |old| File.delete(old) if File.mtime(old) < KEEP_FOR.ago }
+    Dir.glob(DIR.join("*.csv")).each do |old|
+      File.delete(old) if File.mtime(old) < KEEP_FOR.ago
+    rescue Errno::ENOENT
+      # Another request cleaned up this file after the directory was listed.
+      next
+    end
     name = SecureRandom.hex(16)
     File.binwrite(DIR.join("#{name}.csv"), raw)
     name

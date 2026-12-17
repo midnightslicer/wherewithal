@@ -16,8 +16,10 @@ class FilingRule < ApplicationRecord
   # Remembers (or changes) where this payee's transactions go. `agent`:
   # the agent's name, when it came through the API.
   def self.learn(transaction, by:, agent: nil)
+    return if MixedPayee.mixed?(transaction.budget, transaction) || transaction.mixed_payee
+
     rule = transaction.budget.filing_rules.find_or_initialize_by(match: transaction.match_key)
-    rule.update!(filed_as: transaction.filed_as, category: transaction.category, created_by: by, created_by_agent: agent)
+    rule.update!(filed_as: transaction.filed_as, category: transaction.single_category, created_by: by, created_by_agent: agent)
     rule
   end
 
@@ -29,11 +31,12 @@ class FilingRule < ApplicationRecord
   # Files whichever unsorted transactions a rule matches. Returns how many.
   def self.apply(budget, transactions)
     rules = budget.filing_rules.includes(:category).index_by(&:match)
-    return 0 if rules.empty?
+    mixed = budget.mixed_payees.pluck(:match)
+    return 0 if rules.empty? || (rules.keys & mixed).size == rules.size
 
     transactions.count do |transaction|
       rule = rules[transaction.match_key]
-      next false unless rule && !transaction.sorted?
+      next false unless rule && !transaction.sorted? && !mixed.include?(transaction.match_key)
 
       transaction.file!(as: rule.filed_as, category: rule.category, by: nil, via: "rule")
       true

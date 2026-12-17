@@ -26,7 +26,29 @@
     </table>
   </div>
   <p class="form-hint">Forgetting a rule leaves what it already filed where it is.</p>
-<% else %>
+<% end %>
+
+<% if current_budget.mixed_payees.any? %>
+  <h2 class="section-title">Places that sell different kinds of things</h2>
+  <p class="page-intro">These never learn a rule or file themselves. Split each purchase into the categories it belongs to.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>From</th><th>Marked by</th><th></th></tr></thead>
+      <tbody>
+        <% current_budget.mixed_payees.order(:match).each do |marker| %>
+          <tr id="<%= dom_id(marker) %>">
+            <td><%= marker.match %></td>
+            <td><%= marker.made_by_name || "Someone who has left" %></td>
+            <td class="table-actions"><%= button_to "Forget", mixed_payee_path(marker), method: :delete, class: "btn btn-quiet btn-small" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <p class="form-hint">Forgetting one lets later purchases learn rules again. What's already filed stays put.</p>
+<% end %>
+
+<% if @rules.empty? && current_budget.mixed_payees.empty? %>
   <div class="empty-state">
     <span class="banner-icon"><%= icon(:repeat) %></span>
     <h2>No rules yet</h2>

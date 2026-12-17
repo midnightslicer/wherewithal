@@ -31,7 +31,7 @@ const SCROLL_SPEED = 14
 const LIFT_ABOVE = 56 // px the shrunken card floats above a finger on a phone
 
 export default class extends Controller {
-  static targets = ["item", "zone", "remember", "count", "sheet", "sheetTitle", "sheetAmount", "backdrop", "rememberHint"]
+  static targets = ["item", "zone", "remember", "count", "sheet", "sheetTitle", "sheetAmount", "backdrop", "rememberHint", "splitEditor"]
   static values = { status: String }
 
   connect() {
@@ -265,7 +265,69 @@ export default class extends Controller {
     this.file(item, zone)
   }
 
+  // The editor arrives only when asked for: every tray card would otherwise
+  // carry a whole form. Without JavaScript its File link opens the same form.
+  editSplit(event) {
+    if (!this.picked || !this.hasSplitEditorTarget) return
+    const frame = this.splitEditorTarget
+    const button = event.currentTarget
+    const showEditor = () => {
+      this.onSplitLoaded = null
+      this.sheetTarget.classList.remove("is-loading-split")
+      this.sheetTarget.classList.add("is-editing-split")
+      if (button) {
+        button.hidden = true
+        button.disabled = false
+        button.removeAttribute("aria-busy")
+        const label = button.querySelector("[data-split-label]")
+        if (label) label.textContent = "Split across categories"
+      }
+      frame.querySelector("select, input:not([type=hidden]), textarea, button")?.focus({ preventScroll: true })
+    }
+    if (frame.getAttribute("src") === this.picked.dataset.splitUrl && frame.hasAttribute("loaded")) {
+      showEditor()
+      return
+    }
+
+    // Leave the choices in place until the editor arrives. Hiding them first
+    // makes the sheet collapse and then jump open on a slow connection.
+    this.sheetTarget.classList.remove("is-editing-split")
+    this.sheetTarget.classList.add("is-loading-split")
+    frame.hidden = false
+    frame.removeAttribute("loaded")
+    if (button) {
+      button.hidden = false
+      button.disabled = true
+      button.setAttribute("aria-busy", "true")
+      const label = button.querySelector("[data-split-label]")
+      if (label) label.textContent = "Opening…"
+    }
+    this.onSplitLoaded = showEditor
+    frame.addEventListener("turbo:frame-load", showEditor, { once: true })
+    frame.src = this.picked.dataset.splitUrl
+  }
+
+  closeSplitEditor() {
+    if (!this.hasSplitEditorTarget) return
+    const frame = this.splitEditorTarget
+    if (this.onSplitLoaded) frame.removeEventListener("turbo:frame-load", this.onSplitLoaded)
+    this.onSplitLoaded = null
+    this.sheetTarget.classList.remove("is-loading-split")
+    frame.hidden = true
+    frame.removeAttribute("src")
+    this.sheetTarget.classList.remove("is-editing-split")
+    const button = this.sheetTarget.querySelector(".tray-split")
+    if (button) {
+      button.hidden = false
+      button.disabled = false
+      button.removeAttribute("aria-busy")
+      const label = button.querySelector("[data-split-label]")
+      if (label) label.textContent = "Split across categories"
+    }
+  }
+
   drop() {
+    this.closeSplitEditor()
     this.closeSheet()
     if (!this.picked) return
     this.picked.classList.remove("is-picked")
@@ -308,8 +370,12 @@ export default class extends Controller {
     if (!this.hasSheetTarget) return
     this.sheetTitleTarget.textContent = `File ${this.payee(item)}`
     this.sheetPayee = this.payee(item)
+    this.closeSplitEditor()
+    const mixed = item.dataset.mixedPayee === "true"
+    this.rememberTargets.forEach((box) => { box.disabled = mixed })
     this.resetRemember()
     this.sayRemember()
+    if (mixed) this.rememberHintTarget.textContent = `${this.payee(item)} sells everything, so it won't be filed automatically.`
     if (this.hasSheetAmountTarget) this.sheetAmountTarget.textContent = item.querySelector(".amount")?.textContent.trim() || ""
     const beside = !this.narrow()
     this.sheetTarget.classList.toggle("is-beside", beside)

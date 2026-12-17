@@ -17,6 +17,12 @@ Rails.application.routes.draw do
   root to: "home#show"
   post   "transactions/:id/filing", to: "filings#create",  as: :transaction_filing
   delete "transactions/:id/filing", to: "filings#destroy"
+  get "transactions/:transaction_id/splits/new", to: "splits#new", as: :new_transaction_split
+  post "transactions/:transaction_id/splits", to: "splits#create", as: :transaction_splits
+  get "transactions/:transaction_id/splits/edit", to: "splits#edit", as: :edit_transaction_split
+  patch "transactions/:transaction_id/splits", to: "splits#update"
+  post "transactions/:id/mixed_payee", to: "mixed_payees#create", as: :transaction_mixed_payee
+  delete "mixed_payees/:id", to: "mixed_payees#destroy", as: :mixed_payee
   get "activity", to: "bank_transactions#index", as: :bank_transactions
   # The transactions as a CSV between two dates, and importing one back
   # (before activity/:id, which would take "spreadsheet" for an id).
@@ -73,6 +79,7 @@ Rails.application.routes.draw do
       delete "months/:month/income", to: "months#clear_income", constraints: { month: /\d{4}-\d{2}|current/ }
       resources :transactions, only: [ :index, :show, :create, :update, :destroy ] do
         resource :filing, only: [ :update, :destroy ]
+        resource :splits, only: :update
       end
       # Many filings at once (sorting a whole tray): all or nothing.
       post "filings", to: "filings#batch", as: :filings
@@ -81,6 +88,7 @@ Rails.application.routes.draw do
       end
       resources :income_sources, only: [ :index, :show, :create, :update, :destroy ], path: "income"
       resources :rules, only: [ :index, :destroy ]
+      resources :mixed_payees, only: [ :create, :destroy ]
       resources :accounts, only: [ :index, :update ]
       post "refresh", to: "refreshes#create", as: :refresh
       # Anything else under /api: a JSON 404, not the HTML page.

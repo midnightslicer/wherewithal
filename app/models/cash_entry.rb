@@ -26,7 +26,7 @@ class CashEntry
     new(budget: transaction.budget, transaction: transaction, payee: transaction.counterparty_name,
         amount: Money.format_plain(transaction.amount_cents.abs), direction: transaction.amount_cents.negative? ? "out" : "in",
         occurred_on: transaction.occurred_on, note: transaction.note,
-        to: transaction.filed_as == "category" ? "category-#{transaction.category_id}" : transaction.filed_as.to_s)
+        to: transaction.filed_as == "category" ? "category-#{transaction.single_category&.id}" : transaction.filed_as.to_s)
   end
 
   def initialize(budget:, transaction: nil, **attributes)
@@ -47,6 +47,7 @@ class CashEntry
                                                      status: "sent", kind: "cash", entered_by: by,
                                                      entered_by_agent: agent)
       noon = occurred_on.in_time_zone(@budget.zone || Time.zone).change(hour: 12)
+      @transaction.unfile! if @transaction.persisted? && @transaction.filed_as.present?
       @transaction.update!(counterparty_name: payee.squish, amount_cents: direction == "out" ? -cents : cents,
                            occurred_on: occurred_on, occurred_at: noon, posted_at: noon, note: note.to_s.strip.presence)
       as, category = place

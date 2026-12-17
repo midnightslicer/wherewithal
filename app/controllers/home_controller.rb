@@ -7,7 +7,9 @@ class HomeController < ApplicationController
 
   def show
     @plan = current_budget.plan(month_param)
-    @tray = current_budget.unsorted_transactions.includes(:bank_account).limit(60).to_a
+    @tray = current_budget.unsorted_transactions.includes(:bank_account, slices: :category).limit(60).to_a
+    mixed = current_budget.mixed_payees.pluck(:match)
+    @tray.each { |transaction| transaction.mixed_payee_matches = mixed }
     @tray_total = current_budget.unsorted_transactions.count
     @refresh = current_budget.refresh
     @connections = current_budget.mercury_connections.to_a

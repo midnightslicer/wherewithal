@@ -8,7 +8,7 @@
 class BankAccount < ApplicationRecord
   belongs_to :budget
   belongs_to :mercury_connection, optional: true
-  has_many :bank_transactions, dependent: :delete_all
+  has_many :bank_transactions, dependent: :destroy
 
   scope :counted, -> { where(included: true) }
   scope :in_display_order, -> { order(:account_type, :name, :id) }

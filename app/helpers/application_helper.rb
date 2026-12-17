@@ -52,6 +52,18 @@ module ApplicationHelper
     end
   end
 
+  def split_amount_value(value, abs: false)
+    value = value.abs if abs && value.is_a?(Integer)
+    value.is_a?(Integer) ? Money.format_plain(value) : value.to_s
+  end
+
+  def remainder_text(sum, total)
+    left = total.to_i - sum.to_i
+    return "Adds up exactly." if left.zero?
+
+    "#{money(left.abs)} #{left.positive? ? 'left to divide' : 'too much'}."
+  end
+
   # "Sarah's", "James'".
   def possessive(name)
     name.end_with?("s") ? "#{name}'" : "#{name}'s"

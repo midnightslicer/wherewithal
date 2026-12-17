@@ -2,11 +2,13 @@
 # keeps Mercury's sign: negative is money going out.
 #
 # A new one waits in the sorting tray (`filed_as` nil) until someone drags
-# it into a category, or marks it income or a transfer between their own
-# accounts; a FilingRule (learned from an earlier drag) or someone's agent
-# (through the API) can file it first. `filed_via` says which, so the Activity page can show
-# it and anyone can change it.
+# it into a category, splits a charge, or marks it income or a transfer.
+# Every category filing has one or more slices; slices are the only source
+# of category spending. An unfiled transaction may keep slices as a draft
+# after unfiling or when Mercury changes the charge's amount.
 class BankTransaction < ApplicationRecord
+  include RefreshesBudget
+
   FILED_AS = %w[category income transfer].freeze
   FILED_VIA = %w[person rule agent].freeze
   # Mercury statuses that never moved money: they're kept but not counted.
@@ -15,13 +17,18 @@ class BankTransaction < ApplicationRecord
   belongs_to :budget
   belongs_to :bank_account
   belongs_to :entered_by, class_name: "User", optional: true # who typed it in (cash)
-  belongs_to :category, optional: true
   belongs_to :filed_by, class_name: "User", optional: true
+  belongs_to :refund_of, class_name: "BankTransaction", optional: true
+
+  has_many :slices, -> { order(:position, :id) }, class_name: "TransactionSlice", dependent: :delete_all,
+           inverse_of: :bank_transaction, autosave: true
+  has_many :returns, class_name: "BankTransaction", foreign_key: :refund_of_id, dependent: :nullify
 
   validates :mercury_id, presence: true, uniqueness: { scope: :budget_id }
   validates :filed_as, inclusion: { in: FILED_AS }, allow_nil: true
   validates :filed_via, inclusion: { in: FILED_VIA }, allow_nil: true
-  validate :category_matches_filing
+  validate :slices_match_filing
+  validate :refund_is_on_this_budget
 
   scope :counted, -> { where.not(status: VOID).where(bank_account_id: BankAccount.counted.select(:id)) }
   scope :unsorted, -> { where(filed_as: nil) }
@@ -29,6 +36,16 @@ class BankTransaction < ApplicationRecord
   scope :newest_first, -> { order(occurred_at: :desc, id: :desc) }
   scope :in_month, ->(month) { where(occurred_on: month.beginning_of_month..month.end_of_month) }
   scope :spending, -> { where(filed_as: "category") }
+  scope :with_category, ->(id) { spending.where(id: TransactionSlice.where(category_id: id).select(:bank_transaction_id)) }
+  scope :search, ->(term) {
+    term = term.to_s.strip
+    return none if term.blank?
+
+    needle = "%#{ActiveRecord::Base.sanitize_sql_like(term)}%"
+    slice_ids = TransactionSlice.where("note LIKE :needle OR items LIKE :needle", needle: needle).select(:bank_transaction_id)
+    where("counterparty_name LIKE :needle OR bank_description LIKE :needle OR note LIKE :needle", needle: needle)
+      .or(where(id: slice_ids))
+  }
 
   def money_in? = amount_cents.positive?
   def cash? = bank_account&.cash?
@@ -51,17 +68,97 @@ class BankTransaction < ApplicationRecord
     self.class.match_key(payee)
   end
 
-  # Files it: into a category, or as income or a transfer. `by` is the
-  # person who did it, if a person did (or whose agent did); `agent` the
-  # agent's name, when it came through the API.
-  def file!(as:, category: nil, by: nil, via: "person", agent: nil)
-    update!(filed_as: as, category: (category if as == "category"), filed_by: by, filed_via: via,
-            filed_by_agent: (agent if via == "agent"), filed_at: Time.current)
+  def mixed_payee
+    return @mixed_payee_matches.include?(match_key) if defined?(@mixed_payee_matches)
+
+    budget.mixed_payees.exists?(match: match_key)
   end
 
-  # Back to the tray.
+  def mixed_payee_matches=(matches)
+    @mixed_payee_matches = matches
+  end
+
+  def mixed_payee?
+    mixed_payee
+  end
+
+  def split? = slices.size > 1
+  def draft_slices? = filed_as.nil? && slices.any?
+  def split_changed? = draft_slices? && !slices_left_cents.zero?
+  def single_category = slices.size == 1 ? slices.first.category : nil
+
+  # Recent charges from this shop a money-in transaction might return.
+  def return_candidates
+    return self.class.none unless money_in?
+
+    budget.bank_transactions.counted.where.not(id: id).where(amount_cents: ..0)
+          .where("counterparty_name = ? OR bank_description = ?", payee, payee)
+          .where(occurred_on: 120.days.ago.to_date..Date.current)
+          .where(id: TransactionSlice.select(:bank_transaction_id)).newest_first.limit(20)
+  end
+
+  # Files it: into a category, as income or as a transfer. A category filing
+  # is one slice. Income, transfer and unfiling collapse any old slices.
+  def file!(as:, category: nil, by: nil, via: "person", agent: nil)
+    transaction do
+      self.filed_as = as
+      self.filed_by = by
+      self.filed_via = via
+      self.filed_by_agent = (agent if via == "agent")
+      self.filed_at = Time.current
+      self.refund_of = nil
+      if as == "category"
+        if category.nil? || category.budget_id != budget_id
+          errors.add(:base, "Choose a category on this budget")
+          raise ActiveRecord::RecordInvalid.new(self)
+        end
+
+        self.slices = [ TransactionSlice.new(bank_transaction: self, category: category, amount_cents: amount_cents) ]
+      else
+        self.slices = []
+      end
+      save!
+    end
+  end
+
+  # Replaces a charge's slices only after the whole set validates. Two or
+  # more slices mark the shop mixed; one slice is an ordinary filing.
+  def split!(slices:, refund_of: nil, by: nil, via: "person", agent: nil)
+    transaction do
+      if cash?
+        errors.add(:base, "Cash stays in one category")
+        raise ActiveRecord::RecordInvalid.new(self)
+      end
+      if refund_of && (refund_of.budget_id != budget_id || refund_of.id == id)
+        raise ActiveRecord::RecordInvalid.new(self.tap { _1.errors.add(:refund_of, "must be a charge on this budget") })
+      end
+      self.filed_as = "category"
+      self.filed_by = by
+      self.filed_via = via
+      self.filed_by_agent = (agent if via == "agent")
+      self.filed_at = Time.current
+      self.refund_of = refund_of
+      self.slices = Array(slices).each_with_index.map do |attributes, position|
+        TransactionSlice.new(attributes.to_h.symbolize_keys.except(:id).merge(bank_transaction: self, position: position))
+      end
+      save!
+      MixedPayee.mark!(self, by: by, agent: agent) if split?
+      reload
+    end
+  end
+
+  # Back to the tray. The slices stay as a draft so nothing someone cut up
+  # is lost, and the editor opens prefilled.
   def unfile!
-    update!(filed_as: nil, category: nil, filed_by: nil, filed_via: nil, filed_by_agent: nil, filed_at: nil)
+    transaction do
+      self.filed_as = nil
+      self.filed_by = nil
+      self.filed_via = nil
+      self.filed_by_agent = nil
+      self.filed_at = nil
+      self.refund_of = nil
+      save!
+    end
   end
 
   # Who filed it, for "Filed under Groceries by …": a person, an agent by
@@ -79,23 +176,40 @@ class BankTransaction < ApplicationRecord
     entered_by_agent.presence || entered_by&.display_name
   end
 
-  # "Groceries", "Income", "Transfer", or nil while unsorted.
+  # "Groceries", "Split across 3 categories", "Income", "Transfer", or nil.
   def filing_label
     case filed_as
-    when "category" then category&.name || "A removed category"
+    when "category"
+      split? ? "Split across #{slices.size} categories" : (single_category&.name || "A removed category")
     when "income" then "Income"
     when "transfer" then "Transfer"
     end
   end
 
+  def slices_left_cents = amount_cents - slices.sum(&:amount_cents)
+
   private
 
-  def category_matches_filing
-    if filed_as == "category"
-      errors.add(:category, "must be chosen") unless category
-      errors.add(:category, "must be on this budget") if category && category.budget_id != budget_id
-    elsif category_id
-      errors.add(:category, "only goes with a category filing")
+  def slices_match_filing
+    if cash? && slices.size > 1
+      errors.add(:base, "Cash stays in one category")
+    elsif filed_as == "category"
+      errors.add(:base, "Choose at least one category") if slices.empty?
+      if slices.size > TransactionSlice::MAX_PER_TRANSACTION
+        errors.add(:base, "A transaction can have at most #{TransactionSlice::MAX_PER_TRANSACTION} slices")
+      end
+      left = amount_cents.to_i - slices.sum(&:amount_cents)
+      errors.add(:base, "$#{Money.format_plain(left.abs)} left to place") unless left.zero?
+    elsif slices.any? && filed_as.present?
+      errors.add(:base, "Slices only go with a category filing")
+    end
+  end
+
+  def refund_is_on_this_budget
+    return if refund_of.nil?
+
+    if refund_of.budget_id != budget_id || refund_of.id == id || refund_of.cash? || !refund_of.amount_cents.negative? || !money_in?
+      errors.add(:refund_of, "must be a bank charge on this budget")
     end
   end
 end

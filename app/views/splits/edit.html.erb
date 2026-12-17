@@ -1,0 +1,17 @@
+<% content_for :title, "Split #{@transaction.payee}" %>
+<%= render "shared/live" %>
+
+<div class="transaction-detail">
+  <div class="page-header">
+    <div>
+      <h1><%= icon(:split) %> Split <%= @transaction.payee %></h1>
+      <p class="transaction-amount"><%= signed_money(@transaction.amount_cents) %></p>
+    </div>
+    <div class="header-actions">
+      <%= link_to "Back to Activity", bank_transactions_path(month: month_param(@transaction.occurred_on)), class: "btn btn-quiet" %>
+    </div>
+  </div>
+  <div class="form-card">
+    <%= render "shared/split_editor" %>
+  </div>
+</div>

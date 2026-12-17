@@ -125,10 +125,13 @@ class CarriedBalances
       if from.nil? || from >= @month
         {}
       else
-        @plan.budget.bank_transactions.counted.spending
-             .where(category_id: @categories.map(&:id), occurred_on: from...@month)
-             .group(:category_id, Arel.sql("strftime('%Y-%m-01', occurred_on)")).sum(:amount_cents)
-             .to_h { |(id, month), cents| [ [ id, Date.parse(month) ], -cents ] }
+        transactions = @plan.budget.bank_transactions.counted.spending
+        TransactionSlice.joins(:bank_transaction).merge(transactions)
+                        .where(transaction_slices: { category_id: @categories.map(&:id) },
+                               bank_transactions: { occurred_on: from...@month })
+                        .group("transaction_slices.category_id", Arel.sql("strftime('%Y-%m-01', bank_transactions.occurred_on)"))
+                        .sum(:amount_cents)
+                        .to_h { |(id, month), cents| [ [ id, Date.parse(month) ], -cents ] }
       end
     end
   end

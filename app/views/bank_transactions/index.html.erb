@@ -44,11 +44,21 @@
     <%= link_to label, bank_transactions_path(request.query_parameters.merge(show: key == "all" ? nil : key)),
                 class: "status-chip #{key == @filter ? 'status-planned' : 'status-undone'}", "aria-current": ("page" if key == @filter) %>
   <% end %>
+  <%= form_with url: bank_transactions_path, method: :get, class: "inline-form activity-search", data: { controller: "autosubmit" } do |f| %>
+    <%= hidden_field_tag :month, month_param(@month) %>
+    <%= hidden_field_tag :show, params[:show] if params[:show].present? %>
+    <%= hidden_field_tag :category, @category.id if @category %>
+    <%= hidden_field_tag :account, @account.id if @account %>
+    <%= f.label :q, "Search", class: "visually-hidden" %>
+    <%= tag.input type: "search", name: "q", id: "q", value: @query, placeholder: "Search payees or notes", data: { action: "autosubmit#submit" } %>
+    <noscript><%= f.submit "Search", class: "btn btn-small" %></noscript>
+  <% end %>
   <% if @accounts.size > 1 %>
     <%= form_with url: bank_transactions_path, method: :get, class: "inline-form", data: { controller: "autosubmit" } do |f| %>
       <%= hidden_field_tag :month, month_param(@month) %>
       <%= hidden_field_tag :show, params[:show] if params[:show].present? %>
       <%= hidden_field_tag :category, @category.id if @category %>
+      <%= hidden_field_tag :q, @query if @query.present? %>
       <%= f.label :account, "Account", class: "visually-hidden" %>
       <%= f.select :account, options_for_select([ [ "All accounts", "" ] ] + @accounts.map { [ _1.label, _1.id ] }, @account&.id),
                    {}, data: { action: "autosubmit#submit" } %>
@@ -68,6 +78,9 @@
             <% if transaction.bank_account %><span><%= transaction.bank_account.label %></span><% end %>
             <% if transaction.void? %>
               <span class="status-chip status-undone"><%= transaction.status.humanize %></span>
+            <% elsif transaction.split? %>
+              <span class="status-chip status-planned split-chip"><%= icon(:split) %> <%= transaction.filing_label %></span>
+              <span class="split-parts"><%= transaction.slices.map { "#{_1.category.name}: #{money(_1.amount_cents, abs: true)}" }.join(" · ") %></span>
             <% elsif transaction.sorted? %>
               <span class="status-chip status-completed"><%= icon(:tag) %> <%= transaction.filing_label %></span>
             <% else %>
@@ -76,7 +89,11 @@
             <% if transaction.pending? %><span>Pending</span><% end %>
           </div>
         </div>
-        <%= signed_money(transaction.amount_cents) %>
+        <% if @category && (part = transaction.slices.find { _1.category_id == @category.id }) %>
+          <span class="split-category-amount" title="The part filed under <%= @category.name %>"><%= money(part.amount_cents, abs: true) %></span>
+        <% else %>
+          <%= signed_money(transaction.amount_cents) %>
+        <% end %>
       </li>
     <% end %>
   </ul>
@@ -87,9 +104,14 @@
   <div class="empty-state">
     <span class="banner-icon"><%= icon(:receipt) %></span>
     <h2>Nothing here</h2>
-    <p><%= if @category && @filter == "all" then "Nothing filed under #{@category.name} in #{@month.strftime('%B')} yet."
-            elsif @filter == "all" then "No transactions in #{@month.strftime('%B')} yet."
-            else "Nothing matches in #{@month.strftime('%B')}."
-            end %></p>
+    <% if @query.present? %>
+      <p>Nothing matches that search in <%= @month.strftime("%B") %>.</p>
+    <% elsif @category && @filter == "all" %>
+      <p>Nothing filed under <%= @category.name %> in <%= @month.strftime("%B") %> yet.</p>
+    <% elsif @filter == "all" %>
+      <p>No transactions in <%= @month.strftime("%B") %> yet.</p>
+    <% else %>
+      <p>Nothing matches in <%= @month.strftime("%B") %>.</p>
+    <% end %>
   </div>
 <% end %>

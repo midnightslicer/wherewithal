@@ -33,6 +33,9 @@ application.register("auto-refresh", AutoRefreshController)
 import ChangelogController from "./changelog_controller"
 application.register("changelog", ChangelogController)
 
+import SplitsController from "./splits_controller"
+application.register("splits", SplitsController)
+
 import FilingController from "./filing_controller"
 application.register("filing", FilingController)
 

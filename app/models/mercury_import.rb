@@ -80,7 +80,7 @@ class MercuryImport
   def import_transactions(client, accounts)
     since = connection.synced_at ? (connection.synced_at - OVERLAP).to_date : Date.current.prev_month.beginning_of_month
     rows = client.transactions(since: since)
-    known = @budget.bank_transactions.where(mercury_id: rows.map { _1["id"] }).index_by(&:mercury_id)
+    known = @budget.bank_transactions.where(mercury_id: rows.map { _1["id"] }).includes(slices: :category).index_by(&:mercury_id)
     zone = @budget.zone || Time.zone
 
     rows.each do |row|
@@ -94,6 +94,8 @@ class MercuryImport
         occurred_on: occurred_at.in_time_zone(zone).to_date, posted_at: time(row["postedAt"])
       }
       if (transaction = known[row["id"]])
+        changed_amount = attributes[:amount_cents] != transaction.amount_cents
+        transaction.unfile! if changed_amount && transaction.slices.any?
         transaction.update!(attributes)
       else
         @new_transactions << @budget.bank_transactions.create!(attributes.merge(mercury_id: row["id"]))

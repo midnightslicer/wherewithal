@@ -17,7 +17,7 @@ class FilingsController < ApplicationController
     return head(:unprocessable_content) unless BankTransaction::FILED_AS.include?(as)
 
     @transaction.file!(as: as, category: category, by: current_user)
-    remembered = remember? && FilingRule.learn(@transaction, by: current_user)
+    remembered = remember? && !@transaction.mixed_payee && FilingRule.learn(@transaction, by: current_user)
     also = remembered ? FilingRule.apply(current_budget, current_budget.unsorted_transactions.to_a) : 0
     BudgetAlerts.new(current_budget).after_filing
     current_budget.broadcast_refresh
@@ -25,6 +25,9 @@ class FilingsController < ApplicationController
     message = "Filed #{@transaction.payee} under #{@transaction.filing_label}."
     message += " #{helpers.pluralize(also, 'other')} from them went there too." if also.positive?
     message += " Later ones will go there too." if remembered && also.zero?
+    if remember? && @transaction.mixed_payee
+      message += " This place sells everything, so remembering was ignored."
+    end
     respond(message)
   end
 
@@ -57,19 +60,19 @@ class FilingsController < ApplicationController
     ActiveModel::Type::Boolean.new.cast(params[:remember])
   end
 
-  def respond(message)
+  def respond(message, kind = :notice)
     respond_to do |format|
       format.turbo_stream do
-        flash.now[:notice] = message
+        flash.now[kind] = message
         render turbo_stream: [
-          turbo_stream.prepend("flash", helpers.flash_message(message, :notice)),
+          turbo_stream.prepend("flash", helpers.flash_message(message, kind)),
           # The tray sends Turbo's request id, so the live refresh this
           # filing broadcasts to the budget is skipped on this page; this
           # one (with no id, so it isn't skipped too) is the only refresh.
           turbo_stream.refresh(request_id: nil)
         ]
       end
-      format.html { redirect_back_or_to root_path, notice: message, status: :see_other }
+      format.html { redirect_back_or_to root_path, flash: { kind => message }, status: :see_other }
     end
   end
 end

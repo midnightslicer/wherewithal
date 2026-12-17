@@ -6,8 +6,10 @@ class Budget < ApplicationRecord
   has_many :budget_memberships, dependent: :destroy
   has_many :users, through: :budget_memberships
   has_many :invitations, dependent: :destroy
+  has_many :mixed_payees, dependent: :delete_all
   # Transactions go before the accounts and categories they point at.
-  has_many :bank_transactions, dependent: :delete_all
+  has_many :bank_transactions, dependent: :destroy
+  has_many :transaction_slices, through: :bank_transactions, source: :slices
   has_many :filing_rules, dependent: :delete_all
   has_many :api_keys, dependent: :delete_all
   has_many :bank_accounts, dependent: :delete_all

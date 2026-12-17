@@ -93,6 +93,14 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_match(/object-src 'none'/, policy)
   end
 
+  test "receipt detail is filtered out of request logs" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    logged = filter.filter({ slices: [ { category_id: 1, amount_cents: -100, note: "private receipt note",
+                                        items: [ { name: "Private oat milk", amount_cents: 59 } ] } ] })
+    assert_no_match "private receipt note", logged.inspect
+    assert_no_match "Private oat milk", logged.inspect
+  end
+
   test "there is no public sign-up route" do
     get "/users/sign_up"
     assert_response :not_found

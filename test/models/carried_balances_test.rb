@@ -26,8 +26,8 @@ class CarriedBalancesTest < ActiveSupport::TestCase
     on = on.is_a?(Date) ? on : month(on) + 9
     @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "t-#{SecureRandom.hex(4)}",
                                       amount_cents: -cents, status: "sent", counterparty_name: "Payee",
-                                      occurred_at: on.to_time.change(hour: 12), occurred_on: on,
-                                      filed_as: "category", category: category)
+                                      occurred_at: on.to_time.change(hour: 12), occurred_on: on)
+          .tap { _1.file!(as: "category", category: category) }
   end
 
   def line(category, name) = @budget.plan(month(name)).lines.find { _1.category == category }

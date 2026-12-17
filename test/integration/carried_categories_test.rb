@@ -13,7 +13,8 @@ class CarriedCategoriesTest < ActionDispatch::IntegrationTest
   def spend(category, on, cents)
     @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "t-#{SecureRandom.hex(4)}",
                                       amount_cents: -cents, status: "sent", counterparty_name: "Payee",
-                                      occurred_at: on.to_time.change(hour: 12), occurred_on: on, filed_as: "category", category: category)
+                                      occurred_at: on.to_time.change(hour: 12), occurred_on: on)
+          .tap { _1.file!(as: "category", category: category) }
   end
 
   test "the form offers all three kinds, the bill's months to choose from, and carrying over" do

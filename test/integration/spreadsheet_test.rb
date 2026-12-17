@@ -27,6 +27,18 @@ class SpreadsheetTest < ActionDispatch::IntegrationTest
     CSV.generate { |out| out << headers; rows.each { out << _1 } }
   end
 
+  def split_kroger
+    bank_transactions(:kroger).split!(slices: [
+      { category: categories(:groceries), amount_cents: -8000, note: "=food", items: [ { "name" => "Milk", "amount_cents" => 300 }, { "name" => "Bread" } ] },
+      { category: categories(:rent), amount_cents: -4345, note: "Household", items: [ { "name" => "Cleaner", "amount_cents" => 4345 } ] }
+    ], by: users(:member))
+  end
+
+  def slice_row(id:, total:, category:, amount:, note: "", items: [], payee: "Kroger #512")
+    [ @month_start.iso8601, payee, total, "Category", category, "Checking ••4821", "", "", "sent", id,
+      "acct-smiths-checking", note, amount, items.to_json ]
+  end
+
   test "Activity links to the spreadsheet page, which has dates to choose" do
     get bank_transactions_path
     assert_select "a[href=?]", spreadsheet_path, text: /Spreadsheet/
@@ -100,12 +112,12 @@ class SpreadsheetTest < ActionDispatch::IntegrationTest
     assert_redirected_to bank_transactions_path
     assert_match "changed 2 transactions, added 1 cash transaction, and made 1 category (Housing)", flash[:notice]
 
-    assert_equal [ "category", "Groceries", users(:member) ], [ bank_transactions(:kroger).reload.filed_as, bank_transactions(:kroger).category.name, bank_transactions(:kroger).filed_by ]
+    assert_equal [ "category", "Groceries", users(:member) ], [ bank_transactions(:kroger).reload.filed_as, bank_transactions(:kroger).single_category.name, bank_transactions(:kroger).filed_by ]
     rent_paid = bank_transactions(:rent_paid).reload
-    assert_equal [ "Housing", -165000 ], [ rent_paid.category.name, rent_paid.amount_cents ]
+    assert_equal [ "Housing", -165000 ], [ rent_paid.single_category.name, rent_paid.amount_cents ]
     assert_equal 0, @budget.categories.find_by!(name: "Housing").amount_cents
     cash = @budget.bank_transactions.find_by!(counterparty_name: "-Farmers market")
-    assert_equal [ -1250, @month_start, "eggs", "Groceries" ], [ cash.amount_cents, cash.occurred_on, cash.note, cash.category.name ]
+    assert_equal [ -1250, @month_start, "eggs", "Groceries" ], [ cash.amount_cents, cash.occurred_on, cash.note, cash.single_category.name ]
     assert cash.cash?
 
     # The same file again changes nothing.
@@ -127,13 +139,13 @@ class SpreadsheetTest < ActionDispatch::IntegrationTest
     post import_spreadsheet_path
 
     cash = @budget.bank_transactions.find_by!(mercury_id: lunch["Transaction ID"])
-    assert_equal [ "Lunch out", -925, nil, nil ], [ cash.counterparty_name, cash.amount_cents, cash.filed_as, cash.category ]
+    assert_equal [ "Lunch out", -925, nil ], [ cash.counterparty_name, cash.amount_cents, cash.filed_as ]
   end
 
   test "a file without the filing columns leaves filing alone" do
     upload(csv([ [ @month_start.iso8601, "Oak Street Apartments", "-1650", "txn-rent" ] ], headers: [ "Date", "Payee", "Amount", "Transaction ID" ]))
     assert_select "p", text: /nothing in it to change/
-    assert_equal "Rent", bank_transactions(:rent_paid).reload.category.name
+    assert_equal "Rent", bank_transactions(:rent_paid).reload.single_category.name
   end
 
   test "bank transactions from another server are added to their account, or explained" do
@@ -190,6 +202,211 @@ class SpreadsheetTest < ActionDispatch::IntegrationTest
     upload("Date,Payee,Amount\n\"unclosed,1,2\n")
     assert_redirected_to spreadsheet_path
     assert_match "isn't a spreadsheet we can read", flash[:alert]
+  end
+
+  test "cleaning an old import tolerates another request removing it first" do
+    FileUtils.mkdir_p(SpreadsheetsController::DIR)
+    old = SpreadsheetsController::DIR.join("old-import.csv")
+    File.binwrite(old, "old")
+    File.utime(2.hours.ago.to_time, 2.hours.ago.to_time, old)
+    original_mtime = File.method(:mtime)
+    singleton = class << File; self; end
+    singleton.alias_method(:mtime_without_race, :mtime)
+    singleton.define_method(:mtime) do |path|
+      File.delete(path) if path.to_s == old.to_s
+      original_mtime.call(path)
+    end
+    name = SpreadsheetsController.new.send(:keep, "new")
+    assert File.exist?(SpreadsheetsController::DIR.join("#{name}.csv"))
+    assert_not File.exist?(old)
+  ensure
+    singleton&.alias_method(:mtime, :mtime_without_race)
+    singleton&.remove_method(:mtime_without_race)
+    File.delete(SpreadsheetsController::DIR.join("#{name}.csv")) if name && File.exist?(SpreadsheetsController::DIR.join("#{name}.csv"))
+  end
+
+  test "a split downloads one row per slice, with the bank amount repeated and slice details alongside" do
+    transaction = split_kroger
+    all_rows = download
+    rows = CSV.parse(CSV.generate { |out| out << all_rows.headers; all_rows.select { _1["Transaction ID"] == "txn-kroger" }.each { out << _1 } }, headers: true)
+
+    assert_equal 2, rows.size
+    assert_equal [ "-123.45", "-123.45" ], rows.map { _1["Amount"] }
+    assert_equal [ "Category", "Category" ], rows.map { _1["Filed as"] }
+    assert_equal [ "Groceries", "Rent" ], rows.map { _1["Category"] }
+    assert_equal [ "-80.00", "-43.45" ], rows.map { _1["Slice amount"] }
+    assert_equal [ "'=food", "Household" ], rows.map { _1["Slice note"] }
+    assert_equal [ transaction.slices.first.items, transaction.slices[1].items ], rows.map { _1["Receipt items"] }.map { JSON.parse(_1) }
+    assert_nil rows.first["Note"]
+  end
+
+  test "a downloaded split round trips without changing slice ids, notes or receipt items" do
+    transaction = split_kroger
+    before = transaction.slices.map { [ _1.id, _1.note, _1.items ] }
+    upload(download.to_csv)
+
+    assert_select "p", text: /nothing in it to change/
+    assert_select "button", text: /Import/, count: 0
+    assert_equal before, transaction.reload.slices.map { [ _1.id, _1.note, _1.items ] }
+  end
+
+  test "an archived category keeps its slices through a spreadsheet round trip" do
+    transaction = split_kroger
+    groceries = categories(:groceries)
+    groceries.retire!
+    before = transaction.slices.map { [ _1.id, _1.category_id, _1.note, _1.items ] }
+    upload(download.to_csv)
+
+    assert_select "p", text: /nothing in it to change/
+    assert_equal before, transaction.reload.slices.map { [ _1.id, _1.category_id, _1.note, _1.items ] }
+    assert_not @budget.categories.exists?(name: "Groceries")
+    assert_equal groceries, transaction.slices.first.category
+  end
+
+  test "slice categories, amounts, notes and items can be changed together, making an unknown category" do
+    transaction = split_kroger
+    all_rows = download
+    rows = CSV.parse(CSV.generate { |out| out << all_rows.headers; all_rows.select { _1["Transaction ID"] == "txn-kroger" }.each { out << _1 } }, headers: true)
+    rows.first["Category"] = "Household"
+    rows.first["Slice amount"] = "-90.00"
+    rows.first["Slice note"] = "Cleaning"
+    rows.first["Receipt items"] = [ { "name" => "Soap", "amount_cents" => 9000 } ].to_json
+    rows[1]["Slice amount"] = "-33.45"
+    upload(CSV.generate { |out| out << rows.headers; rows.each { out << _1 } })
+    assert_select "li", text: /Change 1 transaction/
+    assert_select "li", text: /Household/
+    post import_spreadsheet_path
+
+    assert_equal [ [ "Household", -9000, "Cleaning", [ { "name" => "Soap", "amount_cents" => 9000 } ] ],
+                   [ "Rent", -3345, "Household", [ { "name" => "Cleaner", "amount_cents" => 4345 } ] ] ],
+                 transaction.reload.slices.map { [ _1.category.name, _1.amount_cents, _1.note, _1.items ] }
+    assert_equal 0, @budget.categories.find_by!(name: "Household").amount_cents
+    assert_equal users(:member), transaction.filed_by
+  end
+
+  test "slice rows can split an unfiled bank transaction" do
+    upload(csv([
+      slice_row(id: "txn-kroger", total: "-123.45", category: "Groceries", amount: "-100", note: "Food"),
+      slice_row(id: "txn-kroger", total: "-123.45", category: "Rent", amount: "-23.45")
+    ]))
+    assert_select "li", text: /Change 1 transaction/
+    post import_spreadsheet_path
+
+    transaction = bank_transactions(:kroger).reload
+    assert transaction.split?
+    assert_equal [ -10000, -2345 ], transaction.slices.map(&:amount_cents)
+    assert_equal "Food", transaction.slices.first.note
+  end
+
+  test "an unknown bank transaction with repeated ids is added once with its slices" do
+    upload(csv([
+      slice_row(id: "txn-new-split", total: "-20", category: "Groceries", amount: "-12.50", payee: "New Shop"),
+      slice_row(id: "txn-new-split", total: "-20", category: "Rent", amount: "-7.50", payee: "New Shop")
+    ]))
+    assert_select "li", text: /Add 1 bank transaction/
+    assert_difference -> { @budget.bank_transactions.count } => 1 do
+      post import_spreadsheet_path
+    end
+
+    transaction = @budget.bank_transactions.find_by!(mercury_id: "txn-new-split")
+    assert transaction.split?
+    assert_equal [ -1250, -750 ], transaction.slices.map(&:amount_cents)
+    assert_equal bank_accounts(:smiths_checking), transaction.bank_account
+  end
+
+  test "non-adjacent rows sharing an id are still one split" do
+    upload(csv([
+      slice_row(id: "txn-kroger", total: "-123.45", category: "Groceries", amount: "-100"),
+      slice_row(id: "txn-rent", total: "-1650", category: "Rent", amount: "-1650", payee: "Oak Street Apartments"),
+      slice_row(id: "txn-kroger", total: "-123.45", category: "Rent", amount: "-23.45")
+    ]))
+    assert_select "li", text: /Change 1 transaction/
+    post import_spreadsheet_path
+
+    assert_equal [ -10000, -2345 ], bank_transactions(:kroger).reload.slices.map(&:amount_cents)
+    assert_equal 1, bank_transactions(:rent_paid).reload.slices.count
+  end
+
+  test "a mix of category and unfiled rows for one id is rejected with its first row number" do
+    upload(csv([
+      slice_row(id: "txn-kroger", total: "-123.45", category: "Groceries", amount: "-100"),
+      [ @month_start.iso8601, "Kroger #512", "-123.45", "To sort", "", "Checking ••4821", "", "", "sent", "txn-kroger",
+        "acct-smiths-checking", "", "-23.45", "[]" ]
+    ]))
+    assert_select "li", text: /Row 2 and the other rows with Transaction ID txn-kroger mix categories with Income, Transfer or To sort/
+    assert_select "p", text: /nothing in it to change/
+    post import_spreadsheet_path
+    assert_nil bank_transactions(:kroger).reload.filed_as
+  end
+
+  test "slice amounts must add up to the bank total and keep its sign" do
+    upload(csv([
+      slice_row(id: "txn-kroger", total: "-123.45", category: "Groceries", amount: "-100"),
+      slice_row(id: "txn-kroger", total: "-123.45", category: "Rent", amount: "-20")
+    ]))
+    assert_select "li", text: /Row 2 and its other slices add up/
+    assert_select "p", text: /nothing in it to change/
+
+    upload(csv([ slice_row(id: "txn-kroger", total: "-123.45", category: "Groceries", amount: "123.45") ]))
+    assert_select "li", text: /Row 2 has a slice amount with a different sign/
+  end
+
+  test "receipt items must be a JSON list of named items, with row numbers for bad ones" do
+    upload(csv([
+      slice_row(id: "txn-kroger", total: "-123.45", category: "Groceries", amount: "-100", items: []).tap { _1[-1] = "not json" },
+      slice_row(id: "txn-kroger", total: "-123.45", category: "Rent", amount: "-23.45")
+    ]))
+    assert_select "li", text: /Row 2 has Receipt items that aren't valid JSON/
+    assert_select "p", text: /nothing in it to change/
+
+    upload(csv([ slice_row(id: "txn-kroger", total: "-123.45", category: "Groceries", amount: "-123.45", items: [ { "cost" => 1 } ]) ]))
+    assert_select "li", text: /Row 2 has an invalid receipt item 1/
+  end
+
+  test "one row cannot stand in for an existing split, and repeated rows must describe the same transaction" do
+    transaction = split_kroger
+    upload(csv([ slice_row(id: "txn-kroger", total: "-123.45", category: "Groceries", amount: "-123.45") ]))
+    assert_select "li", text: /Row 2 is only one row for a transaction split into 2 slices/
+    assert_equal 2, transaction.reload.slices.count
+
+    upload(csv([
+      slice_row(id: "txn-kroger", total: "-123.45", category: "Groceries", amount: "-100"),
+      slice_row(id: "txn-kroger", total: "-123.45", category: "Rent", amount: "-23.45", payee: "Different shop")
+    ]))
+    assert_select "li", text: /Row 2 and the other rows with Transaction ID txn-kroger have different dates, payees, amounts or accounts/
+    assert_equal 2, transaction.reload.slices.count
+  end
+
+  test "cash rows keep working and cannot be split" do
+    post cash_transactions_path, params: { cash_entry: { direction: "out", amount: "8", payee: "Lunch", occurred_on: @yesterday.to_s,
+                                                         to: "category-#{categories(:groceries).id}" } }
+    cash = @budget.bank_transactions.find_by!(counterparty_name: "Lunch")
+    upload(csv([
+      slice_row(id: cash.mercury_id, total: "-8", category: "Groceries", amount: "-5", payee: "Lunch"),
+      slice_row(id: cash.mercury_id, total: "-8", category: "Rent", amount: "-3", payee: "Lunch")
+    ]))
+    assert_select "li", text: /Row 2 splits a cash transaction/
+    assert_equal 1, cash.reload.slices.count
+    assert_equal "Groceries", cash.single_category.name
+  end
+
+  test "a draft split downloads as one unfiled row and round trips without losing its slices" do
+    transaction = split_kroger
+    transaction.unfile!
+    before = transaction.slices.map { [ _1.id, _1.note, _1.items ] }
+    upload(download.to_csv)
+
+    assert_select "p", text: /nothing in it to change/
+    assert_equal before, transaction.reload.slices.map { [ _1.id, _1.note, _1.items ] }
+    assert_nil transaction.filed_as
+  end
+
+  test "split rows without slice amounts are explained rather than guessed" do
+    row = slice_row(id: "txn-kroger", total: "-123.45", category: "Groceries", amount: "-100")
+    row.delete_at(12) # Slice amount
+    upload(csv([ row ], headers: TransactionsCsv::HEADERS - [ "Slice amount" ]))
+    assert_select "li", text: /Row 2 has split rows but no Slice amount column/
+    assert_select "p", text: /nothing in it to change/
   end
 
   test "another budget's people can't download this one" do

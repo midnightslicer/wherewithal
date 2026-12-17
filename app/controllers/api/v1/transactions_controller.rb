@@ -10,23 +10,29 @@ module Api
 
       before_action :require_change!, only: [ :create, :update, :destroy ]
       before_action :set_cash_transaction, only: [ :update, :destroy ]
-
+      before_action :preload_transaction, only: :show
       # Filters (all optional): month, or from/to (dates); unsorted=true;
-      # filed_as; category_id; account_id; search; include_uncounted=true
-      # (cancelled ones, and accounts left out of the budget); limit; page.
+      # filed_as; category_id (any slice); account_id; search (payee, bank
+      # text, transaction note, slice notes and receipt items);
+      # include_uncounted=true; limit; page.
       def index
-        scope = current_budget.bank_transactions.includes(:bank_account, :category, :filed_by, :entered_by).newest_first
+        scope = current_budget.bank_transactions.includes(:bank_account, :filed_by, :entered_by, slices: :category).newest_first
         scope = scope.counted unless boolean_param(:include_uncounted)
         scope = filter(scope)
         limit = (params[:limit].presence || PER_PAGE).to_i.clamp(1, MAX_PER_PAGE)
         page = [ params[:page].to_i, 1 ].max
         rows = scope.offset((page - 1) * limit).limit(limit + 1).to_a
-        render json: { transactions: rows.first(limit).map { transaction_json(_1) }, page: page,
+        mixed_payee_matches = current_budget.mixed_payees.pluck(:match)
+        transactions = rows.first(limit).map do |transaction|
+          transaction.mixed_payee_matches = mixed_payee_matches
+          transaction_json(transaction)
+        end
+        render json: { transactions: transactions, page: page,
                        next_page: (page + 1 if rows.size > limit) }
       end
 
       def show
-        render json: transaction_json(find!(current_budget.bank_transactions, params[:id], "transaction"))
+        render json: transaction_json(@transaction)
       end
 
       # Cash spent or received: {payee, amount, direction (out/in), date,
@@ -71,22 +77,27 @@ module Api
           scope = scope.where(filed_as: params[:filed_as])
         end
         if params[:category_id].present?
-          scope = scope.where(filed_as: "category", category: find!(current_budget.all_categories, params[:category_id], "category"))
+          category = find!(current_budget.all_categories, params[:category_id], "category")
+          scope = scope.where(id: TransactionSlice.where(category_id: category.id).select(:bank_transaction_id))
         end
         scope = scope.where(bank_account: find!(current_budget.bank_accounts, params[:account_id], "account")) if params[:account_id].present?
         if (search = params[:search].to_s.strip.presence)
-          like = "%#{BankTransaction.sanitize_sql_like(search.downcase)}%"
-          scope = scope.where("LOWER(counterparty_name) LIKE :q OR LOWER(bank_description) LIKE :q OR LOWER(note) LIKE :q", q: like)
+          scope = scope.search(search)
         end
         scope
       end
 
       def set_cash_transaction
-        @transaction = find!(current_budget.bank_transactions, params[:id], "transaction")
+        @transaction = find!(current_budget.bank_transactions.includes(:slices, :bank_account), params[:id], "transaction")
         return if @transaction.cash?
 
         raise Refused, "Only cash can be changed or removed: bank transactions come from Mercury. " \
-                       "To file one, PUT /api/v1/transactions/#{@transaction.id}/filing."
+                       "To file one, PUT /api/v1/transactions/#{@transaction.id}/filing. " \
+                       "To split one, PUT /api/v1/transactions/#{@transaction.id}/splits."
+      end
+
+      def preload_transaction
+        @transaction = find!(current_budget.bank_transactions.includes(:bank_account, slices: :category), params[:id], "transaction")
       end
 
       # CashEntry's attributes from what was sent; `defaults` for a new one.

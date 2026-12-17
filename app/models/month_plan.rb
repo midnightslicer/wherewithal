@@ -86,7 +86,8 @@ class MonthPlan
   # then everything else.
   def lines
     @lines ||= begin
-      spent = filed.spending.group(:category_id).sum(:amount_cents)
+      spent = TransactionSlice.joins(:bank_transaction).merge(filed.spending)
+                             .group(:category_id).sum(:amount_cents)
       categories = budget.categories.select(&:persisted?) # not one being built in a form
       carried = CarriedBalances.new(self, categories).to_h
       wanted = categories.to_h { |category| [ category.id, carried[category.id]&.wanted_cents || category.planned_cents(income_planned_cents) ] }
@@ -120,7 +121,9 @@ class MonthPlan
   # Money spent from categories that have since been removed, so the month
   # still adds up.
   def spent_elsewhere_cents
-    @spent_elsewhere_cents ||= -filed.spending.where(category_id: budget.all_categories.where.not(archived_at: nil).select(:id)).sum(:amount_cents)
+    @spent_elsewhere_cents ||= -TransactionSlice.joins(:bank_transaction).merge(filed.spending)
+                                                .where(category_id: budget.all_categories.where.not(archived_at: nil).select(:id))
+                                                .sum(:amount_cents)
   end
 
   def unsorted_count

@@ -77,6 +77,8 @@ class Profiler
 
     now = Time.current
     rows = []
+    slice_rows = []
+    filings = {}
     payees = Array.new(80) { |i| "Payee #{i} store ##{1000 + i}" }
     365.times do |back|
       day = Date.current - back
@@ -85,10 +87,11 @@ class Profiler
         filed = back > 3 || k > 1 # the last few days' mostly unsorted: a full tray
         category = categories[n % categories.size]
         income = n % 23 == 0
+        filings["p-#{n}"] = category if filed && !income
         rows << { budget_id: @budget.id, bank_account_id: accounts[n % 3].id, mercury_id: "p-#{n}",
                   amount_cents: income ? 240_000 : -(500 + (n * 137) % 20_000), status: "sent", kind: "debitCardTransaction",
                   counterparty_name: payees[n % payees.size], occurred_at: day.noon, occurred_on: day, posted_at: day.noon,
-                  filed_as: (income ? "income" : "category" if filed), category_id: (category.id if filed && !income),
+                  filed_as: (income ? "income" : "category" if filed),
                   filed_by_id: (@user.id if filed), filed_via: ("person" if filed), filed_at: (now if filed),
                   created_at: now, updated_at: now }
       end
@@ -98,11 +101,28 @@ class Profiler
       day = Date.current - (n % 20)
       rows << { budget_id: @budget.id, bank_account_id: accounts[n % 3].id, mercury_id: "p-tray-#{n}", amount_cents: -(900 + n * 31),
                 status: n % 9 == 0 ? "pending" : "sent", kind: "debitCardTransaction", counterparty_name: payees[n % payees.size],
-                occurred_at: day.noon, occurred_on: day, posted_at: day.noon, filed_as: nil, category_id: nil, filed_by_id: nil,
+                occurred_at: day.noon, occurred_on: day, posted_at: day.noon, filed_as: nil, filed_by_id: nil,
                 filed_via: nil, filed_at: nil, created_at: now, updated_at: now }
     end
     rows.each_slice(500) { |slice| BankTransaction.insert_all!(slice) }
-    20.times { |i| FilingRule.learn(@budget.bank_transactions.where.not(category_id: nil).offset(i).first, by: @user) }
+    transactions = @budget.bank_transactions.where(mercury_id: filings.keys).index_by(&:mercury_id)
+    filings.each_with_index do |(mercury_id, category), index|
+      transaction = transactions.fetch(mercury_id)
+      parts = index % 7 == 0 ? [ [ category, transaction.amount_cents / 2 ], [ categories[(index + 1) % categories.size], transaction.amount_cents - transaction.amount_cents / 2 ] ]
+                               : [ [ category, transaction.amount_cents ] ]
+      parts.each_with_index do |(part_category, cents), position|
+        slice_rows << { bank_transaction_id: transaction.id, category_id: part_category.id, amount_cents: cents,
+                        items: [ { name: "Receipt item", amount_cents: cents.abs } ].to_json, position: position,
+                        created_at: now, updated_at: now }
+      end
+    end
+    TransactionSlice.insert_all!(slice_rows)
+    split_ids = slice_rows.group_by { _1[:bank_transaction_id] }.select { _2.size > 1 }.keys
+    MixedPayee.insert_all!(split_ids.map do |id|
+      transaction = @budget.bank_transactions.find(id)
+      { budget_id: @budget.id, match: transaction.match_key, created_by_id: @user.id, created_at: now, updated_at: now }
+    end.uniq { _1[:match] })
+    20.times { |i| FilingRule.learn(@budget.bank_transactions.where.not(filed_as: nil).offset(i).first, by: @user) }
   end
 
   def teardown
@@ -114,9 +134,14 @@ class Profiler
     session = ActionDispatch::Integration::Session.new(Rails.application)
     session.host! "localhost"
     session.get "/users/sign_in", headers: headers
-    token = session.response.body[/name="authenticity_token" value="([^"]+)"/, 1]
-    session.post "/users/sign_in", params: { authenticity_token: token, user: { email: EMAIL, password: "profiler-password-123" } },
-                                   headers: headers
+    previous = ActionController::Base.allow_forgery_protection
+    begin
+      ActionController::Base.allow_forgery_protection = false # in-process profiler, not a public request
+      session.post "/users/sign_in", params: { user: { email: EMAIL, password: "profiler-password-123" } },
+                                     headers: headers
+    ensure
+      ActionController::Base.allow_forgery_protection = previous
+    end
     session.get "/", headers: headers
     raise "Couldn't sign in (#{session.response.status} #{session.response.location})" unless session.response.ok?
 

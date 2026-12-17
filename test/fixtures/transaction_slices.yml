@@ -1,0 +1,5 @@
+rent_paid:
+  bank_transaction: rent_paid
+  category: rent
+  amount_cents: -165000
+  position: 0

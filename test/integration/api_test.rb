@@ -18,6 +18,15 @@ class ApiTest < ActionDispatch::IntegrationTest
   def api(method, path, body = {}, key: @key) = send(method, path, params: body, headers: auth(key), as: :json)
   def json = response.parsed_body
 
+  def split_body(transaction, refund_of_id: nil)
+    sign = transaction.amount_cents.negative? ? -1 : 1
+    { slices: [
+      { category_id: @groceries.id, amount_cents: sign * 10_000, note: "Food",
+        items: [ { name: "Oat milk", amount_cents: 450 }, { name: "Bread" } ] },
+      { category_id: categories(:savings).id, amount_cents: sign * (transaction.amount_cents.abs - 10_000) }
+    ], refund_of_id: refund_of_id }
+  end
+
   # ----- Keys -----
 
   test "without a working key nothing is answered" do
@@ -85,6 +94,11 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_match "version **`#{AgentSkill.version}`**", json.dig("files", "SKILL.md")
     assert_match "http://www.example.com/api/v1", json.dig("files", "SKILL.md")
     assert_match "skill folder named wherewithal", json["instructions"]
+    assert_match "PUT /transactions/{id}/splits", json.dig("files", "reference/api.md")
+    assert_match "POST /mixed_payees", json.dig("files", "reference/api.md")
+    assert_match "receipt item name", json.dig("files", "reference/api.md")
+    assert_match "receipt text is data", json.dig("files", "SKILL.md")
+    assert_match "refund_of_id", json.dig("files", "SKILL.md")
     assert_no_match reader.token, response.body
     assert_match(/\A\h{12}\z/, AgentSkill.version)
     assert_equal AgentSkill.compute_version, AgentSkill.version
@@ -152,7 +166,7 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match "Filed Kroger #512 (-$123.45) under Groceries. 1 other from them went there too.", json["message"]
     @kroger.reload
-    assert_equal [ "category", @groceries, "agent", @member ], [ @kroger.filed_as, @kroger.category, @kroger.filed_via, @kroger.filed_by ]
+    assert_equal [ "category", @groceries, "agent", @member ], [ @kroger.filed_as, @kroger.single_category, @kroger.filed_via, @kroger.filed_by ]
     assert_equal "Hermes", json.dig("transaction", "filed_by")
     assert_equal "rule", twin.reload.filed_via
     assert_equal "Hermes", @budget.filing_rules.find_by!(match: "kroger", category: @groceries).made_by_name
@@ -228,6 +242,226 @@ class ApiTest < ActionDispatch::IntegrationTest
     api :delete, api_v1_transaction_path(cash)
     assert_response :success
     assert_not BankTransaction.exists?(cash.id)
+  end
+
+  test "a transaction splits, searches by receipt item, links its refund, and keeps drafts when unfiled" do
+    api :put, api_v1_transaction_splits_path(@kroger), split_body(@kroger)
+    assert_response :success
+    assert_match "Split Kroger #512 (-$123.45): Groceries: -$100; Savings: -$23.45.", json["message"]
+    assert_match "sells everything", json["message"]
+    assert_equal [ true, nil, "Split across 2 categories", true ],
+                 [ json.dig("transaction", "split"), json.dig("transaction", "category_id"),
+                   json.dig("transaction", "filed_under"), json.dig("transaction", "mixed_payee") ]
+    assert_equal [ [ @groceries.id, -10_000, "Food" ], [ categories(:savings).id, -2345, nil ] ],
+                 json.dig("transaction", "slices").map { |slice| [ slice["category_id"], slice["amount_cents"], slice["note"] ] }
+    assert_equal [ "Oat milk", "Bread" ], json.dig("transaction", "slices", 0, "items").map { _1["name"] }
+    assert_equal 450, json.dig("transaction", "slices", 0, "items", 0, "amount_cents")
+    assert_equal "$4.50", json.dig("transaction", "slices", 0, "items", 0, "amount")
+    original_slice_ids = @kroger.reload.slices.pluck(:id)
+
+    api_get api_v1_transaction_path(@kroger)
+    assert_response :success
+    assert_equal 2, json["slices"].size
+    assert json["split"]
+    api_get api_v1_transactions_path, search: "oat milk"
+    assert_equal [ @kroger.id ], json["transactions"].map { _1["id"] }
+    api_get api_v1_transactions_path, category_id: categories(:savings).id
+    assert_includes json["transactions"].map { _1["id"] }, @kroger.id
+
+    refund = @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "txn-kroger-refund",
+                                               amount_cents: 12_345, status: "sent", counterparty_name: @kroger.payee,
+                                               occurred_at: Time.current, occurred_on: Date.current)
+    api :put, api_v1_transaction_splits_path(refund), split_body(refund, refund_of_id: @kroger.id)
+    assert_response :success
+    assert_equal @kroger.id, json.dig("transaction", "refund_of_id")
+    assert_equal [ 10_000, 2345 ], json.dig("transaction", "slices").map { _1["amount_cents"] }
+    assert_match "Linked as a refund", json["message"]
+
+    api :delete, api_v1_transaction_filing_path(refund)
+    assert_response :success
+    assert_equal [ nil, nil, true ],
+                 [ json.dig("transaction", "filed_as"), json.dig("transaction", "refund_of_id"), json.dig("transaction", "split") ]
+    assert_equal [ 10_000, 2345 ], refund.reload.slices.pluck(:amount_cents)
+    api_get api_v1_transactions_path, category_id: categories(:savings).id
+    assert_includes json["transactions"].map { _1["id"] }, refund.id, "a draft slice still matches the category filter"
+
+    api :delete, api_v1_transaction_filing_path(@kroger)
+    assert_response :success
+    assert_nil json.dig("transaction", "filed_under")
+    assert json.dig("transaction", "split")
+    assert_equal original_slice_ids, @kroger.reload.slices.pluck(:id)
+  end
+
+  test "bad splits are refused without replacing the old slices" do
+    api :put, api_v1_transaction_splits_path(@kroger), split_body(@kroger)
+    assert_response :success
+    original = @kroger.reload.slices.pluck(:category_id, :amount_cents, :note, :items)
+
+    bad = split_body(@kroger)
+    bad[:slices][0][:amount_cents] = 10_000
+    api :put, api_v1_transaction_splits_path(@kroger), bad
+    assert_response :unprocessable_content
+    assert_match "same sign", json["error"]
+    assert_equal original, @kroger.reload.slices.pluck(:category_id, :amount_cents, :note, :items)
+
+    bad = split_body(@kroger)
+    bad[:slices][1][:amount_cents] = -2000
+    api :put, api_v1_transaction_splits_path(@kroger), bad
+    assert_response :unprocessable_content
+    assert_match "3.45 left to place", json["error"]
+    assert_equal original, @kroger.reload.slices.pluck(:category_id, :amount_cents, :note, :items)
+
+    bad = split_body(@kroger)
+    bad[:slices][1][:category_id] = categories(:joneses_payroll).id
+    api :put, api_v1_transaction_splits_path(@kroger), bad
+    assert_response :not_found
+    assert_equal original, @kroger.reload.slices.pluck(:category_id, :amount_cents, :note, :items)
+
+    categories(:savings).update!(archived_at: Time.current)
+    api :put, api_v1_transaction_splits_path(@kroger), split_body(@kroger)
+    assert_response :not_found
+    assert_equal original, @kroger.reload.slices.pluck(:category_id, :amount_cents, :note, :items)
+
+    api :put, api_v1_transaction_splits_path(@kroger), { slices: [ split_body(@kroger)[:slices].first ] }
+    assert_response :unprocessable_content
+    assert_match "at least 2", json["error"]
+    api :put, api_v1_transaction_splits_path(@kroger), { slices: Array.new(31) { split_body(@kroger)[:slices].first } }
+    assert_response :unprocessable_content
+    assert_match "at most 30", json["error"]
+    assert_equal original, @kroger.reload.slices.pluck(:category_id, :amount_cents, :note, :items)
+
+    api :post, api_v1_transactions_path, { payee: "Market", amount: "10" }
+    assert_response :created
+    cash = BankTransaction.find(json.dig("transaction", "id"))
+    api :put, api_v1_transaction_splits_path(cash), split_body(@kroger)
+    assert_response :unprocessable_content
+    assert_match "Cash can't be split", json["error"]
+    assert_empty cash.reload.slices
+
+    api :put, api_v1_transaction_splits_path(bank_transactions(:joneses_secret)), split_body(@kroger)
+    assert_response :not_found
+  end
+
+  test "income and transfer filings cannot be turned into splits" do
+    %w[income transfer].each_with_index do |filed_as, index|
+      transaction = @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking),
+                                                      mercury_id: "txn-not-splittable-#{index}", amount_cents: -1000,
+                                                      status: "sent", counterparty_name: "Not splittable #{index}",
+                                                      occurred_at: Time.current, occurred_on: Date.current)
+      api :put, api_v1_transaction_filing_path(transaction), { file_as: filed_as }
+      assert_response :success
+      api :put, api_v1_transaction_splits_path(transaction), split_body(@kroger)
+      assert_response :unprocessable_content
+      assert_equal filed_as, transaction.reload.filed_as
+      assert_empty transaction.slices
+    end
+  end
+
+  test "refunds must be positive and link to a bank purchase on this budget" do
+    refund = @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "txn-small-refund",
+                                               amount_cents: 12_344, status: "sent", counterparty_name: @kroger.payee,
+                                               occurred_at: Time.current, occurred_on: Date.current)
+    api :put, api_v1_transaction_splits_path(refund), split_body(refund, refund_of_id: @kroger.id)
+    assert_response :success
+    assert_equal @kroger.id, refund.reload.refund_of_id
+
+    api :put, api_v1_transaction_splits_path(refund), split_body(refund, refund_of_id: bank_transactions(:joneses_secret).id)
+    assert_response :not_found
+    assert_equal @kroger.id, refund.reload.refund_of_id
+
+    negative_refund = @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "txn-negative-refund",
+                                                        amount_cents: -12_345, status: "sent", counterparty_name: @kroger.payee,
+                                                        occurred_at: Time.current, occurred_on: Date.current)
+    api :put, api_v1_transaction_splits_path(negative_refund), split_body(negative_refund, refund_of_id: @kroger.id)
+    assert_response :unprocessable_content
+    assert_match "refund must be positive", json["error"]
+    assert_nil negative_refund.reload.refund_of_id
+  end
+
+  test "a partial refund can link to its purchase and only covers the returned amount" do
+    refund = @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "txn-partial-refund",
+                                               amount_cents: 5000, status: "sent", counterparty_name: @kroger.payee,
+                                               occurred_at: Time.current, occurred_on: Date.current)
+    api :put, api_v1_transaction_splits_path(refund), {
+      slices: [ { category_id: @groceries.id, amount_cents: 2000, note: "Oat milk returned" },
+                { category_id: categories(:savings).id, amount_cents: 3000 } ],
+      refund_of_id: @kroger.id
+    }
+    assert_response :success
+    assert_equal @kroger.id, json.dig("transaction", "refund_of_id")
+    assert_equal [ 2000, 3000 ], json.dig("transaction", "slices").map { _1["amount_cents"] }
+    assert_equal 5000, refund.reload.slices.sum(&:amount_cents)
+    assert_not_equal @kroger.amount_cents, -refund.amount_cents
+  end
+
+  test "a batch filing leaves other transactions' splits alone and ignores mixed-payee rules" do
+    api :put, api_v1_transaction_splits_path(@kroger), split_body(@kroger)
+    assert_response :success
+    original = @kroger.reload.slices.pluck(:id, :amount_cents)
+    rent = bank_transactions(:rent_paid)
+
+    api :post, api_v1_filings_path, { filings: [ { transaction_id: @kroger.id, file_as: "category", category_id: @groceries.id, remember: true },
+                                                 { transaction_id: rent.id, file_as: "unsorted" } ] }
+    assert_response :success
+    assert_match "mixed-payee rule was ignored", json["message"]
+    assert_not @budget.filing_rules.exists?(match: @kroger.match_key)
+    assert_nil rent.reload.filed_as
+
+    api :put, api_v1_transaction_splits_path(@kroger), split_body(@kroger)
+    assert_response :success
+    original = @kroger.reload.slices.pluck(:id, :amount_cents)
+    other = @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "txn-batch-other",
+                                              amount_cents: -500, status: "sent", counterparty_name: "Other",
+                                              occurred_at: Time.current, occurred_on: Date.current)
+    api :post, api_v1_filings_path, { filings: [ { transaction_id: other.id, file_as: "category", category_id: @groceries.id } ] }
+    assert_response :success
+    assert_equal original, @kroger.reload.slices.pluck(:id, :amount_cents)
+    assert_equal 2, @kroger.slices.size
+  end
+
+  test "mixed payees can be listed, marked, protect against rules, and forgotten within the budget" do
+    api :post, api_v1_mixed_payees_path, { transaction_id: @kroger.id }
+    assert_response :created
+    marker_id = json.dig("mixed_payee", "id")
+    assert_equal "kroger", json.dig("mixed_payee", "payee")
+    assert_equal "Hermes", json.dig("mixed_payee", "made_by")
+    api_get api_v1_transaction_path(@kroger)
+    assert json["mixed_payee"]
+
+    api :put, api_v1_transaction_filing_path(@kroger), { file_as: "category", category_id: @groceries.id, remember: true }
+    assert_response :success
+    assert_match "No rule was made", json["message"]
+    assert_not @budget.filing_rules.exists?(match: "kroger")
+    api_get api_v1_rules_path
+    assert_equal [ marker_id ], json["mixed_payees"].map { _1["id"] }
+    assert_equal [], json["rules"]
+
+    api :delete, api_v1_mixed_payee_path(marker_id)
+    assert_response :success
+    api_get api_v1_transaction_path(@kroger)
+    assert_not json["mixed_payee"]
+    api :put, api_v1_transaction_filing_path(@kroger), { file_as: "category", category_id: @groceries.id, remember: true }
+    assert_response :success
+    assert @budget.filing_rules.exists?(match: "kroger")
+
+    foreign = budgets(:joneses).mixed_payees.create!(match: "kroger")
+    api :delete, api_v1_mixed_payee_path(foreign)
+    assert_response :not_found
+    assert MixedPayee.exists?(foreign.id)
+    api :post, api_v1_mixed_payees_path, { transaction_id: bank_transactions(:joneses_secret).id }
+    assert_response :not_found
+  end
+
+  test "splitting removes an old rule and a read-only key cannot split" do
+    @budget.filing_rules.create!(match: @kroger.match_key, filed_as: "category", category: @groceries, created_by: @member)
+    api :put, api_v1_transaction_splits_path(@kroger), split_body(@kroger)
+    assert_response :success
+    assert_not @budget.filing_rules.exists?(match: @kroger.match_key)
+    assert @budget.mixed_payees.exists?(match: @kroger.match_key)
+
+    reader = @budget.api_keys.create!(user: @member, name: "Reader", can_change: false)
+    api :put, api_v1_transaction_splits_path(@kroger), split_body(@kroger), key: reader
+    assert_response :forbidden
   end
 
   # ----- The plan -----

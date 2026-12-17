@@ -9,7 +9,7 @@ class BankTransactionsController < ApplicationController
   def index
     @month = month_param
     scope = current_budget.bank_transactions.where(bank_account_id: current_budget.bank_accounts.select(:id))
-                          .in_month(@month).includes(:bank_account, :category, :filed_by).newest_first
+                          .in_month(@month).includes(:bank_account, :filed_by, slices: :category).newest_first
     @accounts = current_budget.bank_accounts.in_display_order.to_a
     if (account = @accounts.find { _1.id.to_s == params[:account].to_s })
       @account = account
@@ -17,7 +17,7 @@ class BankTransactionsController < ApplicationController
     end
     if params[:category].present?
       @category = current_budget.all_categories.find_by(id: params[:category]) or return not_found
-      scope = scope.where(filed_as: "category", category: @category)
+      scope = scope.with_category(@category.id)
       @line = current_budget.plan(@month).lines.find { _1.category == @category }
     end
     @filter = params[:show].presence_in(%w[unsorted rule agent]) || "all"
@@ -26,14 +26,20 @@ class BankTransactionsController < ApplicationController
     when "rule", "agent" then scope.where(filed_via: @filter)
     else scope
     end
+    if params[:q].present?
+      @query = params[:q].to_s.strip
+      scope = scope.search(@query)
+    end
     @transactions = scope.limit(PER_PAGE).to_a
     @more = scope.offset(PER_PAGE).exists?
   end
 
   def show
-    @transaction = current_budget.bank_transactions.includes(:bank_account, :category, :filed_by).find_by(id: params[:id]) or return not_found
+    @transaction = current_budget.bank_transactions.includes(:bank_account, :filed_by, slices: :category).find_by(id: params[:id]) or return not_found
     @categories = current_budget.categories.to_a
     @rule = current_budget.filing_rules.find_by(match: @transaction.match_key)
+    @mixed_payee = @transaction.mixed_payee
+    @return_to = bank_transaction_path(@transaction)
   end
 
   private

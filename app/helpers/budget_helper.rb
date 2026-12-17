@@ -115,6 +115,13 @@ module BudgetHelper
   # Month links keep whatever else is in the query (account filter, say).
   def month_param(month) = month.strftime("%Y-%m")
 
+  # The tray asks for every card, so read the budget's markers once rather
+  # than once per receipt.
+  def mixed_payee?(transaction)
+    @mixed_payee_matches ||= current_budget.mixed_payees.pluck(:match)
+    @mixed_payee_matches.include?(transaction.match_key)
+  end
+
   # The choices in a transaction's "File under" menu: [label, value].
   def filing_choices(categories)
     choices = categories.map { |category| [ category.name, "category-#{category.id}" ] }

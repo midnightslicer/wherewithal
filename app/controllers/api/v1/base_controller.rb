@@ -182,11 +182,34 @@ module Api
           cash: transaction.cash?,
           mercury_category: transaction.mercury_category.presence,
           filed_as: transaction.filed_as,
-          category_id: transaction.category_id,
+          category_id: transaction.single_category&.id,
+          slices: transaction.slices.sort_by { [ _1.position, _1.id ] }.map { slice_json(_1) },
+          split: transaction.split?,
+          refund_of_id: transaction.refund_of_id,
+          mixed_payee: transaction.mixed_payee,
           filed_under: transaction.filing_label,
           filed_via: transaction.filed_via,
           filed_by: transaction.filed_by_name,
           entered_by: (transaction.entered_by_name if transaction.cash?)
+        }
+      end
+
+      def slice_json(slice)
+        {
+          id: slice.id,
+          category_id: slice.category_id,
+          category: slice.category&.name,
+          amount_cents: slice.amount_cents,
+          amount: money(slice.amount_cents),
+          note: slice.note.presence,
+          items: Array(slice.items).map do |item|
+            item = item.stringify_keys
+            {
+              name: item["name"],
+              amount_cents: item["amount_cents"],
+              amount: (money(item["amount_cents"]) unless item["amount_cents"].nil?)
+            }.compact
+          end
         }
       end
 
@@ -233,6 +256,10 @@ module Api
           included: account.included?,
           connection: account.mercury_connection&.label
         }.compact
+      end
+
+      def mixed_payee_json(mixed)
+        { id: mixed.id, payee: mixed.match, match: mixed.match, made_by: mixed.made_by_name }
       end
 
       def rule_json(rule)

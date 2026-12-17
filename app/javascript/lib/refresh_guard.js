@@ -20,7 +20,7 @@ let timer = null
 // Something on the page that a morph would undo.
 export function busy() {
   return Boolean(document.querySelector(
-    ".is-filing, .is-lifted, .is-picked, [data-filing-target~='sheet']:not([hidden]), dialog[open]"
+    ".is-filing, .is-lifted, .is-picked, [data-filing-target~='sheet']:not([hidden]), .split-editor:focus-within, dialog[open]"
   ))
 }
 

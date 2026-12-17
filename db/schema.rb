@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_000300) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -96,7 +96,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000200) do
     t.date "occurred_on", null: false
     t.datetime "posted_at"
     t.string "filed_as"
-    t.integer "category_id"
     t.integer "filed_by_id"
     t.string "filed_via"
     t.datetime "filed_at"
@@ -105,13 +104,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000200) do
     t.integer "entered_by_id"
     t.string "filed_by_agent"
     t.string "entered_by_agent"
+    t.integer "refund_of_id"
     t.index ["bank_account_id"], name: "index_bank_transactions_on_bank_account_id"
     t.index ["budget_id", "filed_as", "occurred_on"], name: "idx_on_budget_id_filed_as_occurred_on_2cba989810"
     t.index ["budget_id", "mercury_id"], name: "index_bank_transactions_on_budget_id_and_mercury_id", unique: true
     t.index ["budget_id", "occurred_on"], name: "index_bank_transactions_on_budget_id_and_occurred_on"
-    t.index ["category_id"], name: "index_bank_transactions_on_category_id"
     t.index ["entered_by_id"], name: "index_bank_transactions_on_entered_by_id"
     t.index ["filed_by_id"], name: "index_bank_transactions_on_filed_by_id"
+    t.index ["refund_of_id"], name: "index_bank_transactions_on_refund_of_id"
   end
 
   create_table "budget_memberships", force: :cascade do |t|
@@ -215,6 +215,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000200) do
     t.index ["budget_id"], name: "index_mercury_connections_on_budget_id"
   end
 
+  create_table "mixed_payees", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.string "match", null: false
+    t.integer "created_by_id"
+    t.string "created_by_agent"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_id", "match"], name: "index_mixed_payees_on_budget_id_and_match", unique: true
+    t.index ["budget_id"], name: "index_mixed_payees_on_budget_id"
+    t.index ["created_by_id"], name: "index_mixed_payees_on_created_by_id"
+  end
+
   create_table "month_incomes", force: :cascade do |t|
     t.integer "budget_id", null: false
     t.date "month", null: false
@@ -286,6 +298,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000200) do
     t.index ["user_id"], name: "index_sign_in_links_on_user_id"
   end
 
+  create_table "transaction_slices", force: :cascade do |t|
+    t.integer "bank_transaction_id", null: false
+    t.integer "category_id", null: false
+    t.integer "amount_cents", null: false
+    t.string "note", limit: 500
+    t.text "items", default: "[]", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bank_transaction_id", "position"], name: "index_transaction_slices_on_bank_transaction_id_and_position"
+    t.index ["bank_transaction_id"], name: "index_transaction_slices_on_bank_transaction_id"
+    t.index ["category_id"], name: "index_transaction_slices_on_category_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "email", default: "", null: false
     t.string "encrypted_password", default: "", null: false
@@ -324,8 +350,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000200) do
   add_foreign_key "bank_accounts", "budgets"
   add_foreign_key "bank_accounts", "mercury_connections"
   add_foreign_key "bank_transactions", "bank_accounts"
+  add_foreign_key "bank_transactions", "bank_transactions", column: "refund_of_id"
   add_foreign_key "bank_transactions", "budgets"
-  add_foreign_key "bank_transactions", "categories", on_delete: :nullify
   add_foreign_key "bank_transactions", "users", column: "entered_by_id", on_delete: :nullify
   add_foreign_key "bank_transactions", "users", column: "filed_by_id", on_delete: :nullify
   add_foreign_key "budget_memberships", "budgets"
@@ -340,9 +366,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000200) do
   add_foreign_key "invitations", "users", column: "invited_by_id"
   add_foreign_key "mercury_connections", "budgets"
   add_foreign_key "mercury_connections", "users", column: "added_by_id", on_delete: :nullify
+  add_foreign_key "mixed_payees", "budgets", on_delete: :cascade
+  add_foreign_key "mixed_payees", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "month_incomes", "budgets"
   add_foreign_key "notification_preferences", "users"
   add_foreign_key "passkeys", "users"
   add_foreign_key "push_subscriptions", "users"
   add_foreign_key "sign_in_links", "users"
+  add_foreign_key "transaction_slices", "bank_transactions", on_delete: :cascade
+  add_foreign_key "transaction_slices", "categories", on_delete: :restrict
 end

@@ -1,0 +1,86 @@
+<%# The one split editor, shared by a transaction's page and the tray frame. %>
+<% category_options = options_from_collection_for_select(@categories, :id, :name) %>
+<% refund_choices = [ [ "Not a refund", "" ] ] + @refund_candidates.map do |charge|
+  slices = charge.slices.map { |slice| { category_id: slice.category_id, amount_cents: slice.amount_cents, note: slice.note, items: slice.items } }
+  [ "#{charge.payee} · #{l(charge.occurred_on, format: :short)} · #{money(charge.amount_cents, abs: true)}", charge.id, { "data-slices" => slices.to_json } ]
+end %>
+<turbo-frame id="split_editor">
+  <%= render "shared/form_errors", object: @transaction %>
+  <%= form_with url: transaction_splits_path(@transaction), method: (@transaction.filed_as || @transaction.split? || @transaction.draft_slices? ? :patch : :post), class: "split-editor", data: { controller: "splits keep-draft", splits_total_value: @transaction.amount_cents, action: "input->splits#recalculate change->splits#recalculate" } %>
+    <%= hidden_field_tag :return_to, params[:return_to] if @return_to == bank_transaction_path(@transaction) %>
+    <p class="form-hint">Enter each part's amount without a sign. We'll match the charge's direction, and the parts must add up exactly before you can file it.</p>
+    <div class="split-rows" data-splits-target="rows">
+      <% @slices.each_with_index do |slice, index| %>
+        <fieldset class="split-row" data-splits-target="row">
+          <legend>Part <%= index + 1 %></legend>
+          <div class="form-row split-amount-row">
+            <div class="form-field">
+              <%= label_tag "slices[#{index}][category_id]", "Category" %>
+              <%= select_tag "slices[#{index}][category_id]", options_from_collection_for_select(@categories, :id, :name, slice[:category_id]), include_blank: "Choose…", required: true, data: { splits_target: "category" } %>
+            </div>
+            <div class="form-field">
+              <%= label_tag "slices[#{index}][amount_cents]", "Amount" %>
+              <%= text_field_tag "slices[#{index}][amount_cents]", split_amount_value(slice[:amount_cents], abs: true),
+                                 inputmode: "decimal", autocomplete: "off", required: true, data: { splits_target: "amount" } %>
+            </div>
+          </div>
+          <div class="form-field">
+            <%= label_tag "slices[#{index}][note]", "Note (optional)" %>
+            <%= text_field_tag "slices[#{index}][note]", slice[:note], maxlength: 500 %>
+          </div>
+          <% if slice[:items].any? %>
+            <ul class="split-items-readonly" aria-label="Receipt items">
+              <% Array(slice[:items]).each_with_index do |item, item_index| %>
+                <li class="status-chip status-undone" data-splits-target="item">
+                  <span><%= item[:name] %></span>
+                  <span class="tabular-nums"><%= money(item[:amount_cents]) if item[:amount_cents] %></span>
+                  <%= hidden_field_tag "slices[#{index}][items][#{item_index}][name]", item[:name] %>
+                  <%= hidden_field_tag "slices[#{index}][items][#{item_index}][amount_cents]", item[:amount_cents] %>
+                </li>
+              <% end %>
+            </ul>
+            <p class="form-hint">Receipt items came from your agent and stay as they are.</p>
+          <% end %>
+          <% if @slices.size > 1 %>
+            <button type="submit" name="remove_slice" value="<%= index %>" class="btn btn-quiet btn-small" formnovalidate="true"
+                    data-action="splits#removeRow">Remove part</button>
+          <% end %>
+        </fieldset>
+      <% end %>
+    </div>
+    <template data-splits-target="template">
+      <fieldset class="split-row" data-splits-target="row">
+        <legend>Part</legend>
+        <div class="form-row split-amount-row">
+          <div class="form-field">
+            <label>Category<select name="slices[INDEX][category_id]" required data-splits-target="category"><option value="">Choose…</option><%= category_options %></select></label>
+          </div>
+          <div class="form-field">
+            <label>Amount<input type="text" name="slices[INDEX][amount_cents]" inputmode="decimal" autocomplete="off" required data-splits-target="amount"></label>
+          </div>
+        </div>
+        <div class="form-field"><label>Note (optional)<input type="text" name="slices[INDEX][note]" maxlength="500"></label></div>
+        <button type="button" class="btn btn-quiet btn-small" data-action="splits#removeRow">Remove part</button>
+      </fieldset>
+    </template>
+    <button type="button" class="btn btn-quiet btn-small" data-action="splits#addRow"><%= icon(:plus) %> Add a part</button>
+
+    <% if @refund_candidates.any? %>
+      <div class="form-field split-refund">
+        <%= label_tag :refund_of_id, "Refund of (optional)" %>
+        <%= select_tag :refund_of_id, options_for_select(refund_choices, @transaction.refund_of_id),
+                           data: { splits_target: "refund", action: "splits#copyRefund" } %>
+        <small class="form-hint">Choose the purchase to copy its categories and receipt items.</small>
+      </div>
+    <% end %>
+
+    <div class="split-total" role="status" aria-live="polite">
+      <span>Parts: <strong data-splits-target="sum"><%= money(@slices.sum { _1[:amount_cents].to_i }) %></strong> of <%= money(@transaction.amount_cents) %></span>
+      <span data-splits-target="remainder"><%= remainder_text(@slices.sum { _1[:amount_cents].to_i }, @transaction.amount_cents) %></span>
+    </div>
+    <div class="form-actions">
+      <%= submit_tag "File it", class: "btn btn-primary", data: { splits_target: "submit" } %>
+      <%= link_to "Never mind", @return_to, class: "btn btn-quiet" %>
+    </div>
+  </form>
+</turbo-frame>

@@ -67,7 +67,7 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_match %(action="refresh"), response.body
 
     kroger.reload
-    assert_equal [ "category", categories(:groceries), users(:member), "person" ], [ kroger.filed_as, kroger.category, kroger.filed_by, kroger.filed_via ]
+    assert_equal [ "category", categories(:groceries), users(:member), "person" ], [ kroger.filed_as, kroger.single_category, kroger.filed_by, kroger.filed_via ]
     rule = budgets(:smiths).filing_rules.sole
     assert_equal [ "kroger", categories(:groceries) ], [ rule.match, rule.category ]
   end
@@ -84,7 +84,7 @@ class HomeTest < ActionDispatch::IntegrationTest
     second = smiths.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "txn-kroger-2", amount_cents: -500,
                                               status: "sent", counterparty_name: "KROGER #977", occurred_at: Time.current, occurred_on: Date.current)
     post transaction_filing_path(bank_transactions(:kroger)), params: { as: "category", category_id: categories(:groceries).id, remember: "1" }
-    assert_equal categories(:groceries), second.reload.category
+    assert_equal categories(:groceries), second.reload.single_category
     assert_equal "rule", second.filed_via
   end
 

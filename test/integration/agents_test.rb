@@ -83,6 +83,11 @@ class AgentsTest < ActionDispatch::IntegrationTest
     assert_operator skill[/^description: (.*)$/, 1].length, :<=, 1024
     assert_match "http://www.example.com/api/v1", skill
     assert_match "PUT /transactions/{id}/filing", files["wherewithal/reference/api.md"]
+    assert_match "PUT /transactions/{id}/splits", files["wherewithal/reference/api.md"]
+    assert_match "POST /mixed_payees", files["wherewithal/reference/api.md"]
+    assert_match "mixed_payees", skill
+    assert_match "receipt", files["wherewithal/reference/api.md"]
+    assert_match "refund_of_id", files["wherewithal/reference/api.md"]
     assert_no_match(/ww_[A-Za-z0-9]{40}/, files.values.join)
   end
 end

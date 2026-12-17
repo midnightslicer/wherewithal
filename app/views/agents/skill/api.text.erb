@@ -116,12 +116,29 @@ Transaction:
   "note": null, "amount_cents": -8412, "amount": "-$84.12", "status": "sent", "pending": false,
   "counts": true, "account_id": 3, "account": "Checking ••4821", "cash": false,
   "mercury_category": "Groceries",
-  "filed_as": "category", "category_id": 12, "filed_under": "Groceries",
+  "filed_as": "category", "category_id": 12,
+  "slices": [{"id": 91, "category_id": 12, "category": "Groceries", "amount_cents": -8412,
+              "amount": "-$84.12", "note": null, "items": []}],
+  "split": false, "refund_of_id": null, "mixed_payee": false,
+  "filed_under": "Groceries",
   "filed_via": "agent", "filed_by": "Hermes", "entered_by": null
 }
 ```
 
 - `filed_as` is `category`, `income`, `transfer`, or `null` (in the tray).
+- `category_id` is the category when there is exactly one slice, otherwise
+  `null`. It does not by itself tell you whether the transaction is filed:
+  unsorting a split keeps its slices as a draft.
+- `slices` always lists each category's part: `id`, `category_id`,
+  `category` (its name), signed `amount_cents`, formatted `amount`, `note`,
+  and `items`. An item has `name`, optional `amount_cents`, and formatted
+  `amount` when it has a cents value. The list is in the order it was entered.
+- `split` is true when there are two or more slices. Slice amounts add up to
+  the transaction's `amount_cents`; the one-slice form has the same total.
+- `refund_of_id` links a refund to the purchase it returns, or `null`.
+- `mixed_payee` is true when this budget treats the payee as mixed spending.
+  Rules never file that payee under one category automatically.
+- `filed_under` is the filing label, or `null` while unsorted.
 - `filed_via` is `person`, `rule`, `agent`, or `null`.
 - `filed_by` says who: a person's name, an agent's name, or "a rule".
 - `entered_by` (cash only) is who typed it in, a person or an agent.
@@ -138,9 +155,9 @@ Newest first. All parameters are optional:
 | `from`, `to` | Dates, inclusive. These win over `month`. |
 | `unsorted=true` | Only the ones in the tray |
 | `filed_as` | `category`, `income` or `transfer` |
-| `category_id` | Filed under this category (archived ones too) |
+| `category_id` | Has a slice under this category, including an unsorted draft (archived ones too) |
 | `account_id` | From this account |
-| `search` | Payee, bank description or note contains this text (case ignored) |
+| `search` | Payee, bank description, transaction note, slice note or receipt item name contains this text (case ignored) |
 | `include_uncounted=true` | Also cancelled or failed ones, and accounts left out of the budget |
 | `limit` | 1–500, default 100 |
 | `page` | 1, 2, … |
@@ -190,13 +207,60 @@ because they come from Mercury. You can only change their filing.
   `unsorted` (back to the tray).
 - `remember: true` also makes a rule for this payee. The rule files the
   payee's other waiting transactions now, and later ones as they arrive.
+  It is ignored for a `mixed_payee` (the message says so): split that
+  payee's transactions instead. A normal filing replaces any previous split
+  with one slice.
 
 Returns `message`, `transaction`, and `also_filed` (how many others the new
 rule filed).
 
 ### DELETE /transactions/{id}/filing
 
-Puts the transaction back in the tray.
+Puts the transaction back in the tray. Any slices stay on it as a draft:
+`filed_as` and `filed_under` become null, but `slices`, `category_id` and
+`split` still describe the parts. File it under one category, income or
+transfer to replace that draft.
+
+### PUT /transactions/{id}/splits
+
+Files a bank transaction across two or more categories, or changes the
+parts of one already split. Cash cannot be split; cash is entered as
+separate purchases. A split cannot be filed as income or a transfer.
+
+```json
+{
+  "slices": [
+    {"category_id": 12, "amount_cents": -6000, "note": "Food",
+     "items": [{"name": "Oat milk", "amount_cents": 450}, {"name": "Bread"}]},
+    {"category_id": 15, "amount": "-$23.45", "note": "Household"}
+  ],
+  "refund_of_id": null
+}
+```
+
+- Send `slices` as a list of **2–30** objects. Each needs an active
+  `category_id` on this budget and an `amount` or signed integer
+  `amount_cents`. Use the transaction's sign for every part: negative for
+  spending, positive for money in. Zero and mixed signs are refused.
+- The signed amounts must add up **exactly** to the transaction. If they do
+  not, the 422 error says how much is left to place; no old slices are
+  removed. Every category and amount is checked before anything is replaced.
+- `note` is optional, up to 500 characters. `items` is optional, up to 100
+  per slice, each with a `name` (up to 200 characters) and optional integer
+  `amount_cents`. Items are receipt detail; they do not change the total.
+- `refund_of_id` is optional. Send a bank purchase transaction id on this
+  budget to link a full or partial refund to it. Omit it to clear an old
+  link. The purchase must be negative, non-cash and not the refund itself;
+  the refund must be positive. The positive slices must add up exactly to
+  the refund amount, which may be less than the original purchase.
+- The whole request is atomic: a bad amount, category, sign, item or refund
+  leaves the previous filing and slices untouched. A 404 means the category
+  or refund transaction is not on this budget (or does not exist).
+
+Returns `message`, `transaction`, and, when linked, the refund notice in the
+message. The message names every category and amount. Splitting one payee
+across categories marks the payee mixed and removes its one-category filing
+rule; `mixed_payee: true` and the message say when that happens.
 
 ### POST /filings
 
@@ -213,7 +277,10 @@ item.
 ```
 
 Returns `message`, `filed`, `also_filed`, and `transactions` (each as it is
-now).
+now). The batch has no split operation: a category, income or transfer
+filing replaces that transaction's slices with one filing. `unsorted`
+keeps its slices as a draft. A `remember: true` item for a mixed payee is
+ignored and counted in the message.
 
 ---
 
@@ -308,16 +375,38 @@ Only the fields you send change.
 
 Rule: `{"id": 4, "payee": "shell oil", "filed_as": "category", "category_id": 9, "files_under": "Gas", "made_by": "Hermes"}`
 
-`payee` is the lowercased payee with store numbers removed. That's what
-matches new transactions.
+MixedPayee: `{"id": 2, "payee": "target", "match": "target", "made_by": "Hermes"}`
+
+`payee` on a rule is the lowercased payee with store numbers removed. That's
+what matches new transactions. A MixedPayee remembers that same kind of
+match across the budget, so rules will not file all of its spending under
+one category.
 
 ### GET /rules
+
+Returns `{"rules": [...], "mixed_payees": [...]}`. Read the mixed list before
+sorting those payees: their transactions may need receipt details and a
+split instead of a whole-transaction category.
+
+### POST /mixed_payees
+
+Body: `{"transaction_id": 345}`. Marks that transaction's payee as mixed
+spending. Returns 201 with `message` and `mixed_payee`. Repeating it for the
+same payee is harmless and keeps the original mark. This does not change any
+transaction's filing.
+
+### DELETE /mixed_payees/{id}
+
+Forgets the mixed-payee mark, so rules may file that payee again. What it
+already filed stays where it is. Ids are scoped to this budget.
 
 ### DELETE /rules/{id}
 
 Forgets the rule. What it already filed stays where it is.
 
-Rules are made by filing with `remember: true`.
+Rules are made by filing with `remember: true`, except for mixed payees.
+Splitting a transaction across categories marks its payee mixed and removes
+that payee's rule automatically.
 
 ---
 

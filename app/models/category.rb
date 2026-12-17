@@ -18,7 +18,7 @@ class Category < ApplicationRecord
                  6 => "Every 6 months", 12 => "Once a year" }.freeze
 
   belongs_to :budget
-  has_many :bank_transactions, dependent: :nullify
+  has_many :transaction_slices, dependent: :restrict_with_exception
   has_many :filing_rules, dependent: :delete_all
 
   validates :name, presence: true, length: { maximum: 60 }
@@ -130,9 +130,9 @@ class Category < ApplicationRecord
   def every_label = BILL_EVERY.fetch(every_months, "Every #{every_months} months")
 
   # Removing one that transactions were filed under keeps it (archived), so
-  # past months still say where the money went.
+  # past months still say where the money went, including receipt slices.
   def retire!
-    if bank_transactions.exists?
+    if transaction_slices.exists?
       transaction do
         filing_rules.delete_all
         update!(archived_at: Time.current)

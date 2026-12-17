@@ -27,14 +27,46 @@
     <dt>Filed</dt>
     <dd>
       <% if @transaction.sorted? %>
-        Under <strong><%= @transaction.filing_label %></strong>
+        <% if @transaction.split? %>
+          <strong>Split across <%= @transaction.slices.size %> categories</strong>
+        <% else %>
+          Under <strong><%= @transaction.filing_label %></strong>
+        <% end %>
         <% if (who = @transaction.filed_by_name) %>by <%= who %><% end %>
       <% else %>
         Not yet: it's in the tray.
       <% end %>
+      <% if (original = current_budget.bank_transactions.find_by(id: @transaction.refund_of_id)) %>
+        Refund of <%= link_to original.payee, bank_transaction_path(original) %>
+      <% end %>
     </dd>
   </dl>
 </div>
+
+<% if @transaction.split? || @transaction.draft_slices? %>
+  <div class="panel">
+    <h2><%= icon(:split) %> The parts</h2>
+    <ul class="split-display item-list">
+      <% @transaction.slices.each do |slice| %>
+        <li class="item-card">
+          <div class="item-main">
+            <p class="item-name"><%= slice.category.name %></p>
+            <% if slice.note.present? %><p class="item-meta"><%= slice.note %></p><% end %>
+            <% if slice.items.any? %>
+              <ul class="split-receipt">
+                <% slice.items.each do |item| %>
+                  <li><span><%= item["name"] %></span><span><%= money(item["amount_cents"]) if item["amount_cents"] %></span></li>
+                <% end %>
+              </ul>
+            <% end %>
+          </div>
+          <strong class="tabular-nums"><%= money(slice.amount_cents, abs: true) %></strong>
+        </li>
+      <% end %>
+    </ul>
+    <%= link_to icon_label(:pencil, "Change the split"), edit_transaction_split_path(@transaction, return_to: "transaction"), class: "btn" %>
+  </div>
+<% end %>
 
 <div class="form-card">
   <h2><%= @transaction.sorted? ? "File it somewhere else" : "File it" %></h2>
@@ -42,10 +74,14 @@
     <div class="form-field">
       <%= f.label :to, "Under" %>
       <%= f.select :to, filing_choices(@categories),
-                   { selected: (@transaction.filed_as == "category" ? "category-#{@transaction.category_id}" : @transaction.filed_as),
+                   { selected: (@transaction.filed_as == "category" ? "category-#{@transaction.single_category&.id}" : @transaction.filed_as),
                      prompt: ("Choose…" unless @transaction.sorted?) }, required: true %>
     </div>
-    <label class="inline-check"><%= f.check_box :remember, { checked: false }, "1", "0" %> Do this every time for <%= @transaction.payee %></label>
+    <label class="inline-check"><%= f.check_box :remember, { checked: false, disabled: @mixed_payee }, "1", "0" %> Do this every time for <%= @transaction.payee %></label>
+    <% if @mixed_payee %><p class="form-hint">This place sells different kinds of things, so it won't remember a category. Split it instead.</p><% end %>
+    <% unless @transaction.cash? %>
+      <%= link_to icon_label(:split, "Split across categories"), @transaction.sorted? || @transaction.draft_slices? ? edit_transaction_split_path(@transaction, return_to: "transaction") : new_transaction_split_path(@transaction, return_to: "transaction"), class: "btn btn-quiet" %>
+    <% end %>
     <div class="form-actions">
       <%= f.submit "File it", class: "btn btn-primary" %>
       <% if @transaction.sorted? %>
@@ -56,6 +92,9 @@
   <% end %>
   <% if @rule %>
     <p class="form-hint"><%= icon(:repeat) %> <%= @transaction.payee %> is filed under <%= @rule.label %> automatically. <%= link_to "Rules", filing_rules_path %></p>
+  <% end %>
+  <% unless @mixed_payee %>
+    <p class="form-hint"><%= button_to "This place sells different kinds of things", transaction_mixed_payee_path(@transaction), method: :post, class: "btn btn-quiet btn-small" %> Later purchases won't learn a rule.</p>
   <% end %>
 </div>
 </div>

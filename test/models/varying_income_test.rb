@@ -85,6 +85,7 @@ class VaryingIncomeTest < ActiveSupport::TestCase
   end
 
   test "a month the bank only reaches at its very end isn't in the history" do
+    TransactionSlice.where(bank_transaction_id: @budget.bank_transactions.select(:id)).delete_all
     @budget.bank_transactions.delete_all
     last_day = @month.prev_month - 1 # the last day of the month before last
     @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "late", amount_cents: -500,

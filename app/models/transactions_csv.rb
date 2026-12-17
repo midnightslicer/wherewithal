@@ -3,13 +3,15 @@ require "csv"
 # A budget's transactions as a spreadsheet (CSV), and back.
 #
 # Out: one row per transaction between two dates (optionally one account),
-# for tax software, a printout, or editing in a spreadsheet. Cancelled and
-# failed ones are left out: they never moved money.
+# for tax software, a printout, or editing in a spreadsheet. A split
+# transaction has one row per slice, all sharing its Transaction ID; its
+# amount stays the bank's total, with each slice's amount in Slice amount.
+# Cancelled and failed ones are left out: they never moved money.
 #
-# In (Import): the same columns. Each row is matched on its Transaction ID:
-#   - one already here is changed: where it's filed (any transaction), and
-#     for cash also its date, payee, amount and note (bank details are the
-#     bank's: Mercury's next refresh would put them back);
+# In (Import): the same columns. Rows sharing a Transaction ID are one
+# transaction's slices. Each is changed: where it's filed (any transaction),
+# its slices, and for cash also its date, payee, amount and note (bank
+# details are the bank's: Mercury's next refresh would put them back);
 #   - a Mercury ID that isn't here yet is added to its account, found by
 #     Account ID (moving to another server, where Mercury only fills in the
 #     last month or so); the account must be connected first;
@@ -23,7 +25,8 @@ require "csv"
 # written with a leading apostrophe, which reading takes off again.
 module TransactionsCsv
   HEADERS = [ "Date", "Payee", "Amount", "Filed as", "Category", "Account", "Note",
-              "Bank description", "Status", "Transaction ID", "Account ID" ].freeze
+              "Bank description", "Status", "Transaction ID", "Account ID",
+              "Slice note", "Slice amount", "Receipt items" ].freeze
   FILED_AS_LABELS = { "category" => "Category", "income" => "Income", "transfer" => "Transfer", nil => "To sort" }.freeze
   FORMULA_START = /\A[=+\-@\t\r]/
 
@@ -31,27 +34,38 @@ module TransactionsCsv
 
   def generate(budget, from:, to:, account: nil)
     scope = budget.bank_transactions.where(occurred_on: from..to).where.not(status: BankTransaction::VOID)
-                  .includes(:bank_account, :category).order(:occurred_on, :occurred_at, :id)
+                  .includes(:bank_account, slices: :category).order(:occurred_on, :occurred_at, :id)
     scope = scope.where(bank_account: account) if account
     # A byte-order mark, so Excel reads names like "Café" as UTF-8.
     "﻿" + CSV.generate(headers: HEADERS, write_headers: true) do |csv|
-      scope.each { csv << row(_1) }
+      scope.each do |transaction|
+        slices = if transaction.filed_as == "category" && !transaction.cash?
+                   transaction.slices.sort_by(&:position)
+        else
+                   []
+        end
+        (slices.empty? ? [ nil ] : slices).each { csv << row(transaction, _1) }
+      end
     end
   end
 
-  def row(transaction)
+  def row(transaction, slice = nil)
+    category = slice ? slice.category : transaction.single_category
     [
       transaction.occurred_on.iso8601,
       text(transaction.counterparty_name.presence || transaction.bank_description),
       signed_amount(transaction.amount_cents),
       FILED_AS_LABELS[transaction.filed_as],
-      text((transaction.filing_label if transaction.filed_as == "category")),
+      text((category.name if transaction.filed_as == "category")),
       text(transaction.bank_account&.label),
       text(transaction.note),
       text(transaction.bank_description),
       transaction.status,
       text(transaction.mercury_id),
-      text((transaction.bank_account.mercury_id unless transaction.cash?))
+      text((transaction.bank_account.mercury_id unless transaction.cash?)),
+      text(slice&.note),
+      (signed_amount(slice.amount_cents) if slice),
+      text(slice&.items&.to_json)
     ]
   end
 
@@ -84,9 +98,10 @@ module TransactionsCsv
     STATUSES = %w[pending sent cancelled failed reversed blocked].freeze
     DATE_FORMATS = [ "%Y-%m-%d", "%m/%d/%Y", "%m/%d/%y", "%Y/%m/%d" ].freeze
 
-    # What one row will do. `kind` is :change, :add_cash or :add_bank;
-    # `filing` is [filed_as, category name] or nil for the tray.
-    Change = Struct.new(:kind, :line, :transaction, :attributes, :filing, :description, keyword_init: true)
+    # What one row (or group of rows sharing an ID) will do. `kind` is
+    # :change, :add_cash or :add_bank; `filing` is [filed_as, category name]
+    # or nil for the tray; `slices` holds category/amount/note/items hashes.
+    Change = Struct.new(:kind, :line, :transaction, :attributes, :filing, :slices, :description, keyword_init: true)
 
     class Unreadable < StandardError; end
 
@@ -117,13 +132,20 @@ module TransactionsCsv
           transaction = change.transaction || @budget.bank_transactions.new(
             change.kind == :add_cash ? { bank_account: cash_account, kind: "cash", status: "sent", entered_by: @by } : {}
           )
+          # A cash amount change has to pass through the tray: its one
+          # category slice still holds the old amount until it is filed again.
+          transaction.unfile! if transaction.cash? && change.attributes.key?(:amount_cents) && transaction.sorted?
           transaction.assign_attributes(change.attributes)
           transaction.save!
-          as, name = change.filing
-          if as.nil?
-            transaction.unfile! if transaction.sorted?
-          elsif filing_differs?(transaction, change.filing)
-            transaction.file!(as: as, category: (categories.fetch(name.downcase) if as == "category"), by: @by)
+          if change.slices
+            transaction.split!(slices: change.slices.map { |slice| slice.merge(category: categories.fetch(slice[:category].downcase)) }, by: @by) if slices_differ?(transaction, change.slices)
+          else
+            as, name = change.filing
+            if as.nil?
+              transaction.unfile! if transaction.sorted?
+            elsif filing_differs?(transaction, change.filing)
+              transaction.file!(as: as, category: (categories.fetch(name.downcase) if as == "category"), by: @by)
+            end
           end
         end
       end
@@ -152,39 +174,121 @@ module TransactionsCsv
 
       @headers = headers
       @filing_columns = headers.key?("filed as") || headers.key?("category")
+      @slice_amount_column = headers.key?("slice amount")
       ids = rows.map { cell(_1, "Transaction ID") }.compact_blank
-      @known = @budget.bank_transactions.includes(:bank_account, :category).where(mercury_id: ids).index_by(&:mercury_id)
+      @known = @budget.bank_transactions.includes(:bank_account, slices: :category).where(mercury_id: ids).index_by(&:mercury_id)
       @accounts = @budget.bank_accounts.where.not(account_type: "cash").index_by(&:mercury_id)
       @categories = category_lookup(create: false)
-      seen = Set.new
 
-      rows.each.with_index(2) do |row, line| # line 1 is the header
-        id = cell(row, "Transaction ID")
-        if id.present? && !seen.add?(id)
-          problem(line, "appears twice in the file (#{id}); only the first was used")
-          next
-        end
-        read_row(row, line, id)
-      end
+      row_groups(rows).each { |group| read_group(group) }
     rescue CSV::MalformedCSVError => error
       raise Unreadable, "That file isn't a spreadsheet we can read (#{error.message.sub(/\.\z/, '')})."
     end
 
-    def read_row(row, line, id)
-      # Without Filed as or Category columns, filing isn't being changed.
-      filing = @filing_columns ? read_filing(row, line) : :keep
-      return if filing == :unreadable
+    # Repeated IDs are slices, not accidental duplicates. Rows without an
+    # ID are always separate new cash transactions.
+    def row_groups(rows)
+      groups = []
+      by_id = {}
+      rows.each.with_index(2) do |row, line|
+        id = cell(row, "Transaction ID")
+        group = if id.present?
+                  by_id[id] ||= { id: id, rows: [], lines: [] }
+        else
+                  { id: nil, rows: [], lines: [] }.tap { groups << _1 }
+        end
+        group[:rows] << row
+        group[:lines] << line
+      end
+      (groups + by_id.values).sort_by { _1[:lines].first }
+    end
 
+    def read_group(group)
+      rows, lines, id = group.values_at(:rows, :lines, :id)
+      filings = rows.each_with_index.map { |row, index| read_filing(row, lines[index]) }
+      return if filings.any? { _1 == :unreadable }
+
+      split = rows.size > 1 || rows.any? { |row| slice_details?(row) }
       existing = @known[id] if id.present?
-      filing = (existing&.filed_as && [ existing.filed_as, existing.category&.name ]) if filing == :keep
+      if existing&.split? && existing.filed_as == "category" && rows.size < 2
+        return problem(lines.first, "is only one row for a transaction split into #{existing.slices.size} slices; " \
+                                  "include every slice row with its Slice amount")
+      end
+      if split
+        if existing&.cash? || id.blank? || id&.start_with?("cash-")
+          return problem(lines.first, "splits a cash transaction; cash can't be divided into slices")
+        end
+        return unless valid_slice_group?(group, filings)
+      end
+
+      filing = filings.first
+      filing = [ existing.filed_as, (existing.single_category&.name if existing.filed_as == "category") ] if filing == :keep && existing
 
       if existing
-        read_existing(row, line, existing, filing)
+        previous_changes = changes.size
+        read_existing(rows.first, lines.first, existing, filing)
+        if split && changes.size == previous_changes
+          @unchanged -= 1
+          changes << Change.new(kind: :change, line: lines.first, transaction: existing, attributes: {}, filing: filing,
+                                description: existing.payee)
+        end
       elsif id.blank? || id.start_with?("cash-")
-        read_new_cash(row, line, id, filing)
+        read_new_cash(rows.first, lines.first, id, filing)
       else
-        read_new_bank(row, line, id, filing)
+        read_new_bank(rows.first, lines.first, id, filing)
       end
+      return unless split
+
+      change = changes.last
+      return unless change && change.line == lines.first
+
+      slices = read_slices(rows, lines, filings)
+      unless slices
+        changes.delete(change)
+        return
+      end
+
+      change.slices = slices
+      change.filing = [ "category", filings.first.last ]
+      if change.transaction && change.attributes.empty? && !filing_differs?(change.transaction, change.filing) && !slices_differ?(change.transaction, slices)
+        changes.delete(change)
+        @unchanged += 1
+        return
+      end
+      change.description = if change.transaction
+                             describe_change(change.transaction, change.attributes, change.filing, slices)
+      else
+                             "#{change.description}, split into #{slices.size} slices"
+      end
+    end
+
+    def valid_slice_group?(group, filings)
+      rows, lines = group.values_at(:rows, :lines)
+      unless filings.all? { _1.is_a?(Array) && _1.first == "category" }
+        return problem(lines.first, "and the other rows with Transaction ID #{group[:id]} mix categories with Income, Transfer or To sort; " \
+                                    "every slice must be filed under a category")
+      end
+      unless @slice_amount_column
+        return problem(lines.first, "has split rows but no Slice amount column; start from a downloaded spreadsheet")
+      end
+      if rows.size > TransactionSlice::MAX_PER_TRANSACTION
+        return problem(lines.first, "has more than #{TransactionSlice::MAX_PER_TRANSACTION} slices; a transaction can have at most that many")
+      end
+      if rows.drop(1).any? { |row| transaction_cells_differ?(row, rows.first) }
+        return problem(lines.first, "and the other rows with Transaction ID #{group[:id]} have different dates, payees, amounts or accounts; " \
+                                    "all slices must belong to the same transaction")
+      end
+      true
+    end
+
+    def transaction_cells_differ?(row, first)
+      [ "Date", "Payee", "Amount", "Account", "Account ID", "Bank description", "Status", "Note" ].any? do |header|
+        cell(row, header) != cell(first, header)
+      end
+    end
+
+    def slice_details?(row)
+      [ "Slice note", "Slice amount", "Receipt items" ].any? { cell(row, _1).present? }
     end
 
     def read_existing(row, line, transaction, filing)
@@ -196,7 +300,7 @@ module TransactionsCsv
         @bank_details_kept += 1
       end
 
-      if attributes.empty? && !filing_differs?(transaction, filing)
+      if attributes.empty? && !filing_differs?(transaction, filing) && !slices_differ?(transaction, nil)
         @unchanged += 1
       else
         changes << Change.new(kind: :change, line: line, transaction: transaction, attributes: attributes, filing: filing,
@@ -207,8 +311,9 @@ module TransactionsCsv
     def read_new_cash(row, line, id, filing)
       details = read_details(row, line, cash: true) or return
       details[:mercury_id] = id.presence || "cash-#{SecureRandom.uuid}"
-      changes << Change.new(kind: :add_cash, line: line, attributes: details, filing: filing,
-                            description: "#{details[:counterparty_name]}, #{Money.format(details[:amount_cents])} cash")
+      change = Change.new(kind: :add_cash, line: line, attributes: details, filing: filing,
+                          description: "#{details[:counterparty_name]}, #{Money.format(details[:amount_cents])} cash")
+      changes << change
     end
 
     def read_new_bank(row, line, id, filing)
@@ -225,8 +330,9 @@ module TransactionsCsv
       details.merge!(mercury_id: id, bank_account: account, status: STATUSES.include?(status) ? status : "sent",
                      bank_description: cell(row, "Bank description").to_s.first(200).presence,
                      posted_at: details[:occurred_at])
-      changes << Change.new(kind: :add_bank, line: line, attributes: details, filing: filing,
-                            description: "#{details[:counterparty_name]}, #{Money.format(details[:amount_cents])}, #{account.label}")
+      change = Change.new(kind: :add_bank, line: line, attributes: details, filing: filing,
+                          description: "#{details[:counterparty_name]}, #{Money.format(details[:amount_cents])}, #{account.label}")
+      changes << change
     end
 
     # { occurred_on:, occurred_at:, counterparty_name:, amount_cents:, note: },
@@ -258,6 +364,8 @@ module TransactionsCsv
     # [filed_as, category name], nil for the tray, or :unreadable (with a
     # problem noted).
     def read_filing(row, line)
+      return :keep unless @filing_columns
+
       label = cell(row, "Filed as").downcase
       name = cell(row, "Category").squish
       as =
@@ -282,11 +390,88 @@ module TransactionsCsv
       [ as, name ]
     end
 
+    # One hash per slice, in row order. The bank Amount is repeated on
+    # split rows; Slice amount is the part assigned to that row's category.
+    def read_slices(rows, lines, filings)
+      id = cell(rows.first, "Transaction ID")
+      existing = @known[id] if id.present?
+      total = if existing && !existing.cash?
+                existing.amount_cents
+      else
+                read_amount(cell(rows.first, "Amount"))
+      end
+      slices = rows.each_with_index.map do |row, index|
+        note = cell(row, "Slice note").presence
+        if note && note.length > 500
+          problem(lines[index], "has a slice note longer than 500 characters")
+          return nil
+        end
+        cents = read_amount(cell(row, "Slice amount"))
+        unless cents
+          problem(lines[index], "has a slice amount we can't read (#{cell(row, 'Slice amount').presence || 'blank'}); use -12.50 for money out")
+          return nil
+        end
+        if cents.zero? || cents * total < 0
+          problem(lines[index], "has a slice amount with a different sign from the transaction, or $0")
+          return nil
+        end
+        items = read_items(row, lines[index])
+        return nil unless items
+
+        { category: filings[index].last, amount_cents: cents, note: note, items: items, position: index }
+      end
+      unless slices.sum { _1[:amount_cents] } == total
+        return problem(lines.first, "and its other slices add up to #{Money.format(slices.sum { _1[:amount_cents] })}, " \
+                                  "not the transaction's #{Money.format(total)}; every cent must be assigned once")
+      end
+      slices
+    end
+
+    def read_items(row, line)
+      raw = cell(row, "Receipt items")
+      return [] if raw.blank?
+
+      items = JSON.parse(raw)
+      unless items.is_a?(Array)
+        return problem(line, "has Receipt items that aren't a JSON list; use [{\"name\":\"Milk\"}]")
+      end
+      if items.size > TransactionSlice::MAX_ITEMS
+        return problem(line, "has more than #{TransactionSlice::MAX_ITEMS} receipt items; keep at most that many")
+      end
+      items.each_with_index do |item, index|
+        valid = item.is_a?(Hash) && item.keys.all? { %w[name amount_cents].include?(_1) } &&
+                item["name"].is_a?(String) && item["name"].present? && item["name"].length <= 200 &&
+                (item.key?("amount_cents") ? item["amount_cents"].nil? ||
+                  (item["amount_cents"].is_a?(Integer) && item["amount_cents"].abs < 100_000_000_00) : true)
+        unless valid
+          return problem(line, "has an invalid receipt item #{index + 1}; each item needs a name and may have an amount_cents number")
+        end
+      end
+      items
+    rescue JSON::ParserError
+      problem(line, "has Receipt items that aren't valid JSON; use [{\"name\":\"Milk\",\"amount_cents\":250}]")
+    end
+
+    def slices_differ?(transaction, slices)
+      return false unless slices
+      return true if transaction.slices.empty?
+
+      current = transaction.slices.sort_by(&:position)
+      return true unless current.size == slices.size
+
+      current.each_with_index.any? do |slice, index|
+        incoming = slices[index]
+        !slice.category&.name.to_s.casecmp?(incoming[:category]) || slice.amount_cents != incoming[:amount_cents] ||
+          slice.note != incoming[:note] || slice.items != incoming[:items]
+      end
+    end
+
     def filing_differs?(transaction, filing)
       as, name = filing
       return transaction.filed_as.present? if as.nil?
       return true unless transaction.filed_as == as
-      as == "category" && !transaction.category&.name.to_s.casecmp?(name)
+      return false if as == "category" && transaction.split?
+      as == "category" && !transaction.single_category&.name.to_s.casecmp?(name)
     end
 
     def bank_details_differ?(row, transaction)
@@ -304,14 +489,15 @@ module TransactionsCsv
       transaction && transaction.occurred_on == date
     end
 
-    def describe_change(transaction, attributes, filing)
+    def describe_change(transaction, attributes, filing, slices = nil)
       parts = []
-      parts << "#{transaction.filing_label || 'To sort'} → #{filing_text(filing)}" if filing_differs?(transaction, filing)
+      parts << "#{transaction.filing_label || 'To sort'} → #{filing_text(filing)}" if transaction && filing_differs?(transaction, filing)
+      parts << "split into #{slices.size} slices" if slices && transaction && slices_differ?(transaction, slices)
       parts << "date" if attributes.key?(:occurred_on)
       parts << "payee" if attributes.key?(:counterparty_name)
       parts << "amount" if attributes.key?(:amount_cents)
       parts << "note" if attributes.key?(:note)
-      "#{transaction.payee}: #{parts.join(', ')}"
+      "#{transaction&.payee || 'New transaction'}: #{parts.join(', ')}"
     end
 
     def filing_text(filing)
@@ -322,7 +508,7 @@ module TransactionsCsv
     # { "groceries" => Category } for the budget's categories, and with
     # create:, the new ones made too.
     def category_lookup(create:)
-      lookup = @budget.categories.index_by { _1.name.downcase }
+      lookup = @budget.all_categories.index_by { _1.name.downcase }
       return lookup unless create
 
       @new_categories.each do |name|

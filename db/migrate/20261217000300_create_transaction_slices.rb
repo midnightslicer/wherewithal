@@ -1,0 +1,49 @@
+class CreateTransactionSlices < ActiveRecord::Migration[8.1]
+  def up
+    create_table :transaction_slices do |t|
+      t.references :bank_transaction, null: false, foreign_key: { on_delete: :cascade }, index: true
+      t.references :category, null: false, foreign_key: { on_delete: :restrict }, index: true
+      t.integer :amount_cents, null: false
+      t.string :note, limit: 500
+      t.text :items, default: "[]", null: false
+      t.integer :position, default: 0, null: false
+      t.timestamps
+    end
+    add_index :transaction_slices, [ :bank_transaction_id, :position ]
+
+    create_table :mixed_payees do |t|
+      t.references :budget, null: false, foreign_key: { on_delete: :cascade }
+      t.string :match, null: false
+      t.references :created_by, foreign_key: { to_table: :users, on_delete: :nullify }
+      t.string :created_by_agent
+      t.timestamps
+    end
+    add_index :mixed_payees, [ :budget_id, :match ], unique: true
+
+    execute <<~SQL
+      INSERT INTO transaction_slices (bank_transaction_id, category_id, amount_cents, position, created_at, updated_at)
+      SELECT id, category_id, amount_cents, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+      FROM bank_transactions WHERE category_id IS NOT NULL
+    SQL
+
+    remove_foreign_key :bank_transactions, :categories
+    remove_column :bank_transactions, :category_id
+    add_reference :bank_transactions, :refund_of, foreign_key: { to_table: :bank_transactions }
+  end
+
+  def down
+    add_column :bank_transactions, :category_id, :integer
+    add_index :bank_transactions, :category_id
+    add_foreign_key :bank_transactions, :categories, on_delete: :nullify
+    execute <<~SQL
+      UPDATE bank_transactions SET category_id = (
+        SELECT category_id FROM transaction_slices
+        WHERE transaction_slices.bank_transaction_id = bank_transactions.id
+        ORDER BY position, id LIMIT 1
+      )
+    SQL
+    remove_reference :bank_transactions, :refund_of
+    drop_table :mixed_payees
+    drop_table :transaction_slices
+  end
+end

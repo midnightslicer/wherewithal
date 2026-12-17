@@ -18,7 +18,6 @@ rent_paid:
   occurred_at: <%= Time.current.beginning_of_month.change(hour: 12).to_fs(:db) %>
   occurred_on: <%= Date.current.beginning_of_month %>
   filed_as: category
-  category: rent
   filed_via: person
   filed_by: admin
 

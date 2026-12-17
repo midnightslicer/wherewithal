@@ -53,8 +53,28 @@ class MercuryImportTest < ActiveSupport::TestCase
     import = FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
     assert_equal 0, import.new_count
     netflix.reload
-    assert_equal [ "sent", -1099, categories(:groceries) ], [ netflix.status, netflix.amount_cents, netflix.category ]
+    assert_equal [ "sent", -1099, categories(:groceries) ], [ netflix.status, netflix.amount_cents, netflix.single_category ]
     assert_equal 3, @budget.bank_transactions.where(mercury_id: %w[t-1 t-2 t-3]).count
+  end
+
+  test "a changed charge amount returns a split to the tray with its slices as a draft" do
+    FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
+    transaction = @budget.bank_transactions.find_by!(mercury_id: "t-1")
+    transaction.split!(slices: [ { category: categories(:groceries), amount_cents: -3000 },
+                                 { category: categories(:rent), amount_cents: -1217 } ], by: users(:admin))
+    @routes["/transactions"]["transactions"][0]["status"] = "sent"
+    FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
+    assert_equal "category", transaction.reload.filed_as
+    @routes["/transactions"]["transactions"][0]["amount"] = -45.00
+    FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
+    assert transaction.reload.draft_slices?
+    assert transaction.split_changed?
+    assert_nil transaction.filed_as
+    assert_nil transaction.filed_by
+    assert_nil transaction.filed_via
+    assert_nil transaction.filed_by_agent
+    assert_equal [ -3000, -1217 ], transaction.slices.map(&:amount_cents)
+    assert_equal -283, transaction.slices_left_cents
   end
 
   test "new transactions a rule matches are filed on arrival" do
