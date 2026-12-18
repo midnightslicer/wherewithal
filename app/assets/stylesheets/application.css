@@ -2393,6 +2393,7 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
 .split-parts, .split-category-amount { color: var(--text-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .split-category-amount { flex: none; align-self: center; font-weight: 600; color: var(--text); }
 .split-rows { display: grid; gap: 1rem; }
+.split-add { margin-top: 0.5rem; } /* clear of the last part, so its tap highlight never runs into the border */
 .split-editor .form-field input:not([type="hidden"]),
 .split-editor .form-field select,
 .split-editor .btn { min-height: var(--tap); }
@@ -2412,7 +2413,7 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
 .split-refund { margin-top: 1rem; }
 .activity-search { width: 100%; margin-left: 0; }
 .activity-search input { flex: 1; min-width: 8rem; }
-.tray-split { width: 100%; }
+.tray-split { width: 100%; margin-bottom: 0.5rem; } /* the same step as the zones below */
 .file-sheet.is-editing-split :is(.file-sheet-zones, .file-sheet-remember, .tray-split) { display: none; }
 .file-sheet.is-loading-split .tray-split { cursor: progress; }
 .file-sheet.is-editing-split { max-height: 82vh; }

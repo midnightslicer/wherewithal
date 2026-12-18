@@ -58,7 +58,8 @@ module ApplicationHelper
   end
 
   def remainder_text(sum, total)
-    left = total.to_i - sum.to_i
+    # Parts share the charge's sign, so compare sizes (money out is negative).
+    left = total.to_i.abs - sum.to_i.abs
     return "Adds up exactly." if left.zero?
 
     "#{money(left.abs)} #{left.positive? ? 'left to divide' : 'too much'}."

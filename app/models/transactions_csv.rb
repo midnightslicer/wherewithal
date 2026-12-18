@@ -208,9 +208,15 @@ module TransactionsCsv
       filings = rows.each_with_index.map { |row, index| read_filing(row, lines[index]) }
       return if filings.any? { _1 == :unreadable }
 
-      split = rows.size > 1 || rows.any? { |row| slice_details?(row) }
+      # Several rows are a split. One row is read as slices only while it stays
+      # under a category: downloads fill in Slice amount on every category
+      # row, and moving one of those to Income or the tray is no split.
+      in_category = filings.first.is_a?(Array) && filings.first.first == "category"
+      split = rows.size > 1 || (in_category && slice_details?(rows.first))
       existing = @known[id] if id.present?
-      if existing&.split? && existing.filed_as == "category" && rows.size < 2
+      # One row can move a split to Income, Transfer or the tray, but can't
+      # stand for all of its slices under a category.
+      if existing&.split? && existing.filed_as == "category" && rows.size < 2 && (in_category || filings.first == :keep)
         return problem(lines.first, "is only one row for a transaction split into #{existing.slices.size} slices; " \
                                   "include every slice row with its Slice amount")
       end
@@ -508,7 +514,11 @@ module TransactionsCsv
     # { "groceries" => Category } for the budget's categories, and with
     # create:, the new ones made too.
     def category_lookup(create:)
-      lookup = @budget.all_categories.index_by { _1.name.downcase }
+      # A removed category only answers to a name no current one has: an old
+      # slice under it comes back as it was, but a name in use files under
+      # the category in the plan today.
+      archived = @budget.all_categories.where.not(archived_at: nil).order(:archived_at)
+      lookup = archived.index_by { _1.name.downcase }.merge(@budget.categories.index_by { _1.name.downcase })
       return lookup unless create
 
       @new_categories.each do |name|

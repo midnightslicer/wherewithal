@@ -160,7 +160,7 @@
       <%= check_box_tag :remember_here, "1", false, role: "switch", class: "switch",
                         data: { filing_target: "remember", action: "filing#sayRemember" } %>
     </label>
-    <%= turbo_frame_tag "split_editor", hidden: true, data: { filing_target: "splitEditor" } %>
+    <%= turbo_frame_tag "split_editor", hidden: true, data: { filing_target: "splitEditor", action: "turbo:submit-end->filing#splitSaved" } %>
     <button type="button" class="btn btn-quiet btn-small tray-split" data-action="filing#editSplit"><%= icon(:split) %> <span data-split-label>Split across categories</span></button>
     <div class="file-sheet-zones">
       <div class="sheet-zone is-income" data-filing-target="zone" data-as="income" data-label="Income"><%= icon(:download) %> Income</div>

@@ -43,6 +43,8 @@ class SplitsController < ApplicationController
     @categories = current_budget.categories.to_a
     @refund_candidates = refund_candidates
     @return_to = params[:return_to].to_s == "transaction" ? bank_transaction_path(@transaction) : root_path
+    # The tray's sheet asks through its frame; the editor's own page doesn't.
+    @in_tray = request.headers["Turbo-Frame"] == "split_editor"
   end
 
   def draft_slices
@@ -58,7 +60,7 @@ class SplitsController < ApplicationController
   # The tray asks for just the editor; a direct visit (including one with
   # JavaScript switched off) gets the whole page around it.
   def render_editor(status: nil)
-    if request.headers["Turbo-Frame"] == "split_editor"
+    if @in_tray
       render partial: "shared/split_editor", status: status
     else
       render :edit, status: status
@@ -92,8 +94,20 @@ class SplitsController < ApplicationController
     @transaction.split!(slices: @slices, refund_of: current_refund, by: current_user)
     BudgetAlerts.new(current_budget).after_filing
     current_budget.broadcast_refresh
-    label = @transaction.filing_label
-    redirect_to @return_to, notice: "Filed #{@transaction.payee}: #{label}.", status: :see_other
+    message = "Filed #{@transaction.payee}: #{@transaction.filing_label}."
+    respond_to do |format|
+      # From the tray: the sheet closes itself once this succeeds, and this
+      # refresh (with no request id, so it isn't skipped as our own) brings
+      # the tray up to date.
+      if @in_tray
+        format.turbo_stream do
+          flash.now[:notice] = message
+          render turbo_stream: [ turbo_stream.prepend("flash", helpers.flash_message(message, :notice)),
+                                 turbo_stream.refresh(request_id: nil) ]
+        end
+      end
+      format.html { redirect_to @return_to, notice: message, status: :see_other }
+    end
   rescue ActiveRecord::RecordInvalid
     render_editor(status: :unprocessable_content)
   end

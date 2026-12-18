@@ -6,7 +6,7 @@
 end %>
 <turbo-frame id="split_editor">
   <%= render "shared/form_errors", object: @transaction %>
-  <%= form_with url: transaction_splits_path(@transaction), method: (@transaction.filed_as || @transaction.split? || @transaction.draft_slices? ? :patch : :post), class: "split-editor", data: { controller: "splits keep-draft", splits_total_value: @transaction.amount_cents, action: "input->splits#recalculate change->splits#recalculate" } %>
+  <%= form_with url: transaction_splits_path(@transaction), method: (@transaction.filed_as || @transaction.split? || @transaction.draft_slices? ? :patch : :post), class: "split-editor", data: { turbo_frame: (@in_tray ? nil : "_top"), controller: "splits keep-draft", splits_total_value: @transaction.amount_cents, action: "input->splits#recalculate change->splits#recalculate" } %>
     <%= hidden_field_tag :return_to, params[:return_to] if @return_to == bank_transaction_path(@transaction) %>
     <p class="form-hint">Enter each part's amount without a sign. We'll match the charge's direction, and the parts must add up exactly before you can file it.</p>
     <div class="split-rows" data-splits-target="rows">
@@ -63,7 +63,7 @@ end %>
         <button type="button" class="btn btn-quiet btn-small" data-action="splits#removeRow">Remove part</button>
       </fieldset>
     </template>
-    <button type="button" class="btn btn-quiet btn-small" data-action="splits#addRow"><%= icon(:plus) %> Add a part</button>
+    <button type="button" class="btn btn-quiet btn-small split-add" data-action="splits#addRow"><%= icon(:plus) %> Add a part</button>
 
     <% if @refund_candidates.any? %>
       <div class="form-field split-refund">
@@ -80,7 +80,11 @@ end %>
     </div>
     <div class="form-actions">
       <%= submit_tag "File it", class: "btn btn-primary", data: { splits_target: "submit" } %>
-      <%= link_to "Never mind", @return_to, class: "btn btn-quiet" %>
+      <% if @in_tray %>
+        <button type="button" class="btn btn-quiet" data-action="filing#closeSplitEditor">Never mind</button>
+      <% else %>
+        <%= link_to "Never mind", @return_to, class: "btn btn-quiet", data: { turbo_frame: "_top" } %>
+      <% end %>
     </div>
   </form>
 </turbo-frame>

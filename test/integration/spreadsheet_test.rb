@@ -377,6 +377,55 @@ class SpreadsheetTest < ActionDispatch::IntegrationTest
     assert_equal 2, transaction.reload.slices.count
   end
 
+  test "a downloaded category row can move to Income, Transfer or the tray, slice amount and all" do
+    rows = download
+    rent = rows.find { _1["Transaction ID"] == "txn-rent" }
+    assert_equal "-1650.00", rent["Slice amount"]
+    rent["Filed as"] = "Income"
+    rent["Category"] = ""
+    upload(CSV.generate { |out| out << rows.headers; out << rent.fields })
+    assert_select "li", text: /Row \d/, count: 0
+    post import_spreadsheet_path
+    rent_paid = bank_transactions(:rent_paid).reload
+    assert_equal [ "income", [] ], [ rent_paid.filed_as, rent_paid.slices.to_a ]
+
+    rows = download
+    rent = rows.find { _1["Transaction ID"] == "txn-rent" }
+    rent["Filed as"] = "Category"
+    rent["Category"] = "Rent"
+    upload(CSV.generate { |out| out << rows.headers; out << rent.fields })
+    post import_spreadsheet_path
+    rows = download
+    rent = rows.find { _1["Transaction ID"] == "txn-rent" }
+    rent["Filed as"] = "To sort"
+    rent["Category"] = ""
+    upload(CSV.generate { |out| out << rows.headers; out << rent.fields })
+    post import_spreadsheet_path
+    assert_nil bank_transactions(:rent_paid).reload.filed_as
+  end
+
+  test "one row can move a split to Transfer" do
+    transaction = split_kroger
+    row = slice_row(id: "txn-kroger", total: "-123.45", category: "", amount: "-80.00")
+    row[3] = "Transfer"
+    upload(csv([ row ]))
+    assert_select "li", text: /Row \d/, count: 0
+    post import_spreadsheet_path
+    assert_equal [ "transfer", 0 ], [ transaction.reload.filed_as, transaction.slices.count ]
+  end
+
+  test "a current category wins over a removed one with the same name" do
+    old = @budget.all_categories.create!(name: "Groceries", plan_type: "amount", amount_cents: 0, archived_at: 1.day.ago)
+    rows = download
+    kroger = rows.find { _1["Transaction ID"] == "txn-kroger" }
+    kroger["Filed as"] = "Category"
+    kroger["Category"] = "Groceries"
+    upload(CSV.generate { |out| out << rows.headers; out << kroger.fields })
+    post import_spreadsheet_path
+    assert_equal categories(:groceries), bank_transactions(:kroger).reload.single_category
+    assert_not_equal old, categories(:groceries)
+  end
+
   test "cash rows keep working and cannot be split" do
     post cash_transactions_path, params: { cash_entry: { direction: "out", amount: "8", payee: "Lunch", occurred_on: @yesterday.to_s,
                                                          to: "category-#{categories(:groceries).id}" } }

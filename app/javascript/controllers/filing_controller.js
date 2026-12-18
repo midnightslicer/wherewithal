@@ -326,6 +326,12 @@ export default class extends Controller {
     }
   }
 
+  // A split filed from the sheet: put the card down so the refresh the
+  // answer asked for (held while the sheet is open) can run.
+  splitSaved(event) {
+    if (event.detail.success) this.drop()
+  }
+
   drop() {
     this.closeSplitEditor()
     this.closeSheet()

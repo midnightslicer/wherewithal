@@ -42,7 +42,13 @@ class BankTransaction < ApplicationRecord
     return none if term.blank?
 
     needle = "%#{ActiveRecord::Base.sanitize_sql_like(term)}%"
-    slice_ids = TransactionSlice.where("note LIKE :needle OR items LIKE :needle", needle: needle).select(:bank_transaction_id)
+    # Receipt items are JSON: look in their names, not the whole text (every
+    # item would match "name").
+    slice_ids = TransactionSlice.where(<<~SQL.squish, needle: needle).select(:bank_transaction_id)
+      note LIKE :needle OR EXISTS (
+        SELECT 1 FROM json_each(transaction_slices.items) WHERE json_extract(json_each.value, '$.name') LIKE :needle
+      )
+    SQL
     where("counterparty_name LIKE :needle OR bank_description LIKE :needle OR note LIKE :needle", needle: needle)
       .or(where(id: slice_ids))
   }

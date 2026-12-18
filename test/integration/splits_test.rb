@@ -228,6 +228,11 @@ class SplitsTest < ActionDispatch::IntegrationTest
     assert_select "##{dom_id(transaction)}"
     get bank_transactions_path(q: "No such payee")
     assert_select ".empty-state", /Nothing matches that search/
+    # Receipt items match on their names, not on the JSON around them.
+    get bank_transactions_path(q: "Milk")
+    assert_select "##{dom_id(transaction)}"
+    get bank_transactions_path(q: "amount_cents")
+    assert_select ".empty-state", /Nothing matches that search/
   end
 
   test "a refund picker offers recent charges and copies their parts on save" do
@@ -307,5 +312,32 @@ class SplitsTest < ActionDispatch::IntegrationTest
     post transaction_splits_path(bank_transactions(:kroger)), params: { slices: [ { category_id: categories(:joneses_payroll).id, amount_cents: -12345 } ] }
     assert_response :unprocessable_content
     assert_nil bank_transactions(:kroger).reload.filed_as
+  end
+
+  test "a split filed from the tray answers with a refresh, not a page inside the sheet" do
+    transaction = bank_transactions(:kroger)
+    post transaction_splits_path(transaction), params: { slices: web_slices },
+         headers: { "Turbo-Frame" => "split_editor", "Accept" => "text/vnd.turbo-stream.html, text/html" }
+    assert_response :success
+    assert_equal "text/vnd.turbo-stream.html", response.media_type
+    assert_select "turbo-stream[action=refresh]"
+    assert_select "turbo-stream[action=prepend][target=flash]", text: /Filed Kroger/
+    assert transaction.reload.split?
+  end
+
+  test "the tray's editor closes with a button; the page's editor saves and leaves at the top" do
+    transaction = bank_transactions(:kroger)
+    get new_transaction_split_path(transaction), headers: { "Turbo-Frame" => "split_editor" }
+    assert_select "form.split-editor:not([data-turbo-frame])"
+    assert_select "button[data-action='filing#closeSplitEditor']", text: "Never mind"
+
+    get new_transaction_split_path(transaction, return_to: "transaction")
+    assert_select "form.split-editor[data-turbo-frame=_top]"
+    assert_select "a[data-turbo-frame=_top][href=?]", bank_transaction_path(transaction), text: "Never mind"
+  end
+
+  test "what's left to divide reads the same way for money out and money in" do
+    get new_transaction_split_path(bank_transactions(:kroger))
+    assert_select "[data-splits-target=remainder]", "$123.45 left to divide."
   end
 end

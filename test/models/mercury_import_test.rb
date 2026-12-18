@@ -77,6 +77,17 @@ class MercuryImportTest < ActiveSupport::TestCase
     assert_equal -283, transaction.slices_left_cents
   end
 
+  test "a changed amount on a one-category filing keeps it filed, with the new amount" do
+    FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
+    transaction = @budget.bank_transactions.find_by!(mercury_id: "t-1")
+    transaction.file!(as: "category", category: categories(:groceries), by: users(:admin))
+    @routes["/transactions"]["transactions"][0]["amount"] = -50.17 # a tip added when it posted
+    FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
+    transaction.reload
+    assert_equal [ "category", categories(:groceries), -5017 ], [ transaction.filed_as, transaction.single_category, transaction.amount_cents ]
+    assert_equal [ -5017 ], transaction.slices.map(&:amount_cents)
+  end
+
   test "new transactions a rule matches are filed on arrival" do
     @budget.filing_rules.create!(match: "netflix", filed_as: "category", category: categories(:groceries))
     FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }

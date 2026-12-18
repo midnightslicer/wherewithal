@@ -308,6 +308,13 @@ Before calling a page done, check it in light and dark, on a phone at
 - `db/migrate` was edited in place before the first release; a fresh
   `db:migrate` loads `db/schema.rb` if it exists, so after changing a
   migration delete `schema.rb` (or run `db:migrate:reset`) to regenerate it.
+- On SQLite, removing or changing a column (or a foreign key) rebuilds the
+  table: Rails copies it, drops the original and renames the copy. Inside
+  a migration's transaction the foreign keys stay on, so the drop fires
+  `ON DELETE CASCADE` on every table pointing at it: rebuilding
+  `bank_transactions` deletes every `transaction_slice`. Take the
+  cascading foreign key off first and put it back afterwards (see
+  `CreateTransactionSlices`, and its test, which runs it on real rows).
 - In YAML fixtures, quote text with `#` in it ("Kroger #512"), or the rest
   is a comment.
 - Use the Ruby from `.ruby-version` (`mise exec -- bin/rails …`); the

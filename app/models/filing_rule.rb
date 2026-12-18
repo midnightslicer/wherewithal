@@ -16,7 +16,7 @@ class FilingRule < ApplicationRecord
   # Remembers (or changes) where this payee's transactions go. `agent`:
   # the agent's name, when it came through the API.
   def self.learn(transaction, by:, agent: nil)
-    return if MixedPayee.mixed?(transaction.budget, transaction) || transaction.mixed_payee
+    return if transaction.mixed_payee?
 
     rule = transaction.budget.filing_rules.find_or_initialize_by(match: transaction.match_key)
     rule.update!(filed_as: transaction.filed_as, category: transaction.single_category, created_by: by, created_by_agent: agent)

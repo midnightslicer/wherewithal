@@ -17,10 +17,6 @@ class MixedPayee < ApplicationRecord
     end
   end
 
-  def self.mixed?(budget, transaction)
-    budget.mixed_payees.exists?(match: transaction.match_key)
-  end
-
   def forget!
     destroy!
   end

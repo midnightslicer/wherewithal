@@ -114,7 +114,9 @@ export default class extends Controller {
       if (amount === null || amount === 0 || !category) valid = false
       total += amount || 0
     })
-    const left = this.totalValue - total
+    // Parts take the charge's sign, so compare sizes: what's still to place
+    // is positive for money out and money in alike.
+    const left = Math.abs(this.totalValue) - Math.abs(total)
     if (left !== 0) valid = false
     this.sumTarget.textContent = this.money(total)
     this.remainderTarget.textContent = left === 0 ? "Adds up exactly." : `${this.money(Math.abs(left))} ${left > 0 ? "left to divide" : "too much"}.`
