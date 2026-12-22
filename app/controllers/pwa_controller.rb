@@ -14,7 +14,7 @@ class PwaController < ActionController::Base
   # iOS cuts the name under the Home Screen icon at about 12 characters.
   SHORT_NAME_MAX = 12
 
-  # Copied from the token blocks in application.css (--surface for the
+  # Copied from the token blocks in hearth.css (--surface for the
   # system bars, --bg for the splash screen), light then dark. The manifest
   # can't read CSS, so these are the one place the hexes repeat. Signed in,
   # the person's own theme (ColorTheme) is used instead.

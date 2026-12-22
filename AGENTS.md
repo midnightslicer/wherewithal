@@ -194,7 +194,7 @@ copy of the app.
   light and dark differ only in token values inside
   `@media (prefers-color-scheme: dark)`. Never hard-code a hex elsewhere.
   Per-person colour is `--user-color` / `--user-fg` and `ColorTheme`.
-- **Reuse the class vocabulary** in `app/assets/stylesheets/application.css`
+- **Reuse the class vocabulary** in `hearth.css`, from the `hearth_ui` gem
   (shell, `form-card`, `btn-*`, `person-card`, `item-*`, `status-chip`,
   `empty-state`, …; listed in HEARTH.md §5). Don't invent near-duplicates.
   Name list classes after your thing, as Wishlists does with `wish-*`.
@@ -246,8 +246,9 @@ copy of the app.
 - Pages: `home/show` (Month: tray, totals, envelopes, phone sheet),
   `plans/show`, `bank_transactions/*` (Activity), `filing_rules/index`,
   `mercury_connections/index` (Banks), `budgets/show`, `agents/show`.
-- `app/assets/stylesheets/application.css`: all styling (Hearth). No build
-  step; Propshaft fingerprints it at serve time.
+- `app/assets/stylesheets/application.css`: only Wherewithal's own styles,
+  loaded after `hearth.css` (the `hearth_ui` gem). A change every Hearth
+  app should have goes in the gem. No build step; Propshaft fingerprints it at serve time.
 - `app/javascript/`: `application.js`; Stimulus controllers registered by
   hand in `controllers/index.js` (esbuild, no import map). `filing` is the
   tray's drag, tap and keyboard filing; `sortable` (from Wishlists) orders

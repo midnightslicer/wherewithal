@@ -34,8 +34,9 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
-    <%# Includes all stylesheet files in app/assets/stylesheets %>
-    <%# Hearth Auth's sign-in, passkey and two-step styles come from the gem. %>
+    <%# Hearth's stylesheet (hearth_ui gem), then ours, then Hearth Auth's
+        sign-in, passkey and two-step styles. %>
+    <%= stylesheet_link_tag "hearth", "data-turbo-track": "reload" %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= stylesheet_link_tag "hearth_auth", "data-turbo-track": "reload" %>
     <%# Their profile colour, as accent and tint tokens (after the stylesheet, so it wins). %>

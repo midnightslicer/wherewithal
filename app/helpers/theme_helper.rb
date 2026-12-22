@@ -1,6 +1,6 @@
 module ThemeHelper
   # The signed-in person's colour tokens (ColorTheme) as a <style> block,
-  # printed after the stylesheet so it overrides application.css's defaults
+  # printed after the stylesheet so it overrides hearth.css's defaults
   # for both themes. Nothing for signed-out pages: they keep the defaults.
   def theme_tokens_tag(user = current_theme_user)
     theme = user && ColorTheme.for(user.color)
