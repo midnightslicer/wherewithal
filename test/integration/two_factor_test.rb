@@ -12,6 +12,9 @@ class TwoFactorTest < ActionDispatch::IntegrationTest
     assert_select ".qr-code"
     secret = css_select(".secret-key").first.text.delete(" ")
     post account_two_factor_path, params: { code: HearthAuth::Totp.code_at(secret, HearthAuth::Totp.time_step) }
+    # Turbo only shows a form's response when it redirects.
+    assert_redirected_to account_recovery_codes_path
+    follow_redirect!
     assert_response :success
     codes = css_select(".recovery-codes code").map(&:text)
     assert_equal HearthAuth.config.recovery_code_count, codes.size
