@@ -26,6 +26,7 @@ import { markEntered, clearEntered } from "../lib/entered"
 // never carried to the next card, so a straight drag never makes a rule.
 const MOVE_THRESHOLD = 4
 const SETTLE_MS = 180
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 const SCROLL_EDGE = 70
 const SCROLL_SPEED = 14
 const LIFT_ABOVE = 56 // px the shrunken card floats above a finger on a phone
@@ -197,7 +198,7 @@ export default class extends Controller {
       item.removeAttribute("style")
       item.classList.remove("is-lifted", "is-settling", "is-compact")
     }
-    const timer = setTimeout(settle, SETTLE_MS + 60)
+    const timer = setTimeout(settle, reducedMotion() ? 0 : SETTLE_MS + 60)
     item.addEventListener("transitionend", settle)
   }
 
@@ -423,7 +424,7 @@ export default class extends Controller {
   keepClear(item) {
     const sheetTop = window.innerHeight - this.sheetTarget.getBoundingClientRect().height
     const overlap = item.getBoundingClientRect().bottom + 12 - sheetTop
-    if (overlap > 0) window.scrollBy({ top: overlap, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
+    if (overlap > 0) window.scrollBy({ top: overlap, behavior: reducedMotion() ? "auto" : "smooth" })
   }
 
   closeSheet() {
@@ -482,17 +483,17 @@ export default class extends Controller {
   }
 
   // Folds a filed card away: height, padding and the list's gap shrink to
-  // nothing, then it's removed. Resolves when it's gone.
+  // nothing, then it's removed. With reduced motion it fades where it is.
+  // Resolves when it's gone.
   collapse(item) {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const gap = parseFloat(getComputedStyle(item.parentElement).rowGap) || 0
     const height = item.getBoundingClientRect().height
     item.style.overflow = "hidden"
     item.style.pointerEvents = "none"
-    const animation = item.animate([
+    const animation = item.animate(reducedMotion() ? [ { opacity: 1 }, { opacity: 0 } ] : [
       { height: `${height}px`, opacity: 1, marginBottom: "0px" },
       { height: "0px", opacity: 0, paddingTop: "0px", paddingBottom: "0px", borderTopWidth: "0px", borderBottomWidth: "0px", marginBottom: `${-gap}px` }
-    ], { duration: reduce ? 0 : 220, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" })
+    ], { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" })
     return animation.finished.catch(() => {}).then(() => item.remove())
   }
 

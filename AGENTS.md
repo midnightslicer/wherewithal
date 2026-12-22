@@ -202,7 +202,9 @@ copy of the app.
   to `IconsHelper::ICONS`.
 - **Motion**: `--ease-spring`, `--ease-out`, `--fast`, `--medium`;
   entrances use fill-mode `backwards`, never `both`; hover movement only
-  inside `(hover: hover)`; reduced motion respected.
+  inside `(hover: hover)`. Everything that moves has a reduced-motion version (a
+  fade, or still), at the end of `application.css`; `ReducedMotionTest` finds
+  what's missing.
 - **Voice**: say what will happen ("Add to the budget"), say what happened
   by name ("Added Groceries: $412."), "Never mind" not Cancel, errors say
   what didn't change. No jargon. HEARTH.md §2 has the phrasebook.

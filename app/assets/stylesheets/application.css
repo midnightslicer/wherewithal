@@ -457,12 +457,6 @@ form + .spreadsheet-notes { margin-top: 1rem; }
   .filter-chips form { margin-left: 0; width: 100%; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .item-card.is-lifted { scale: 1; rotate: 0deg; }
-  .drop-zone, .drop-zone.is-over { transition: none; transform: none; }
-  .drop-zone.is-landed { animation: none; }
-}
-
 /* ---------- Filing on a phone ---------- */
 .has-filing .tray-item .file-menu { display: none; } /* clicking the card does it */
 /* "Tap one…" is for phones. */
@@ -618,7 +612,6 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
   .confirm-dialog .form-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .confirm-dialog .form-actions .btn { min-height: 48px; }
 }
-@media (prefers-reduced-motion: reduce) { .confirm-dialog[open] { animation: none; } }
 
 /* ---------- Wide pages (body.is-wide: the Month page) ----------
  * On a big screen the Month page sets the tray beside the envelopes: the
@@ -778,7 +771,6 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 @media (hover: hover) {
   .sheet-zone:hover { border-color: var(--accent); background: var(--accent-soft); }
 }
-@media (prefers-reduced-motion: reduce) { .file-sheet, .file-sheet.is-beside { animation: none; } }
 
 /* Activity for one category: how it's doing, above its transactions. */
 .category-summary { display: grid; gap: 0.5rem; margin: 0 0 1rem; max-width: 32rem; }
@@ -912,4 +904,23 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
 @media (max-width: 479px) {
   .split-row { padding: 0.75rem; }
   .split-amount-row { grid-template-columns: minmax(0, 1fr) 7rem; }
+}
+
+/* ---------- Reduced motion ----------
+ * Things fade instead of moving. Hearth does its own; this is the same for
+ * Wherewithal's own motion, and test/reduced_motion_test.rb finds what's missing.
+ */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes sheet-up { from { opacity: 0; } }
+  @keyframes beside-in { from { opacity: 0; } }
+  .confetti { display: none; }
+  .drop-zone.is-over, .is-filing .drop-zone:focus-visible,
+  .sheet-zone.is-over, .sheet-zone:focus-visible { transform: none; }
+  .drop-zone, .sheet-zone { transition: border-color var(--fast) ease, background var(--fast) ease; }
+  .item-card.is-lifted { scale: 1; rotate: 0deg; }
+  .item-card.is-lifted.is-compact { scale: 0.6; } /* still small, so the places show */
+  .item-card.is-lifted, .item-card.is-lifted.is-settling { transition: none; }
+  .tray-item:active:not(.is-picked, .is-lifted) { scale: 1; }
+  .tray-item { transition: background-color var(--fast) ease; }
+  input[type="checkbox"].switch::after { transition: none; }
 }

@@ -19,6 +19,7 @@ const MOVE_THRESHOLD = 4 // px a mouse moves before a press becomes a drag
 const HOLD_DELAY = 280 // ms a finger holds still before the card lifts
 const HOLD_SLOP = 8 // px a finger can wander while holding
 const SLIDE_MS = 180
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 const SCROLL_EDGE = 70
 const SCROLL_SPEED = 14
 
@@ -159,8 +160,10 @@ export default class extends Controller {
     this.slide(others, () => (next ? next.before(gap) : this.element.append(gap)))
   }
 
-  // FLIP: let the other cards glide to their new places rather than jump.
+  // FLIP: let the other cards glide to their new places rather than jump
+  // (with reduced motion, they do jump).
   slide(cards, change) {
+    if (reducedMotion()) return change()
     const before = new Map(cards.map((card) => [card, card.getBoundingClientRect().top]))
     change()
     cards.forEach((card) => {
@@ -219,7 +222,7 @@ export default class extends Controller {
       item.classList.remove("is-lifted", "is-settling")
       if (keep) this.save(item, drag.before)
     }
-    const timer = setTimeout(settle, SLIDE_MS + 60)
+    const timer = setTimeout(settle, reducedMotion() ? 0 : SLIDE_MS + 60)
     item.addEventListener("transitionend", settle)
   }
 
