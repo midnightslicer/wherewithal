@@ -41,6 +41,7 @@ class SplitsController < ApplicationController
 
   def set_editor
     @categories = current_budget.categories.to_a
+    @removed_categories = current_budget.all_categories.where.not(archived_at: nil).index_by(&:id)
     @refund_candidates = refund_candidates
     @return_to = params[:return_to].to_s == "transaction" ? bank_transaction_path(@transaction) : root_path
     # The tray's sheet asks through its frame; the editor's own page doesn't.
@@ -51,7 +52,7 @@ class SplitsController < ApplicationController
     if @transaction.draft_slices? || @transaction.split?
       @transaction.slices.map { |slice| slice_attributes(slice) }
     elsif @transaction.filed_as == "category" && @transaction.single_category
-      [ slice_attributes(category_id: @transaction.slices.first.category_id, amount_cents: @transaction.amount_cents) ]
+      [ slice_attributes(@transaction.slices.first) ]
     else
       [ slice_attributes() ]
     end
@@ -175,8 +176,7 @@ class SplitsController < ApplicationController
         next { name: nil, amount_cents: nil }
       end
       item = item.respond_to?(:to_unsafe_h) ? item.to_unsafe_h.symbolize_keys : item.symbolize_keys
-      item[:amount_cents] = parse_cents(item[:amount_cents] || item[:amount])
-      item.slice(:name, :amount_cents)
+      { name: item[:name], amount_cents: item_cents(item[:amount_cents]) }.compact
     end
     attributes
   end
@@ -210,7 +210,18 @@ class SplitsController < ApplicationController
     parsed ? parsed * sign : value
   end
 
+  # Receipt items aren't typed here: their hidden fields carry the stored
+  # cents, not dollars. No amount stays no amount.
+  def item_cents(value)
+    return if value.blank?
+
+    value.to_s.match?(/\A-?\d+\z/) ? value.to_i : value
+  end
+
+  # The purchase the picker names. Without a picker on the form, the link
+  # stays as it is.
   def current_refund
+    return @transaction.refund_of unless params.key?(:refund_of_id)
     return if params[:refund_of_id].blank?
 
     current_budget.bank_transactions.find_by!(id: params[:refund_of_id])
@@ -226,8 +237,10 @@ class SplitsController < ApplicationController
   end
 
   # Recent charges from this same place, for linking money back to the
-  # purchase it refunds. Always scoped to this budget, even for an admin.
+  # purchase it refunds, and the one it's linked to now however old it is.
+  # Always scoped to this budget, even for an admin.
   def refund_candidates
-    @transaction.return_candidates.includes(:slices).to_a
+    recent = @transaction.return_candidates.includes(:slices).to_a
+    [ *recent, @transaction.refund_of ].compact.uniq
   end
 end

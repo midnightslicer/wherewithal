@@ -32,6 +32,14 @@ class CreateTransactionSlices < ActiveRecord::Migration[8.1]
       FROM bank_transactions WHERE category_id IS NOT NULL AND filed_as = 'category'
     SQL
 
+    # Filed under a category that's gone (its foreign key was nullified):
+    # nothing says where it went, so it waits in the tray to be sorted again.
+    execute <<~SQL
+      UPDATE bank_transactions
+      SET filed_as = NULL, filed_by_id = NULL, filed_via = NULL, filed_by_agent = NULL, filed_at = NULL
+      WHERE filed_as = 'category' AND category_id IS NULL
+    SQL
+
     remove_foreign_key :bank_transactions, :categories
     remove_column :bank_transactions, :category_id
     add_reference :bank_transactions, :refund_of, foreign_key: { to_table: :bank_transactions }

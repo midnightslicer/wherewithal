@@ -5,7 +5,7 @@
   changes:
     - "Split a charge across categories, with a note and receipt items for each part."
     - "Your own agent can split a charge from a receipt you give it. Places that sell everything won't be filed by rules again."
-    - "Spreadsheets keep every split and its receipt details when you download one and bring it back."
+    - "Spreadsheets keep every split and its receipt details when you download one and bring it back. Each part has its own row and amount, so the Amount column still adds up."
 - version: "1.2"
   changes:
     - "The built-in assistant is gone. Bring your own AI agent instead: make it a key on the new Agents page (in your menu) and paste it the message there. It sets itself up and keeps itself up to date."

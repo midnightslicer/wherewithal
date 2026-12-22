@@ -216,9 +216,9 @@ rule filed).
 
 ### DELETE /transactions/{id}/filing
 
-Puts the transaction back in the tray. Any slices stay on it as a draft:
-`filed_as` and `filed_under` become null, but `slices`, `category_id` and
-`split` still describe the parts. File it under one category, income or
+Puts the transaction back in the tray: `filed_as` and `filed_under` become
+null. A split's slices stay on it as a draft, still described by `slices`
+and `split`; a one-category filing leaves none. File it under one category, income or
 transfer to replace that draft.
 
 ### PUT /transactions/{id}/splits
@@ -279,7 +279,7 @@ item.
 Returns `message`, `filed`, `also_filed`, and `transactions` (each as it is
 now). The batch has no split operation: a category, income or transfer
 filing replaces that transaction's slices with one filing. `unsorted`
-keeps its slices as a draft. A `remember: true` item for a mixed payee is
+keeps a split's slices as a draft. A `remember: true` item for a mixed payee is
 ignored and counted in the message.
 
 ---

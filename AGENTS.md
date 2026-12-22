@@ -90,8 +90,9 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   source of category spending and must add up to the parent exactly.
   Splitting marks the payee `MixedPayee` ("sells everything") and removes
   its filing rule. Cash keeps one slice and cannot be split. Unfiling, or
-  Mercury changing a charge's amount, keeps slices as a draft for the
-  editor. Refunds can point at the original charge with `refund_of_id`.
+  Mercury changing a charge's amount, keeps a split's slices as a draft for
+  the editor. Refunds can point at the original charge with `refund_of_id`,
+  which `split!` keeps unless told otherwise.
   The splits API is how a person's agent files receipt detail; the app
   itself runs no AI and reads no email.
 - **Spreadsheet** (Activity > Spreadsheet, `SpreadsheetsController`,
@@ -100,12 +101,15 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   out) for tax software, printing or editing, and imports one back. An
   import is checked and summarised first (the file waits in `tmp/imports`
   for an hour, tied to the session and budget), then applied in one
-  database transaction. Rows match on Transaction ID: filing changes for
-  anything, everything for cash, bank details never (they're Mercury's);
-  unknown Mercury IDs are added to their account by Account ID (moving
-  servers); no ID adds cash; missing rows are never removed; unknown
-  categories are made at $0. Text cells that would run as spreadsheet
-  formulas are written with a leading apostrophe.
+  database transaction. A split is one row per slice: Amount is the
+  part, Bank total the whole charge (older downloads, with the total in
+  Amount and the part in Slice amount, still import). Rows match on
+  Transaction ID: filing changes for anything, everything for cash, bank
+  details never (they're Mercury's); unknown Mercury IDs are added to
+  their account by Account ID (moving servers); no ID adds cash; missing
+  rows are never removed; unknown categories are made at $0. Text cells
+  that would run as spreadsheet formulas are written with a leading
+  apostrophe.
 - **Agents** (bring your own; the app runs no AI). Anyone on a budget
   makes a key on the Agents page for their agent (`ApiKey`: one budget,
   for the person who made it, read-only or able to change things; stored

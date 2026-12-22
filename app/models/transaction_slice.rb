@@ -1,5 +1,6 @@
 # One part of a charge. Slices keep their parent's sign (negative for
 # spending, positive for a return) and, while filed, add up to it exactly.
+# Only a $0 transaction has a $0 slice.
 # Receipt items are detail only: tax and quantity lines need not match the
 # slice amount.
 class TransactionSlice < ApplicationRecord
@@ -13,7 +14,7 @@ class TransactionSlice < ApplicationRecord
 
   validates :bank_transaction, presence: true
   validates :category, presence: true
-  validates :amount_cents, numericality: { only_integer: true, other_than: 0, less_than: 100_000_000_00 }
+  validates :amount_cents, numericality: { only_integer: true, less_than: 100_000_000_00 }
   validates :note, length: { maximum: 500 }
   validate :category_and_sign_match_parent
   validate :items_are_receipt_details
@@ -30,9 +31,15 @@ class TransactionSlice < ApplicationRecord
     if category.budget_id != bank_transaction.budget_id
       errors.add(:category, "must be on this budget")
     end
-    if amount_cents.to_i.zero? || (bank_transaction.filed_as == "category" && amount_cents.to_i * bank_transaction.amount_cents.to_i <= 0)
+    unless amount_fits?(amount_cents.to_i, bank_transaction.amount_cents.to_i)
       errors.add(:amount_cents, "must have the same sign as the transaction")
     end
+  end
+
+  def amount_fits?(cents, total)
+    return !cents.zero? unless bank_transaction.filed_as == "category"
+
+    total.zero? ? cents.zero? : (cents * total).positive?
   end
 
   def items_are_receipt_details

@@ -377,6 +377,8 @@ export default class extends Controller {
     this.sheetTitleTarget.textContent = `File ${this.payee(item)}`
     this.sheetPayee = this.payee(item)
     this.closeSplitEditor()
+    const split = this.sheetTarget.querySelector(".tray-split")
+    if (split) split.hidden = !item.dataset.splitUrl // cash can't be split
     const mixed = item.dataset.mixedPayee === "true"
     this.rememberTargets.forEach((box) => { box.disabled = mixed })
     this.resetRemember()

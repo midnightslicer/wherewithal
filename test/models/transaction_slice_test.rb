@@ -142,6 +142,37 @@ class TransactionSliceTest < ActiveSupport::TestCase
     assert_equal 14_219, @budget.plan.spent_elsewhere_cents
     assert_equal 1, category.transaction_slices.count
   end
+
+  test "splitting a refund again keeps its link unless told otherwise" do
+    charge = split([ { category: @groceries, amount_cents: -14_219 } ])
+    refund = @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking),
+      mercury_id: "return-#{SecureRandom.hex(4)}", amount_cents: 2500, status: "sent", counterparty_name: "Amazon",
+      occurred_at: Time.current, occurred_on: Date.current)
+    refund.split!(slices: [ { category: @groceries, amount_cents: 2500 } ], refund_of: charge)
+    refund.split!(slices: [ { category: @household, amount_cents: 2500 } ])
+    assert_equal charge, refund.reload.refund_of
+    refund.split!(slices: [ { category: @household, amount_cents: 2500 } ], refund_of: nil)
+    assert_nil refund.reload.refund_of
+  end
+
+  test "a $0 transaction files under one category and can't be split" do
+    @transaction.update!(amount_cents: 0)
+    @transaction.file!(as: "category", category: @groceries)
+    assert_equal [ 0 ], @transaction.reload.slices.map(&:amount_cents)
+    assert_raises(ActiveRecord::RecordInvalid) do
+      split([ { category: @groceries, amount_cents: 0 }, { category: @household, amount_cents: 0 } ])
+    end
+    assert_raises(ActiveRecord::RecordInvalid) do
+      split([ { category: @groceries, amount_cents: -5 }, { category: @household, amount_cents: 5 } ])
+    end
+  end
+
+  test "unfiling a one-category filing leaves nothing behind" do
+    @transaction.file!(as: "category", category: @groceries)
+    @transaction.unfile!
+    assert_empty @transaction.reload.slices
+    assert_not @transaction.draft_slices?
+  end
 end
 
 class MixedPayeeTest < ActiveSupport::TestCase
@@ -158,5 +189,9 @@ class MixedPayeeTest < ActiveSupport::TestCase
     marker.forget!
     assert_not transaction.reload.mixed_payee
     assert FilingRule.learn(transaction, by: users(:member))
+  end
+
+  test "a payee that's only numbers is matched whole; others still lose theirs" do
+    assert_equal [ "1099", "#4471", "kroger" ], [ "1099", "#4471", "Kroger #512" ].map { BankTransaction.match_key(_1) }
   end
 end

@@ -4,12 +4,14 @@ require "csv"
 #
 # Out: one row per transaction between two dates (optionally one account),
 # for tax software, a printout, or editing in a spreadsheet. A split
-# transaction has one row per slice, all sharing its Transaction ID; its
-# amount stays the bank's total, with each slice's amount in Slice amount.
+# transaction has one row per slice, all sharing its Transaction ID: Amount
+# is that slice's part, so the column adds up, and Bank total is the whole
+# charge. (Cash has no Bank total.)
 # Cancelled and failed ones are left out: they never moved money.
 #
-# In (Import): the same columns. Rows sharing a Transaction ID are one
-# transaction's slices. Each is changed: where it's filed (any transaction),
+# In (Import): the same columns, or an older download's, where Amount was
+# the bank's total on every row and Slice amount the part. Rows sharing a
+# Transaction ID are one transaction's slices. Each is changed: where it's filed (any transaction),
 # its slices, and for cash also its date, payee, amount and note (bank
 # details are the bank's: Mercury's next refresh would put them back);
 #   - a Mercury ID that isn't here yet is added to its account, found by
@@ -26,7 +28,7 @@ require "csv"
 module TransactionsCsv
   HEADERS = [ "Date", "Payee", "Amount", "Filed as", "Category", "Account", "Note",
               "Bank description", "Status", "Transaction ID", "Account ID",
-              "Slice note", "Slice amount", "Receipt items" ].freeze
+              "Slice note", "Bank total", "Receipt items" ].freeze
   FILED_AS_LABELS = { "category" => "Category", "income" => "Income", "transfer" => "Transfer", nil => "To sort" }.freeze
   FORMULA_START = /\A[=+\-@\t\r]/
 
@@ -54,7 +56,7 @@ module TransactionsCsv
     [
       transaction.occurred_on.iso8601,
       text(transaction.counterparty_name.presence || transaction.bank_description),
-      signed_amount(transaction.amount_cents),
+      signed_amount(slice ? slice.amount_cents : transaction.amount_cents),
       FILED_AS_LABELS[transaction.filed_as],
       text((category.name if transaction.filed_as == "category")),
       text(transaction.bank_account&.label),
@@ -64,7 +66,7 @@ module TransactionsCsv
       text(transaction.mercury_id),
       text((transaction.bank_account.mercury_id unless transaction.cash?)),
       text(slice&.note),
-      (signed_amount(slice.amount_cents) if slice),
+      (signed_amount(transaction.amount_cents) unless transaction.cash?),
       text(slice&.items&.to_json)
     ]
   end
@@ -126,12 +128,14 @@ module TransactionsCsv
     # Saves every change at once (or none, if one fails).
     def apply!
       ActiveRecord::Base.transaction do
-        categories = category_lookup(create: true)
+        added = @new_categories.to_h { |name| [ name.downcase, @budget.all_categories.create!(name: name, plan_type: "amount", amount_cents: 0) ] }
         cash_account = (BankAccount.cash_for(@budget) if changes.any? { _1.kind == :add_cash })
         changes.each do |change|
           transaction = change.transaction || @budget.bank_transactions.new(
             change.kind == :add_cash ? { bank_account: cash_account, kind: "cash", status: "sent", entered_by: @by } : {}
           )
+          # Read before unfile! lets go of a single slice.
+          categories = added.merge(removed_categories(change.transaction), @categories)
           # A cash amount change has to pass through the tray: its one
           # category slice still holds the old amount until it is filed again.
           transaction.unfile! if transaction.cash? && change.attributes.key?(:amount_cents) && transaction.sorted?
@@ -174,11 +178,14 @@ module TransactionsCsv
 
       @headers = headers
       @filing_columns = headers.key?("filed as") || headers.key?("category")
-      @slice_amount_column = headers.key?("slice amount")
+      # Which column holds a slice's part: Slice amount in older downloads.
+      @part_column = if headers.key?("slice amount") then "Slice amount"
+      elsif headers.key?("bank total") then "Amount"
+      end
       ids = rows.map { cell(_1, "Transaction ID") }.compact_blank
       @known = @budget.bank_transactions.includes(:bank_account, slices: :category).where(mercury_id: ids).index_by(&:mercury_id)
       @accounts = @budget.bank_accounts.where.not(account_type: "cash").index_by(&:mercury_id)
-      @categories = category_lookup(create: false)
+      @categories = @budget.categories.index_by { _1.name.downcase }
 
       row_groups(rows).each { |group| read_group(group) }
     rescue CSV::MalformedCSVError => error
@@ -205,20 +212,22 @@ module TransactionsCsv
 
     def read_group(group)
       rows, lines, id = group.values_at(:rows, :lines, :id)
-      filings = rows.each_with_index.map { |row, index| read_filing(row, lines[index]) }
+      existing = @known[id] if id.present?
+      filings = rows.each_with_index.map { |row, index| read_filing(row, lines[index], existing) }
       return if filings.any? { _1 == :unreadable }
+
+      read_parts(rows, id, existing) if @part_column == "Amount"
 
       # Several rows are a split. One row is read as slices only while it stays
       # under a category: downloads fill in Slice amount on every category
       # row, and moving one of those to Income or the tray is no split.
       in_category = filings.first.is_a?(Array) && filings.first.first == "category"
       split = rows.size > 1 || (in_category && slice_details?(rows.first))
-      existing = @known[id] if id.present?
       # One row can move a split to Income, Transfer or the tray, but can't
       # stand for all of its slices under a category.
       if existing&.split? && existing.filed_as == "category" && rows.size < 2 && (in_category || filings.first == :keep)
         return problem(lines.first, "is only one row for a transaction split into #{existing.slices.size} slices; " \
-                                  "include every slice row with its Slice amount")
+                                  "include every slice row with its #{@part_column || 'Amount'}")
       end
       if split
         if existing&.cash? || id.blank? || id&.start_with?("cash-")
@@ -268,14 +277,34 @@ module TransactionsCsv
       end
     end
 
+    # Puts a new download's rows the way the rest of this class reads them,
+    # as older downloads were: the part in Slice amount and the whole
+    # charge in Amount. One row for a bank transaction is all of it, and the
+    # bank's own total stands for one that's here already.
+    def read_parts(rows, id, existing)
+      return if id.blank? || id.start_with?("cash-") || existing&.cash?
+
+      @headers["slice amount"] ||= "Slice amount"
+      amount = @headers["amount"]
+      known = TransactionsCsv.signed_amount(existing.amount_cents) if existing
+      total = known || rows.filter_map { cell(_1, "Bank total").presence }.first
+      rows.each do |row|
+        row["Slice amount"] = rows.one? && known ? known : row[amount]
+        row[amount] = cell(row, "Bank total").presence || total if rows.many?
+      end
+    end
+
     def valid_slice_group?(group, filings)
       rows, lines = group.values_at(:rows, :lines)
       unless filings.all? { _1.is_a?(Array) && _1.first == "category" }
         return problem(lines.first, "and the other rows with Transaction ID #{group[:id]} mix categories with Income, Transfer or To sort; " \
                                     "every slice must be filed under a category")
       end
-      unless @slice_amount_column
-        return problem(lines.first, "has split rows but no Slice amount column; start from a downloaded spreadsheet")
+      unless @part_column
+        return problem(lines.first, "has split rows but no Bank total column; start from a downloaded spreadsheet")
+      end
+      if cell(rows.first, "Amount").blank?
+        return problem(lines.first, "has split rows but no #{@part_column == 'Amount' ? 'Bank total' : 'Amount'}; put the whole charge there")
       end
       if rows.size > TransactionSlice::MAX_PER_TRANSACTION
         return problem(lines.first, "has more than #{TransactionSlice::MAX_PER_TRANSACTION} slices; a transaction can have at most that many")
@@ -369,7 +398,7 @@ module TransactionsCsv
 
     # [filed_as, category name], nil for the tray, or :unreadable (with a
     # problem noted).
-    def read_filing(row, line)
+    def read_filing(row, line, existing = nil)
       return :keep unless @filing_columns
 
       label = cell(row, "Filed as").downcase
@@ -390,14 +419,16 @@ module TransactionsCsv
         return :unreadable
       end
 
-      unless @categories.key?(name.downcase) || @new_categories.any? { _1.casecmp?(name) }
+      # A removed category only answers for a transaction already under it;
+      # anything else moving to that name gets a current one.
+      unless @categories.key?(name.downcase) || removed_categories(existing).key?(name.downcase) || @new_categories.any? { _1.casecmp?(name) }
         @new_categories << name
       end
       [ as, name ]
     end
 
-    # One hash per slice, in row order. The bank Amount is repeated on
-    # split rows; Slice amount is the part assigned to that row's category.
+    # One hash per slice, in row order. By now (read_parts) Amount is the
+    # whole charge and Slice amount the part under that row's category.
     def read_slices(rows, lines, filings)
       id = cell(rows.first, "Transaction ID")
       existing = @known[id] if id.present?
@@ -417,7 +448,7 @@ module TransactionsCsv
           problem(lines[index], "has a slice amount we can't read (#{cell(row, 'Slice amount').presence || 'blank'}); use -12.50 for money out")
           return nil
         end
-        if cents.zero? || cents * total < 0
+        if total.zero? ? !cents.zero? : !(cents * total).positive?
           problem(lines[index], "has a slice amount with a different sign from the transaction, or $0")
           return nil
         end
@@ -511,20 +542,12 @@ module TransactionsCsv
       as.nil? ? "To sort" : (name || as.capitalize)
     end
 
-    # { "groceries" => Category } for the budget's categories, and with
-    # create:, the new ones made too.
-    def category_lookup(create:)
-      # A removed category only answers to a name no current one has: an old
-      # slice under it comes back as it was, but a name in use files under
-      # the category in the plan today.
-      archived = @budget.all_categories.where.not(archived_at: nil).order(:archived_at)
-      lookup = archived.index_by { _1.name.downcase }.merge(@budget.categories.index_by { _1.name.downcase })
-      return lookup unless create
+    # { "gifts" => Category } for the removed categories this transaction is
+    # already under, so an old slice comes back as it was.
+    def removed_categories(transaction)
+      return {} unless transaction
 
-      @new_categories.each do |name|
-        lookup[name.downcase] ||= @budget.all_categories.create!(name: name, plan_type: "amount", amount_cents: 0)
-      end
-      lookup
+      transaction.slices.filter_map(&:category).select(&:archived_at).index_by { _1.name.downcase }
     end
 
     def read_date(text)

@@ -4,8 +4,8 @@
 # A new one waits in the sorting tray (`filed_as` nil) until someone drags
 # it into a category, splits a charge, or marks it income or a transfer.
 # Every category filing has one or more slices; slices are the only source
-# of category spending. An unfiled transaction may keep slices as a draft
-# after unfiling or when Mercury changes the charge's amount.
+# of category spending. An unfiled transaction may keep a split's slices as
+# a draft after unfiling or when Mercury changes the charge's amount.
 class BankTransaction < ApplicationRecord
   include RefreshesBudget
 
@@ -65,9 +65,12 @@ class BankTransaction < ApplicationRecord
   end
 
   # What FilingRule matches on: the payee, lowercased, without the
-  # "••4821" or store numbers that change from one charge to the next.
+  # "••4821" or store numbers that change from one charge to the next. A
+  # name that is nothing but numbers ("1099") is matched whole.
   def self.match_key(name)
-    name.to_s.downcase.gsub(/[•*#]+\s*\d+/, " ").gsub(/\d{3,}/, " ").squish.first(120)
+    name = name.to_s.downcase
+    key = name.gsub(/[•*#]+\s*\d+/, " ").gsub(/\d{3,}/, " ").squish
+    (key.presence || name.squish).first(120)
   end
 
   def match_key
@@ -89,7 +92,7 @@ class BankTransaction < ApplicationRecord
   end
 
   def split? = slices.size > 1
-  def draft_slices? = filed_as.nil? && slices.any?
+  def draft_slices? = filed_as.nil? && split?
   def split_changed? = draft_slices? && !slices_left_cents.zero?
   def single_category = slices.size == 1 ? slices.first.category : nil
 
@@ -128,8 +131,10 @@ class BankTransaction < ApplicationRecord
   end
 
   # Replaces a charge's slices only after the whole set validates. Two or
-  # more slices mark the shop mixed; one slice is an ordinary filing.
-  def split!(slices:, refund_of: nil, by: nil, via: "person", agent: nil)
+  # more slices mark the shop mixed; one slice is an ordinary filing. A
+  # refund stays linked to its purchase unless `refund_of` says otherwise
+  # (nil clears it).
+  def split!(slices:, refund_of: self.refund_of, by: nil, via: "person", agent: nil)
     transaction do
       if cash?
         errors.add(:base, "Cash stays in one category")
@@ -153,10 +158,12 @@ class BankTransaction < ApplicationRecord
     end
   end
 
-  # Back to the tray. The slices stay as a draft so nothing someone cut up
-  # is lost, and the editor opens prefilled.
+  # Back to the tray. A split's slices stay as a draft so nothing someone
+  # cut up is lost, and the editor opens prefilled. One slice is just the
+  # category it was filed under, so it goes.
   def unfile!
     transaction do
+      self.slices = [] unless split?
       self.filed_as = nil
       self.filed_by = nil
       self.filed_via = nil
@@ -201,6 +208,7 @@ class BankTransaction < ApplicationRecord
       errors.add(:base, "Cash stays in one category")
     elsif filed_as == "category"
       errors.add(:base, "Choose at least one category") if slices.empty?
+      errors.add(:base, "A $0 transaction stays in one category") if amount_cents.to_i.zero? && slices.size > 1
       if slices.size > TransactionSlice::MAX_PER_TRANSACTION
         errors.add(:base, "A transaction can have at most #{TransactionSlice::MAX_PER_TRANSACTION} slices")
       end

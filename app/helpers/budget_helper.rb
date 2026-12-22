@@ -115,6 +115,15 @@ module BudgetHelper
   # Month links keep whatever else is in the query (account filter, say).
   def month_param(month) = month.strftime("%Y-%m")
 
+  # A part's categories: the plan's, and the part's own if it has since been
+  # removed, so changing something else doesn't move old spending.
+  def split_category_options(selected)
+    removed = @removed_categories[selected.to_i]
+    choices = @categories.map { [ _1.name, _1.id ] }
+    choices << [ "#{removed.name} (removed)", removed.id ] if removed
+    options_for_select(choices, selected.to_i)
+  end
+
   # The tray asks for every card, so read the budget's markers once rather
   # than once per receipt.
   def mixed_payee?(transaction)

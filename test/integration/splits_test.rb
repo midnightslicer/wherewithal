@@ -10,8 +10,23 @@ class SplitsTest < ActionDispatch::IntegrationTest
     ]
   end
 
+  # As the editor posts them: parts in dollars, receipt items in the cents
+  # their hidden fields hold.
   def web_slices(parts = split_params)
-    parts.map { |part| part.merge(amount_cents: Money.format_plain(part[:amount_cents]), items: part[:items]&.map { |item| item.merge(amount_cents: Money.format_plain(item[:amount_cents])) }) }
+    parts.map { |part| part.merge(amount_cents: Money.format_plain(part[:amount_cents])) }
+  end
+
+  # What a browser would send from the editor on the page.
+  def editor_fields
+    css_select("form.split-editor").first.css("input[name], select[name]").reject { |field| field.ancestors("template").any? }.to_h do |field|
+      value = field.name == "select" ? (field.at_css("option[selected]") || field.at_css("option"))["value"] : field["value"]
+      [ field["name"], value.to_s ]
+    end.except("commit")
+  end
+
+  def refund_of(charge, amount_cents: 2500)
+    budgets(:smiths).bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "txn-refund-#{SecureRandom.hex(4)}",
+      amount_cents: amount_cents, status: "sent", counterparty_name: charge.payee, occurred_at: Time.current, occurred_on: Date.current)
   end
 
   test "the tray has no editor until its lazy frame is asked for one" do
@@ -55,7 +70,7 @@ class SplitsTest < ActionDispatch::IntegrationTest
     transaction = bank_transactions(:kroger)
     post transaction_splits_path(transaction), params: { slices: {
       "0" => { category_id: categories(:groceries).id, amount_cents: "61.73", note: "Food",
-               items: { "0" => { name: "Milk", amount_cents: "3.00" } } },
+               items: { "0" => { name: "Milk", amount_cents: "300" } } },
       "1" => { category_id: categories(:savings).id, amount_cents: "61.72" }
     } }
 
@@ -339,5 +354,96 @@ class SplitsTest < ActionDispatch::IntegrationTest
   test "what's left to divide reads the same way for money out and money in" do
     get new_transaction_split_path(bank_transactions(:kroger))
     assert_select "[data-splits-target=remainder]", "$123.45 left to divide."
+  end
+
+  test "saving the editor just as it opened changes nothing, however often" do
+    transaction = bank_transactions(:kroger)
+    parts = split_params
+    parts.first[:items] << { name: "Bread" } # no amount
+    transaction.split!(slices: parts, by: users(:member))
+    before = transaction.slices.map { [ _1.category_id, _1.amount_cents, _1.note, _1.items ] }
+    2.times do
+      get edit_transaction_split_path(transaction)
+      patch transaction_splits_path(transaction), params: editor_fields
+      assert_response :redirect
+      assert_equal before, transaction.reload.slices.map { [ _1.category_id, _1.amount_cents, _1.note, _1.items ] }
+    end
+  end
+
+  test "changing a refund's parts keeps its link to a purchase too old to suggest" do
+    charge = bank_transactions(:kroger)
+    charge.split!(slices: split_params, by: users(:member))
+    refund = refund_of(charge)
+    refund.split!(slices: [ { category: categories(:groceries), amount_cents: 2500 } ], refund_of: charge)
+    charge.update!(occurred_on: 200.days.ago.to_date)
+    assert_empty refund.return_candidates
+
+    get edit_transaction_split_path(refund)
+    assert_select "select[name=refund_of_id] option[selected][value=?]", charge.id.to_s
+    fields = editor_fields
+    patch transaction_splits_path(refund), params: fields.merge("slices[0][note]" => "Milk back")
+    assert_equal [ charge, "Milk back" ], refund.reload.then { [ _1.refund_of, _1.slices.sole.note ] }
+
+    # A form without the picker leaves the link alone; "Not a refund" clears it.
+    patch transaction_splits_path(refund), params: fields.except("refund_of_id")
+    assert_equal charge, refund.reload.refund_of
+    patch transaction_splits_path(refund), params: fields.merge("refund_of_id" => "")
+    assert_nil refund.reload.refund_of
+  end
+
+  test "a payee that's only a number can be split and marked" do
+    transaction = bank_transactions(:kroger)
+    transaction.update!(counterparty_name: "#4471")
+    post transaction_splits_path(transaction), params: { slices: web_slices }
+    assert_redirected_to root_path
+    assert transaction.reload.split?
+    budgets(:smiths).mixed_payees.sole.forget!
+
+    post transaction_mixed_payee_path(transaction)
+    assert_redirected_to bank_transaction_path(transaction)
+    assert_equal "#4471", budgets(:smiths).mixed_payees.sole.match
+  end
+
+  test "putting an ordinary filing back in the tray leaves no split draft" do
+    transaction = bank_transactions(:kroger)
+    transaction.file!(as: "category", category: categories(:groceries), by: users(:member))
+    delete transaction_filing_path(transaction)
+    assert_empty transaction.reload.slices
+    get root_path
+    assert_select "##{dom_id(transaction)}"
+    assert_select "##{dom_id(transaction)} .status-chip", 0
+    get bank_transaction_path(transaction)
+    assert_select "h2", text: /The parts/, count: 0
+  end
+
+  test "cash in the tray isn't offered a split, even after it was filed" do
+    entry = { direction: "out", amount: "8", payee: "Lunch", occurred_on: (Date.current - 2).to_s }
+    post cash_transactions_path, params: { cash_entry: entry.merge(to: "category-#{categories(:groceries).id}") }
+    cash = budgets(:smiths).bank_transactions.find_by!(counterparty_name: "Lunch")
+    patch cash_transaction_path(cash), params: { cash_entry: entry.merge(amount: "9", to: "") }
+    assert_empty cash.reload.slices
+    get root_path
+    assert_select "##{dom_id(cash)}:not([data-split-url])"
+    assert_select "##{dom_id(cash)} .status-chip", 0
+  end
+
+  test "a part under a removed category keeps it when something else changes" do
+    transaction = bank_transactions(:kroger)
+    transaction.split!(slices: split_params, by: users(:member))
+    groceries = categories(:groceries)
+    groceries.retire!
+    get edit_transaction_split_path(transaction)
+    assert_select "select[name='slices[0][category_id]'] option[selected][value=?]", groceries.id.to_s, text: "Groceries (removed)"
+    assert_select "select[name='slices[1][category_id]'] option[value=?]", groceries.id.to_s, count: 0
+    patch transaction_splits_path(transaction), params: editor_fields.merge("slices[0][note]" => "Dinner")
+    assert_equal [ groceries, "Dinner" ], transaction.reload.slices.first.then { [ _1.category, _1.note ] }
+  end
+
+  test "a filing with one part opens with its note and receipt items, and keeps them" do
+    transaction = bank_transactions(:kroger)
+    transaction.split!(slices: [ { category: categories(:groceries), amount_cents: -12_345, note: "Food", items: [ { name: "Milk", amount_cents: -300 } ] } ])
+    get edit_transaction_split_path(transaction)
+    patch transaction_splits_path(transaction), params: editor_fields
+    assert_equal [ "Food", [ { "name" => "Milk", "amount_cents" => -300 } ] ], transaction.reload.slices.sole.then { [ _1.note, _1.items ] }
   end
 end

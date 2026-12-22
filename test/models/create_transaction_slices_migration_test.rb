@@ -34,8 +34,13 @@ class CreateTransactionSlicesMigrationTest < ActiveSupport::TestCase
                  @db.select_rows("SELECT bank_transaction_id, category_id, amount_cents FROM transaction_slices ORDER BY bank_transaction_id")
     assert_includes @db.foreign_keys(:transaction_slices).map(&:to_table), "bank_transactions"
 
+    # Filed under a category that's gone: back to the tray, not left without a part.
+    assert_equal [ [ 4, nil, nil, nil ] ],
+                 @db.select_rows("SELECT id, filed_as, filed_via, filed_at FROM bank_transactions WHERE id = 4")
+    assert_equal [ "income" ], @db.select_values("SELECT filed_as FROM bank_transactions WHERE id = 3")
+
     migrate(:down)
-    assert_equal [ [ 1, 1 ], [ 2, 1 ], [ 3, nil ] ], @db.select_rows("SELECT id, category_id FROM bank_transactions ORDER BY id")
+    assert_equal [ [ 1, 1 ], [ 2, 1 ], [ 3, nil ], [ 4, nil ] ], @db.select_rows("SELECT id, category_id FROM bank_transactions ORDER BY id")
   end
 
   private
@@ -70,7 +75,8 @@ class CreateTransactionSlicesMigrationTest < ActiveSupport::TestCase
                                      occurred_at, occurred_on, filed_as, category_id, created_at, updated_at)
       VALUES (1, 1, 1, 't1', -500, 'sent', datetime(), date(), 'category', 1, datetime(), datetime()),
              (2, 1, 1, 't2', -700, 'sent', datetime(), date(), 'category', 1, datetime(), datetime()),
-             (3, 1, 1, 't3', 900, 'sent', datetime(), date(), 'income', NULL, datetime(), datetime())
+             (3, 1, 1, 't3', 900, 'sent', datetime(), date(), 'income', NULL, datetime(), datetime()),
+             (4, 1, 1, 't4', -300, 'sent', datetime(), date(), 'category', NULL, datetime(), datetime())
     SQL
   end
 end

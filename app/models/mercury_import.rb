@@ -96,7 +96,7 @@ class MercuryImport
       if (transaction = known[row["id"]])
         if attributes[:amount_cents] != transaction.amount_cents && transaction.slices.any?
           single = transaction.filed_as == "category" && transaction.slices.size == 1 &&
-                   (attributes[:amount_cents] * transaction.amount_cents).positive?
+                   !(attributes[:amount_cents] * transaction.amount_cents).negative?
           if single
             # A tip added when a charge posts: it's still the one category.
             transaction.slices.first.amount_cents = attributes[:amount_cents]

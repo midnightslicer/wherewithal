@@ -139,4 +139,19 @@ class MercuryImportTest < ActiveSupport::TestCase
     assert_equal "personal", @connection.reload.organization_kind
     assert_not mercury.requests.any? { |_request, uri| uri.path.end_with?("/credit") }
   end
+
+  test "a $0 row a rule matches is filed, and the ones after it too" do
+    @budget.filing_rules.create!(match: "netflix", filed_as: "category", category: categories(:groceries))
+    @budget.filing_rules.create!(match: "payroll", filed_as: "income")
+    @routes["/transactions"]["transactions"][1]["amount"] = 0
+    import = FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
+    assert import.ok?, import.error
+    netflix, payroll = %w[t-2 t-3].map { |id| @budget.bank_transactions.find_by!(mercury_id: id) }
+    assert_equal [ "category", 0, "income" ], [ netflix.filed_as, netflix.slices.sole.amount_cents, payroll.filed_as ]
+
+    # The real amount arrives: it's still that category.
+    @routes["/transactions"]["transactions"][1]["amount"] = -9.99
+    FakeMercury.new(@routes).install { MercuryImport.new(@connection).run }
+    assert_equal [ "category", [ -999 ] ], netflix.reload.then { [ _1.filed_as, _1.slices.map(&:amount_cents) ] }
+  end
 end

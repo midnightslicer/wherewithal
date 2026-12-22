@@ -2,7 +2,7 @@
 <% category_options = options_from_collection_for_select(@categories, :id, :name) %>
 <% refund_choices = [ [ "Not a refund", "" ] ] + @refund_candidates.map do |charge|
   slices = charge.slices.map { |slice| { category_id: slice.category_id, amount_cents: slice.amount_cents, note: slice.note, items: slice.items } }
-  [ "#{charge.payee} · #{l(charge.occurred_on, format: :short)} · #{money(charge.amount_cents, abs: true)}", charge.id, { "data-slices" => slices.to_json } ]
+  [ "#{charge.payee} · #{l(charge.occurred_on, format: :short)} · #{money(charge.amount_cents, abs: true)}", charge.id, { "data-slices" => (slices.to_json if slices.any?) } ]
 end %>
 <turbo-frame id="split_editor">
   <%= render "shared/form_errors", object: @transaction %>
@@ -16,7 +16,7 @@ end %>
           <div class="form-row split-amount-row">
             <div class="form-field">
               <%= label_tag "slices[#{index}][category_id]", "Category" %>
-              <%= select_tag "slices[#{index}][category_id]", options_from_collection_for_select(@categories, :id, :name, slice[:category_id]), include_blank: "Choose…", required: true, data: { splits_target: "category" } %>
+              <%= select_tag "slices[#{index}][category_id]", split_category_options(slice[:category_id]), include_blank: "Choose…", required: true, data: { splits_target: "category" } %>
             </div>
             <div class="form-field">
               <%= label_tag "slices[#{index}][amount_cents]", "Amount" %>
