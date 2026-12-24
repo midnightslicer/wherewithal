@@ -1,18 +1,18 @@
 GIT
   remote: https://github.com/midnightslicer/hearth-auth.git
-  revision: 0098eaee474261f969ef829fcb02f4bc1c9d9015
-  tag: v0.3.3
+  revision: da4088df26f73463a5ca78e6752405f911e74a6f
+  tag: v0.4.0
   specs:
-    hearth_auth (0.3.3)
+    hearth_auth (0.4.0)
       devise (>= 4.9)
       rails (>= 8.0)
 
 GIT
   remote: https://github.com/midnightslicer/hearth.git
-  revision: b5dd18f1e4913b9630ededb8d3310c86f959c465
-  tag: v0.2.0
+  revision: cf626a097d3acdb5073a1cc41f4d7896d2aaa411
+  tag: v0.3.0
   specs:
-    hearth_ui (0.2.0)
+    hearth_ui (0.3.0)
       railties (>= 8.0)
 
 GEM
@@ -495,8 +495,8 @@ CHECKSUMS
   et-orbi (1.4.2) sha256=bb555dae668419cb24caa2a293a170e58be6d4df1e017c51f5030bdc133cd20c
   fugit (1.14.0) sha256=e311a9cc85a54bb67649df45060e721282a1e2c8ebad40e41874a3a7d576f37e
   globalid (1.5.0) sha256=2b38ddb12f0765feba4a38b71032d8917ee341aaec0931f5d362eb5b192de4a3
-  hearth_auth (0.3.3)
-  hearth_ui (0.2.0)
+  hearth_auth (0.4.0)
+  hearth_ui (0.3.0)
   i18n (1.15.2) sha256=00f9eb62412fe593b2a65a97daa75300d37abb8f7202ec748e94b6d46a9dd1b5
   io-console (0.9.6) sha256=1df4aee1622ab6666cd0a5ae5ad9ccc77bddd32d6c3a325fa452011ef1e4b9c1
   irb (1.19.0) sha256=55ee56acbdd6c9fe06a2e6909f46a24e5c41f45f16906bab04e8049cf46f1d27

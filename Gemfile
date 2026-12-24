@@ -15,9 +15,9 @@ gem "puma", ">= 5.0"
 # Bundle and transpile JavaScript [https://github.com/rails/jsbundling-rails]
 gem "jsbundling-rails"
 # The Hearth design system's stylesheet, shared by the Hearth apps.
-gem "hearth_ui", github: "midnightslicer/hearth", tag: "v0.2.0"
+gem "hearth_ui", github: "midnightslicer/hearth", tag: "v0.3.0"
 # Sign-in, setup and invitations, shared by the Hearth apps (brings Devise).
-gem "hearth_auth", github: "midnightslicer/hearth-auth", tag: "v0.3.3"
+gem "hearth_auth", github: "midnightslicer/hearth-auth", tag: "v0.4.0"
 # Hotwire's SPA-like page accelerator [https://turbo.hotwired.dev]
 gem "turbo-rails"
 # Hotwire's modest JavaScript framework [https://stimulus.hotwired.dev]
