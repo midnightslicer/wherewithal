@@ -1,11 +1,17 @@
 // Wherewithal service worker, served by PwaController at /service-worker.js
 // (scope "/", Cache-Control: no-cache).
 //
-// Deliberately small. It caches exactly one thing, the offline page, and
-// answers every request from the network. The only thing it adds is a
-// friendly page instead of the browser's error when a navigation fails
-// because the device is offline (the offline page reloads itself when the
-// connection comes back). It never caches HTML, Turbo responses or /cable.
+// Deliberately small. It keeps two things: the offline page, a friendly
+// page instead of the browser's error when a navigation fails because the
+// device is offline (it reloads itself when the connection comes back), and
+// the app's own scripts and styles, whose names change whenever they do, so
+// a kept one is never out of date. Those are the same for everyone and say
+// nothing about anyone. Everything else, above all HTML, Turbo responses,
+// photos, the API and /cable, always comes from the network and is never
+// kept: it's somebody's money, and it mustn't outlive their signing out.
+//
+// VERSION changes with the app's assets (PwaController#worker_version), and a
+// new version starts an empty cache and deletes the old one.
 //
 // It also shows push notifications (Notifier, SendPushJob): every push is
 // shown, always. iOS cancels subscriptions that receive pushes without
@@ -16,6 +22,8 @@ const APP_NAME = <%= raw @app_name.to_json %>
 const CACHE_PREFIX = "wherewithal-"
 const CACHE = `${CACHE_PREFIX}${VERSION}`
 const OFFLINE_URL = "/offline.html"
+// Only names with a digest: hearth-b4000e15.css, chunk-ABCD1234.digested.js.
+const ASSET = /^\/assets\/[^?]+-([0-9a-f]{8,128}|[0-9a-zA-Z]{7,128}\.digested)\.(js|css)$/
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -38,12 +46,18 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const request = event.request
-  // Only full page loads; everything else (Turbo visits, assets, forms,
-  // /cable) goes straight to the network as if there were no worker.
-  if (request.mode !== "navigate" || request.method !== "GET") return
+  if (request.method !== "GET") return
 
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
+
+  if (ASSET.test(url.pathname) && !url.search) {
+    event.respondWith(asset(event))
+    return
+  }
+  // Otherwise only full page loads; everything else (Turbo visits, photos,
+  // forms, /cable) goes straight to the network as if there were no worker.
+  if (request.mode !== "navigate") return
 
   event.respondWith((async () => {
     try {
@@ -57,6 +71,20 @@ self.addEventListener("fetch", (event) => {
     }
   })())
 })
+
+// A script or style: the kept copy, else the network's, kept for next time
+// if it's the file and not an error page.
+async function asset(event) {
+  const cache = await caches.open(CACHE)
+  const kept = await cache.match(event.request.url)
+  if (kept) return kept
+  const response = await fetch(event.request)
+  if (response.ok && response.type === "basic") {
+    const copy = response.clone()
+    event.waitUntil(cache.put(event.request.url, copy).catch(() => {})) // storage full: no matter
+  }
+  return response
+}
 
 // ---------- Push notifications ----------
 

@@ -83,9 +83,15 @@ class Budget < ApplicationRecord
   # from that far back (so there's no month to go on).
   def income_received_in(month)
     month = month.to_date.beginning_of_month
-    return nil unless (first = first_transaction_on) && first <= month.end_of_month
+    income_received_by_month([ month ])[month]
+  end
 
-    bank_transactions.counted.in_month(month).where(filed_as: "income").sum(:amount_cents)
+  # The same for several months in one go: { month => cents }, without the
+  # months the bank has nothing for.
+  def income_received_by_month(months)
+    first = first_transaction_on or return {}
+    months = months.select { |month| first <= month.end_of_month }
+    months.empty? ? {} : received_in(months)
   end
 
   # The months before `month` (up to `count`, oldest first) that the bank
@@ -96,11 +102,7 @@ class Budget < ApplicationRecord
     # Only months the bank's history covers (near enough) from the start: a
     # month whose first transaction is on the 31st would show as $0.
     months = (1..count).map { |back| start << back }.select { |month| first < month + 7 }.reverse
-    return [] if months.empty?
-
-    received = bank_transactions.counted.filed.where(filed_as: "income", occurred_on: months.first..months.last.end_of_month)
-                                .group(Arel.sql("strftime('%Y-%m', occurred_on)")).sum(:amount_cents)
-    months.map { |month| [ month, received.fetch(month.strftime("%Y-%m"), 0) ] }
+    months.empty? ? [] : received_in(months).to_a
   end
 
   def unsorted_transactions
@@ -112,6 +114,13 @@ class Budget < ApplicationRecord
   end
 
   private
+
+  # Month => cents filed as income in it, for the first days of some months.
+  def received_in(months)
+    received = bank_transactions.counted.where(filed_as: "income", occurred_on: months.min..months.max.end_of_month)
+                                .group(Arel.sql("strftime('%Y-%m', occurred_on)")).sum(:amount_cents)
+    months.to_h { |month| [ month, received.fetch(month.strftime("%Y-%m"), 0) ] }
+  end
 
   def first_transaction_on
     bank_transactions.counted.minimum(:occurred_on)

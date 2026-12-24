@@ -194,4 +194,29 @@ class MixedPayeeTest < ActiveSupport::TestCase
   test "a payee that's only numbers is matched whole; others still lose theirs" do
     assert_equal [ "1099", "#4471", "kroger" ], [ "1099", "#4471", "Kroger #512" ].map { BankTransaction.match_key(_1) }
   end
+
+  test "filing one that someone else filed since it was loaded never counts it twice" do
+    groceries, savings = categories(:groceries), categories(:savings)
+    stale = ->(&change) do
+      transaction = BankTransaction.includes(:slices).find(bank_transactions(:kroger).id)
+      transaction.unfile!
+      transaction = BankTransaction.includes(:slices).find(transaction.id)
+      BankTransaction.find(transaction.id).file!(as: "category", category: groceries)
+      change.call(transaction)
+      transaction.class.find(transaction.id).slices.pluck(:category_id, :amount_cents)
+    end
+
+    assert_equal [ [ savings.id, -12_345 ] ], stale.call { _1.file!(as: "category", category: savings) }
+    assert_equal [ [ savings.id, -12_345 ] ], stale.call { _1.split!(slices: [ { category: savings, amount_cents: -12_345 } ]) }
+    assert_empty stale.call { _1.file!(as: "transfer") }
+    assert_empty stale.call { _1.unfile! }
+  end
+
+  test "a rule leaves alone what someone filed while it was looking" do
+    transaction = BankTransaction.includes(:slices).find(bank_transactions(:kroger).id)
+    budgets(:smiths).filing_rules.create!(match: transaction.match_key, filed_as: "category", category: categories(:savings))
+    BankTransaction.find(transaction.id).file!(as: "category", category: categories(:groceries), by: users(:admin))
+    assert_equal 0, FilingRule.apply(budgets(:smiths), [ transaction ])
+    assert_equal [ categories(:groceries).id ], TransactionSlice.where(bank_transaction_id: transaction.id).pluck(:category_id)
+  end
 end

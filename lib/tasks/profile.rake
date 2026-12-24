@@ -112,7 +112,7 @@ class Profiler
                                : [ [ category, transaction.amount_cents ] ]
       parts.each_with_index do |(part_category, cents), position|
         slice_rows << { bank_transaction_id: transaction.id, category_id: part_category.id, amount_cents: cents,
-                        items: [ { name: "Receipt item", amount_cents: cents.abs } ].to_json, position: position,
+                        items: [ { name: "Receipt item", amount_cents: cents.abs } ], position: position,
                         created_at: now, updated_at: now }
       end
     end

@@ -69,6 +69,16 @@ class PwaTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "/offline.html"
   end
 
+  test "the service worker keeps the app's own scripts and styles, and nothing with money on it" do
+    get pwa_service_worker_path
+    pattern = response.body[%r{^const ASSET = /(.+)/$}, 1]
+    kept = Regexp.new(pattern.gsub("\\/", "/"))
+    %w[/assets/hearth-b4000e15.css /assets/application-4b3bd749.js /assets/chunk-KFBVAPLI.digested.js].each { |path| assert_match kept, path }
+    [ "/", "/activity", "/activity.csv", "/api/v1/transactions", "/photos/abc-12345678", "/assets/hearth.css", "/assets/color-something.js" ].each do |path|
+      assert_no_match kept, path
+    end
+  end
+
   test "both are served before setup, past the first-run gate" do
     [ BankTransaction, FilingRule, Category, IncomeSource, BankAccount, MercuryConnection, BudgetMembership ].each(&:delete_all)
     Invitation.delete_all

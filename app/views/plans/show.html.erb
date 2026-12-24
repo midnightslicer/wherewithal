@@ -21,7 +21,7 @@
               <div class="item-meta"><span><%= income_source_text(source) %></span></div>
             </div>
             <% if source.varies? %>
-              <strong class="amount"><%= money(source.planned_cents_in(@plan.month)) %> <small>this month</small></strong>
+              <strong class="amount"><%= money(@plan.income_from(source)) %> <small>this month</small></strong>
             <% else %>
               <strong class="amount">≈ <%= money(source.monthly_cents) %>/mo</strong>
             <% end %>

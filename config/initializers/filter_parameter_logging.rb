@@ -5,5 +5,7 @@
 # See the ActiveSupport::ParameterFilter documentation for supported notations and behaviors.
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
-  :code, :credential, :p256dh, :auth, :endpoint, :slices, :items, :note
+  :code, :credential, :p256dh, :auth, :endpoint, :slices, :items, :note,
+  # Whose money, how much and where it went (the one rule), and what people search for.
+  :payee, :amount, :set_aside, :percent, :nickname, :search, /\Aq\z/
 ]

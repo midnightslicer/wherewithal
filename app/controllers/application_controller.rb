@@ -14,12 +14,21 @@ class ApplicationController < ActionController::Base
 
   private
 
+  # Being signed in means there is an account, so the first-run gate needn't
+  # look for one. Asks Warden who the session already holds, never
+  # `current_user`: that would try the password on the sign-in form, before
+  # the two-step check.
+  def require_setup
+    super unless warden.authenticated?(:user)
+  end
+
   def set_current_context
     Current.user = current_user
     return unless current_user
 
-    budget = current_user.budgets.find_by(id: session[:current_budget_id]) if session[:current_budget_id]
-    Current.budget = budget || current_user.budgets.order(:id).first
+    # All of them at once: the nav lists them too (layouts/_nav).
+    budgets = current_user.budgets.load
+    Current.budget = budgets.find { |budget| budget.id == session[:current_budget_id] } || budgets.min_by(&:id)
     session[:current_budget_id] = Current.budget&.id
   end
 
@@ -35,7 +44,7 @@ class ApplicationController < ActionController::Base
     id = params[:budget]
     return unless id.is_a?(String) && request.get? && Current.user
 
-    budget = Current.user.budgets.find_by(id: id)
+    budget = Current.user.budgets.find { |own| own.id.to_s == id }
     if budget
       session[:current_budget_id] = budget.id
       Current.budget = budget

@@ -9,13 +9,21 @@ import { refreshWhenFree } from "../lib/refresh_guard"
 // interval again, so the safety net never repeats what just happened, and
 // a quick look at another tab doesn't fetch the page again.
 //
+// While the page's live stream (shared/_live) has been connected since
+// before the page was last fresh, nothing can have been missed, so the timer
+// waits `connectedInterval` instead, only to keep "Updated 25 minutes ago"
+// and the date true.
+//
 // Every refresh is a morph that waits while someone is mid-drag or has a
 // sheet or dialog open (lib/refresh_guard) and leaves half-typed fields,
 // and the forms around them, alone (keep_draft_controller).
+const SETTLED = 5000
+
 export default class extends Controller {
-  static values = { interval: Number }
+  static values = { interval: Number, connectedInterval: Number, stream: String }
 
   connect() {
+    this.watchStream()
     this.onVisible = () => {
       if (document.visibilityState === "visible" && this.stale()) refreshWhenFree()
     }
@@ -30,7 +38,25 @@ export default class extends Controller {
     document.removeEventListener("visibilitychange", this.onVisible)
     document.removeEventListener("turbo:load", this.onFresh)
     document.removeEventListener("turbo:morph", this.onFresh)
+    this.observer?.disconnect()
     clearTimeout(this.timer)
+  }
+
+  // Turbo marks the stream's element `connected` while its subscription is
+  // up. Since when is what matters: an update sent before then was missed.
+  watchStream() {
+    const stream = document.getElementById(this.streamValue)
+    const note = () => { this.connectedAt = stream?.hasAttribute("connected") ? (this.connectedAt ?? Date.now()) : null }
+    note()
+    if (!stream) return
+    this.observer = new MutationObserver(note)
+    this.observer.observe(stream, { attributes: true, attributeFilter: ["connected"] })
+  }
+
+  // The last refresh came well after the stream connected (SETTLED covers a
+  // page the server rendered just before it did).
+  covered() {
+    return this.connectedAt != null && this.freshAt - this.connectedAt > SETTLED
   }
 
   // The page is fresh: the next check is a whole interval from now.
@@ -48,7 +74,8 @@ export default class extends Controller {
   // schedules the next check; if it was skipped (a visit under way) or is
   // held (someone mid-drag), this checks again an interval on.
   tick() {
-    if (document.visibilityState === "visible") refreshWhenFree()
+    const due = !this.covered() || Date.now() - this.freshAt >= this.connectedIntervalValue * 1000 - SETTLED
+    if (due && document.visibilityState === "visible") refreshWhenFree()
     this.wait()
   }
 

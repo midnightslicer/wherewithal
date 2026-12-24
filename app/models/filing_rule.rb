@@ -38,8 +38,12 @@ class FilingRule < ApplicationRecord
       rule = rules[transaction.match_key]
       next false unless rule && !transaction.sorted? && !mixed.include?(transaction.match_key)
 
-      transaction.file!(as: rule.filed_as, category: rule.category, by: nil, via: "rule")
-      true
+      BankTransaction.transaction do
+        next false if transaction.reload.sorted? # someone just filed it: theirs stands
+
+        transaction.file!(as: rule.filed_as, category: rule.category, by: nil, via: "rule")
+        true
+      end
     end
   end
 

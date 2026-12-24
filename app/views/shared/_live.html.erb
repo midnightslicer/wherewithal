@@ -1,8 +1,9 @@
 <%# Pages that show the budget: morph in place when anyone on the
     budget changes something (Budget#broadcast_refresh), when the tab
-    comes back into view, and every minute in case the websocket dropped
-    (auto_refresh_controller). None of these lose what someone is doing:
-    lib/refresh_guard and keep_draft_controller.
+    comes back into view, and on a timer: every minute while the websocket
+    is down, every five while it's up (auto_refresh_controller). None of
+    these lose what someone is doing: lib/refresh_guard and
+    keep_draft_controller.
     No cached preview: these pages change underneath you, and a preview
     followed by the fresh page a moment later plays the cards' entrance
     twice, which reads as a flicker (the tray especially). Back and
@@ -13,4 +14,5 @@
 <% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
 <% content_for :head, tag.meta(name: "turbo-cache-control", content: "no-preview") %>
 <%= turbo_stream_from current_budget, :members, id: dom_id(current_budget, :live_stream), data: { turbo_permanent: true } %>
-<div hidden data-controller="auto-refresh" data-auto-refresh-interval-value="60"></div>
+<div hidden data-controller="auto-refresh" data-auto-refresh-interval-value="60" data-auto-refresh-connected-interval-value="300"
+     data-auto-refresh-stream-value="<%= dom_id(current_budget, :live_stream) %>"></div>

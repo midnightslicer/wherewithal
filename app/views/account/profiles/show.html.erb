@@ -25,7 +25,9 @@
 
 <%= render "hearth_auth/account/two_factor", user: @user %>
 
-<%# The version; tapping it shows what's new again (layouts/_changelog). %>
+<%# The version; tapping it shows what's new again (layouts/_changelog,
+    which the layout leaves out of pages that don't ask for it). %>
+<% content_for :changelog, "yes" %>
 <p class="app-version">
   <button type="button" class="btn btn-quiet btn-small" data-changelog-open aria-haspopup="dialog">
     <%= icon_label(:sparkles, "Version #{AppVersion::CURRENT} · What's new") %>

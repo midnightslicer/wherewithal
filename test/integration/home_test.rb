@@ -164,4 +164,11 @@ class HomeTest < ActionDispatch::IntegrationTest
     get bank_transactions_path(category: categories(:joneses_payroll).id)
     assert_response :not_found
   end
+
+  test "a month too far off to plan is this month" do
+    get root_path(month: "200000-01")
+    assert_select "h1", Date.current.strftime("%B %Y")
+    get bank_transactions_path(month: "200000-01")
+    assert_select "input[type=hidden][name=month][value=?]", Date.current.strftime("%Y-%m")
+  end
 end

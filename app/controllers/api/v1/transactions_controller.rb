@@ -22,7 +22,7 @@ module Api
         limit = (params[:limit].presence || PER_PAGE).to_i.clamp(1, MAX_PER_PAGE)
         page = [ params[:page].to_i, 1 ].max
         rows = scope.offset((page - 1) * limit).limit(limit + 1).to_a
-        mixed_payee_matches = current_budget.mixed_payees.pluck(:match)
+        mixed_payee_matches = current_budget.mixed_payees.pluck(:match).to_set
         transactions = rows.first(limit).map do |transaction|
           transaction.mixed_payee_matches = mixed_payee_matches
           transaction_json(transaction)

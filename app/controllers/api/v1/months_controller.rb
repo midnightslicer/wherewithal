@@ -57,7 +57,7 @@ module Api
           trimmed_for_lean_month_cents: plan.trimmed_cents,
           unsorted_count: plan.unsorted_count,
           income_sources: current_budget.income_sources.map { |source|
-            { id: source.id, name: source.name, this_month_cents: source.planned_cents_in(plan.month) }
+            { id: source.id, name: source.name, this_month_cents: plan.income_from(source) }
           },
           categories: plan.lines.map { |line| line_json(line, plan.month) }
         }

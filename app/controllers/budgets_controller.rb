@@ -69,7 +69,7 @@ class BudgetsController < ApplicationController
 
   def load_page
     @budget ||= current_budget
-    @members = current_budget.budget_memberships.includes(user: { avatar_attachment: :blob }).sort_by { _1.user.full_name.downcase }
+    @members = current_budget.budget_memberships.includes(user: :avatar_attachment).sort_by { _1.user.full_name.downcase }
     @invitations = current_budget.invitations.includes(:invited_by).where(accepted_at: nil).where("expires_at > ?", Time.current).order(:created_at)
     @rules_count = current_budget.filing_rules.count
   end

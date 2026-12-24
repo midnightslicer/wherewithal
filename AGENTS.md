@@ -142,8 +142,10 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
 - **Live pages** (`shared/_live`: Month, Plan, Activity, Banks, Budget)
   morph in place when anyone changes the budget (`Budget#broadcast_refresh`;
   plan models include `RefreshesBudget`, so any save reaches everyone),
-  and, as a safety net, when the page is a minute old (on a timer, or on
-  coming back to the tab; `auto_refresh_controller`). A hidden tab skips
+  and, as a safety net, when the page is a minute old on coming back to the
+  tab, or on a timer: every minute while the websocket is down, every five
+  while it's up, when nothing can have been missed
+  (`auto_refresh_controller`). A hidden tab skips
   live updates and refreshes once when it's looked at again. Two people changing one thing: the last save
   wins. **A refresh never loses what someone is doing**: refreshes wait
   while a tray card is lifted or picked, the sheet is open or a dialog is
@@ -187,6 +189,31 @@ the whole-server backup (Admin > Backup) holds every budget's data, and
 an admin can invite themselves onto any budget, just as whoever runs the
 server can read its database. If you don't trust the admin, run your own
 copy of the app.
+
+## What may be cached, and where
+
+It's all private money, so what's kept is what says nothing about anyone:
+
+- **For good, by browsers and a CDN**: files under `/assets/` with a digest
+  in their name (`lib/middleware/asset_cache_headers.rb`); one that isn't
+  there is `no-store`, so a CDN can't hold on to a 404 from the middle of a
+  deploy. The rest of `public/` keeps its names, so an hour.
+- **By the service worker**: `/offline.html` and those same digested scripts
+  and styles, in a cache named by a version that changes with them
+  (`PwaController#worker_version`). Nothing else, ever.
+- **By one person's browser**: people's photos (`PhotosController`, linked by
+  `photo_tag`), `private` and for good; a new photo has a new address.
+  Signing out sends `Clear-Site-Data: "cache"`
+  (`config/initializers/hearth_auth.rb`).
+- **Never**: pages, Turbo Streams, the API's answers, downloads. They're
+  `private` or `no-store`, there are no fragments of them in the server's
+  cache, and no 304s: a page carries a fresh CSRF token, "Updated 10 minutes
+  ago" and today's date. Make a slow page cheaper instead.
+  `test/integration/caching_test.rb` checks it.
+
+Behind Cloudflare (or not), rate limits need the visitor's address:
+`TRUSTED_PROXIES` in `config/deploy.yml` lists Cloudflare's ranges, and
+`forward_headers` lets kamal-proxy pass on what it says.
 
 ## Hearth rules (don't break these)
 
@@ -252,7 +279,12 @@ copy of the app.
   loaded after `hearth.css` (the `hearth_ui` gem). A change every Hearth
   app should have goes in the gem. No build step; Propshaft fingerprints it at serve time.
 - `app/javascript/`: `application.js`; Stimulus controllers registered by
-  hand in `controllers/index.js` (esbuild, no import map). `filing` is the
+  hand in `controllers/index.js` (esbuild, no import map). A controller only
+  some pages use is listed there with an `import()` and fetched when a page
+  has it (`lib/lazy.js`); esbuild splits those, and Turbo and Stimulus, into
+  files of their own (`app/assets/builds/*-HASH.digested.js`), and
+  `module_preload_tags` in the layout names the ones every page needs.
+  Source maps are made by `bin/dev` only. `filing` is the
   tray's drag, tap and keyboard filing; `sortable` (from Wishlists) orders
   categories on the Plan page.
 - `app/helpers/`: `IconsHelper`, `ThemeHelper`, `ApplicationHelper`,
@@ -282,10 +314,13 @@ since push and links are built from it; if it drifts, set it back with
 budget (a year of history, a full tray), requests each page in-process,
 and removes it again. `VIEWS=1` adds time per template, `QUERIES=1` every
 query, `DUMP=dir` saves the HTML. Run it after changing a busy page: the
-Month page is re-rendered for everyone on every change and every minute,
-so what's in it is paid for over and over. Keep per-row markup small (no
-form per tray card; repeated icons use `icon(..., shared: true)`), and
-format money with `money()` (`Money.format`), not `number_to_currency`.
+Month page is re-rendered for everyone on every change and every few
+minutes, so what's in it is paid for over and over. Keep per-row markup small (no
+form per tray card or rule; repeated icons use `icon(..., shared: true)`), and
+format money with `money()` (`Money.format`), not `number_to_currency`, and
+days in a list with `short_date`. `test/integration/query_count_test.rb`
+holds each page and API list to its number of queries, and to the same
+number however much is on it.
 
 `DEV_HOSTS` (comma separated) lets a phone on your network or tailnet reach
 the dev server; passkeys and push need https or localhost.

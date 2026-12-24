@@ -2,6 +2,7 @@ require "test_helper"
 
 class CashTest < ActionDispatch::IntegrationTest
   setup do
+    travel_to Time.current.noon # the budget's day and the test's (UTC) are the same one
     sign_in users(:member)
     @budget = budgets(:smiths)
   end

@@ -8,11 +8,11 @@
       <%= link_to icon_label(icon_name, label), path, "aria-current": ("page" if current) %>
     <% end %>
   </div>
-  <% budgets = current_user.budgets.order(:name).to_a %>
+  <% budgets = current_user.budgets.sort_by(&:name_was) %>
   <% if budgets.size > 1 %>
     <%= form_with url: switch_budget_path, method: :post, class: "budget-switch", data: { controller: "autosubmit" } do |f| %>
       <%= f.label :budget_id, "Budget", class: "visually-hidden" %>
-      <%= f.select :budget_id, options_from_collection_for_select(budgets, :id, :name, current_budget&.id), {}, data: { action: "change->autosubmit#submit" } %>
+      <%= f.select :budget_id, options_from_collection_for_select(budgets, :id, :name_was, current_budget&.id), {}, data: { action: "change->autosubmit#submit" } %>
     <% end %>
   <% end %>
   <%# Your photo (or initials) is the way into your account: a <details>

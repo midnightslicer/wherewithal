@@ -77,6 +77,23 @@ class User < ApplicationRecord
     (PALETTE - taken).sample || PALETTE.sample
   end
 
+  # Who may listen is only checked when a page connects, so signing someone
+  # out everywhere, a new password (which ends every other session), or
+  # taking them off a budget also closes the live connections they have. A
+  # page that's still allowed connects again itself.
+  def close_live_connections
+    ActionCable.server.remote_connections.where(current_user: self).disconnect
+  rescue StandardError => error
+    Rails.logger.warn("Closing live connections failed for user #{id}: #{error.class}: #{error.message}")
+  end
+
+  def sign_out_everywhere!
+    super
+    close_live_connections
+  end
+
+  after_update_commit :close_live_connections, if: :saved_change_to_encrypted_password?
+
   # ---- Notifications ----
 
   # This person's choice for a kind of update, saved or the default.

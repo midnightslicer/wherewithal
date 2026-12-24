@@ -57,6 +57,11 @@ Or with Kamal: copy `.env.kamal.example` to `.env.kamal`, fill it in,
 after. No secrets are needed: `SECRET_KEY_BASE` is generated on first boot
 and kept on the storage volume with the database.
 
+Behind a proxy or CDN on a public address, set `TRUSTED_PROXIES` to its IP
+ranges, comma separated, so rate limits count each visitor and not the
+proxy. `config/deploy.yml` already lists Cloudflare's; a proxy on Docker or
+your own network needs nothing.
+
 ## Licence
 
 MIT (see `LICENSE`). Icons: [Lucide](https://lucide.dev), ISC licence.

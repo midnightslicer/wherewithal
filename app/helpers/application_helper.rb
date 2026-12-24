@@ -14,6 +14,20 @@ module ApplicationHelper
     "#ffffff"
   end
 
+  # <link rel=modulepreload> for the files a script imports as it starts.
+  # esbuild (--splitting) keeps what the scripts share, Turbo and Stimulus
+  # above all, in files of its own, which change far less often than ours;
+  # their names are in the script's imports. Kept by its digest.
+  MODULE_IMPORTS = Concurrent::Map.new
+
+  def module_preload_tags(script)
+    asset = Rails.application.assets.load_path.find(script) or return # not built (npm run build)
+    chunks = MODULE_IMPORTS.compute_if_absent(asset.digest) do
+      asset.content(encoding: "UTF-8").scan(%r{(?:from|import)\s*"\./([\w.-]+\.digested\.js)"}).flatten.uniq.freeze
+    end
+    safe_join(chunks.map { |chunk| preload_link_tag(chunk, type: "module") }, "\n")
+  end
+
   # One or two letters for the avatar disc on a person card.
   def initials(name)
     parts = name.to_s.split(/[\s_-]+/).reject(&:empty?)
@@ -27,11 +41,19 @@ module ApplicationHelper
     user.avatar_saved? ? photo_tag(user.avatar) : initials(user.full_name)
   end
 
-  # A stored photo (SmallPhoto) as an <img>. The signed link is made once
-  # per page however many times the same face shows.
+  # A stored photo (SmallPhoto) as an <img>, from PhotosController, which lets
+  # the browser keep it. The signed link is made once per page however many
+  # times the same face shows, and from the blob's id alone (what
+  # blob.signed_id gives), so nobody's photo costs a look at its blob.
   def photo_tag(attachment)
     (@photo_tags ||= {})[attachment.blob_id] ||=
-      image_tag(rails_blob_path(attachment, only_path: true), alt: "", loading: "lazy", decoding: "async")
+      image_tag(photo_path(ActiveStorage.verifier.generate(attachment.blob_id, purpose: :blob_id)), alt: "", loading: "lazy", decoding: "async")
+  end
+
+  # "Dec 04". A list shows the same few days on row after row, and looking
+  # the format up costs more than the rest of the row's text.
+  def short_date(date)
+    (@short_dates ||= {})[date] ||= l(date, format: :short)
   end
 
   # Money is whole cents: "$24.99", or "$25" when there are none. Negative

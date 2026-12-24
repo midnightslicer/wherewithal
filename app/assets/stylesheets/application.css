@@ -202,16 +202,6 @@ form + .spreadsheet-notes { margin-top: 1rem; }
 .status-bar .where-chip.avail-busy .icon { color: var(--danger); }
 .status-bar .where-chip.avail-busy.is-current { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
 .status-bar .where-chip.avail-busy.is-auto { color: var(--danger); border-color: var(--danger); }
-.confetti {
-  position: fixed;
-  z-index: 100;
-  width: 7px;
-  height: 10px;
-  margin: -5px 0 0 -3px;
-  border-radius: 2px;
-  pointer-events: none;
-  animation: confetti 800ms var(--ease-out) forwards;
-}
 @media (max-width: 719px) {
   .budget-switch { order: 4; width: 100%; }
 }
@@ -239,10 +229,6 @@ form + .spreadsheet-notes { margin-top: 1rem; }
 .changelog-release ul { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.375rem; font-size: 0.9375rem; }
 .changelog-dialog .form-actions { margin-top: 1.25rem; justify-content: flex-end; }
 .app-version { margin: 2rem 0 0; text-align: center; }
-@keyframes confetti {
-  0%   { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; }
-  100% { transform: translate(var(--dx), calc(var(--dy) + 40px)) rotate(var(--spin)) scale(0.6); opacity: 0; }
-}
 
 /* ---------- Picking cards up (ported from Wishlists' sortable) ----------
  * .sort-handle is the grip; .is-sortable cards (Plan page) and tray cards
@@ -913,7 +899,6 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   @keyframes sheet-up { from { opacity: 0; } }
   @keyframes beside-in { from { opacity: 0; } }
-  .confetti { display: none; }
   .drop-zone.is-over, .is-filing .drop-zone:focus-visible,
   .sheet-zone.is-over, .sheet-zone:focus-visible { transform: none; }
   .drop-zone, .sheet-zone { transition: border-color var(--fast) ease, background var(--fast) ease; }

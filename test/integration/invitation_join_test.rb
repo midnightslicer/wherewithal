@@ -81,7 +81,7 @@ class InvitationJoinTest < ActionDispatch::IntegrationTest
     assert_select "button", text: "Join Grandma's"
     post accept_invitation_path(invitation.raw_token)
     assert_redirected_to root_path
-    assert users(:member).member_of?(other)
+    assert users(:member).reload.member_of?(other)
   end
 
   test "an invitation for someone else can't be accepted" do

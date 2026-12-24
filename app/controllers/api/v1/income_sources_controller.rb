@@ -8,7 +8,7 @@ module Api
       before_action :set_source, only: [ :show, :update, :destroy ]
 
       def index
-        render json: { income_sources: current_budget.income_sources.map { income_source_json(_1) } }
+        render json: { income_sources: income_sources_json }
       end
 
       def show

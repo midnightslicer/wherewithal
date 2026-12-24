@@ -1,6 +1,11 @@
 # What's new, newest first: what people read in the "What's new" popup and
 # from the version number on the account page (AppVersion). Plain words,
 # one change per line, the way the family would say it. date is optional.
+- version: "1.4"
+  changes:
+    - "Pages open faster, especially Rules, and there's less to download the first time you visit."
+    - "People's photos show up right away once you've seen them, instead of loading again on every page."
+    - "If your agent files several transactions from one place at once and makes a rule for it, each one now ends up only where the agent said."
 - version: "1.3"
   changes:
     - "Split a charge across categories, with a note and receipt items for each part."

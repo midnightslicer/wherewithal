@@ -96,10 +96,24 @@ class PwaController < ActionController::Base
     words.any? ? words.join(" ") : name[0, SHORT_NAME_MAX]
   end
 
-  # Changes whenever the worker or the offline page it precaches changes, so
-  # the new worker installs and replaces the old cache.
+  # Changes whenever the worker, the offline page it precaches or the
+  # app's scripts and styles change, so the new worker installs and drops the
+  # old cache, with the old assets in it. Nothing in it changes while the
+  # server runs, except in development.
   def worker_version
-    files = [ Rails.root.join("public/offline.html"), Rails.root.join("app/views/pwa/service-worker.js.erb") ]
-    Digest::SHA256.hexdigest(files.map { |file| File.read(file) }.join)[0, 12]
+    return compute_worker_version if Rails.env.local?
+
+    @@worker_version ||= compute_worker_version
+  end
+
+  WORKER_FILES = %w[public/offline.html app/views/pwa/service-worker.js.erb].freeze
+  WORKER_ASSETS = %w[hearth.css application.css hearth_auth.css application.js].freeze
+
+  def compute_worker_version
+    files = WORKER_FILES.map { |file| Rails.root.join(file).read }
+    # An asset's address carries its digest, and application.js names the
+    # rest of the scripts, so these four stand for all of them.
+    assets = WORKER_ASSETS.filter_map { |name| Rails.application.assets.load_path.find(name)&.digested_path&.to_s }
+    Digest::SHA256.hexdigest((files + assets).join("\0"))[0, 12]
   end
 end

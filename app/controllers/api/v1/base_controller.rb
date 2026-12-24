@@ -90,7 +90,8 @@ module Api
       # ----- Reading what was sent -----
 
       def find!(scope, id, what)
-        scope.find_by(id: id) or raise Refused.new("No #{what} #{id} in this budget.", status: :not_found)
+        found = scope.loaded? ? scope.find { _1.id == id.to_s.to_i } : scope.find_by(id: id)
+        found or raise Refused.new("No #{what} #{id} in this budget.", status: :not_found)
       end
 
       # Money as `name` ("$1,250.50", "1250.5" or a number of dollars) or
@@ -229,7 +230,8 @@ module Api
         }.compact
       end
 
-      def income_source_json(source, month = Date.current.beginning_of_month)
+      # `received`: what came in the month before, read once for a list of them.
+      def income_source_json(source, received: nil)
         {
           id: source.id,
           name: source.name,
@@ -238,8 +240,13 @@ module Api
           frequency_label: source.frequency_label,
           plans_on: (source.plans_on if source.varies?),
           monthly_cents: source.monthly_cents,
-          this_month_cents: source.planned_cents_in(month)
+          this_month_cents: source.planned_cents_in(Date.current.beginning_of_month, received: received)
         }.compact
+      end
+
+      def income_sources_json
+        received = MonthPlan.received_before(current_budget, [ Date.current.beginning_of_month ])
+        current_budget.income_sources.map { income_source_json(_1, received: received) }
       end
 
       def account_json(account)

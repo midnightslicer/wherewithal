@@ -5,12 +5,14 @@
 class HomeController < ApplicationController
   include BudgetScoped
 
+  TRAY_SIZE = 60
+
   def show
     @plan = current_budget.plan(month_param)
-    @tray = current_budget.unsorted_transactions.includes(:bank_account, slices: :category).limit(60).to_a
-    mixed = current_budget.mixed_payees.pluck(:match)
+    @tray = current_budget.unsorted_transactions.includes(:bank_account, :slices).limit(TRAY_SIZE).to_a
+    mixed = current_budget.mixed_payees.pluck(:match).to_set
     @tray.each { |transaction| transaction.mixed_payee_matches = mixed }
-    @tray_total = current_budget.unsorted_transactions.count
+    @tray_total = @tray.size < TRAY_SIZE ? @tray.size : current_budget.unsorted_transactions.count
     @refresh = current_budget.refresh
     @connections = current_budget.mercury_connections.to_a
   end
@@ -18,7 +20,8 @@ class HomeController < ApplicationController
   private
 
   def month_param
-    Date.strptime(params[:month].to_s, "%Y-%m")
+    # Four digits: planning up to the year 200000 would tie the server up.
+    Date.strptime(params[:month].to_s[/\A\d{4}-\d{1,2}\z/].to_s, "%Y-%m")
   rescue Date::Error
     Date.current
   end

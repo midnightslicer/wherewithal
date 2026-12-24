@@ -394,6 +394,17 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_not_equal @kroger.amount_cents, -refund.amount_cents
   end
 
+  test "a transaction a batch's own rule files first ends up where its own item says, once" do
+    first, second = %w[one two].map do |id|
+      @budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "txn-same-#{id}", counterparty_name: "Same shop",
+                                        amount_cents: -1_000, status: "sent", occurred_at: Time.current, occurred_on: Date.current)
+    end
+    api :post, api_v1_filings_path, { filings: [ { transaction_id: first.id, file_as: "category", category_id: @groceries.id, remember: true },
+                                                 { transaction_id: second.id, file_as: "category", category_id: categories(:savings).id } ] }
+    assert_response :success
+    assert_equal [ [ categories(:savings).id, -1_000 ] ], second.reload.slices.pluck(:category_id, :amount_cents)
+  end
+
   test "a batch filing leaves other transactions' splits alone and ignores mixed-payee rules" do
     api :put, api_v1_transaction_splits_path(@kroger), split_body(@kroger)
     assert_response :success

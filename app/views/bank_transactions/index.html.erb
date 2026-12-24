@@ -74,15 +74,15 @@
         <div class="item-main">
           <p class="item-name"><%= link_to transaction.payee, bank_transaction_path(transaction), class: "card-link" %></p>
           <div class="item-meta">
-            <span><%= l(transaction.occurred_on, format: :short) %></span>
+            <span><%= short_date(transaction.occurred_on) %></span>
             <% if transaction.bank_account %><span><%= transaction.bank_account.label %></span><% end %>
             <% if transaction.void? %>
               <span class="status-chip status-undone"><%= transaction.status.humanize %></span>
             <% elsif transaction.split? %>
-              <span class="status-chip status-planned split-chip"><%= icon(:split) %> <%= transaction.filing_label %></span>
+              <span class="status-chip status-planned split-chip"><%= icon(:split, shared: true) %> <%= transaction.filing_label %></span>
               <span class="split-parts"><%= transaction.slices.map { "#{_1.category.name}: #{money(_1.amount_cents, abs: true)}" }.join(" · ") %></span>
             <% elsif transaction.sorted? %>
-              <span class="status-chip status-completed"><%= icon(:tag) %> <%= transaction.filing_label %></span>
+              <span class="status-chip status-completed"><%= icon(:tag, shared: true) %> <%= transaction.filing_label %></span>
             <% else %>
               <span class="status-chip status-in_progress">To sort</span>
             <% end %>

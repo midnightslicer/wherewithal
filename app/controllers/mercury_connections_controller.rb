@@ -70,11 +70,11 @@ class MercuryConnectionsController < ApplicationController
   end
 
   def load_page
-    @connections = current_budget.mercury_connections.includes(:bank_accounts).order(:created_at).to_a
+    @connections = current_budget.mercury_connections.includes(:bank_accounts, :added_by).order(:created_at).to_a
     @refresh = current_budget.refresh
   end
 
   def suggested_name
-    current_budget.mercury_connections.exists? ? "Business" : "Personal"
+    @connections.any? ? "Business" : "Personal"
   end
 end

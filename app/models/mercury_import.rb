@@ -94,19 +94,23 @@ class MercuryImport
         occurred_on: occurred_at.in_time_zone(zone).to_date, posted_at: time(row["postedAt"])
       }
       if (transaction = known[row["id"]])
-        if attributes[:amount_cents] != transaction.amount_cents && transaction.slices.any?
-          single = transaction.filed_as == "category" && transaction.slices.size == 1 &&
-                   !(attributes[:amount_cents] * transaction.amount_cents).negative?
-          if single
-            # A tip added when a charge posts: it's still the one category.
-            transaction.slices.first.amount_cents = attributes[:amount_cents]
-          else
-            # A split can't be shared out again without someone: back to the
-            # tray, its parts kept as a draft.
-            transaction.unfile!
+        BankTransaction.transaction do
+          # Someone may have filed it since `known` was read.
+          transaction.reload if attributes[:amount_cents] != transaction.amount_cents
+          if attributes[:amount_cents] != transaction.amount_cents && transaction.slices.load.any?
+            single = transaction.filed_as == "category" && transaction.slices.size == 1 &&
+                     !(attributes[:amount_cents] * transaction.amount_cents).negative?
+            if single
+              # A tip added when a charge posts: it's still the one category.
+              transaction.slices.first.amount_cents = attributes[:amount_cents]
+            else
+              # A split can't be shared out again without someone: back to the
+              # tray, its parts kept as a draft.
+              transaction.unfile!
+            end
           end
+          transaction.update!(attributes)
         end
-        transaction.update!(attributes)
       else
         @new_transactions << @budget.bank_transactions.create!(attributes.merge(mercury_id: row["id"]))
       end

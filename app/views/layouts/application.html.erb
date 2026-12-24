@@ -41,6 +41,9 @@
     <%= stylesheet_link_tag "hearth_auth", "data-turbo-track": "reload" %>
     <%# Their profile colour, as accent and tint tokens (after the stylesheet, so it wins). %>
     <%= theme_tokens_tag %>
+    <%# What application.js imports first (Turbo, Stimulus), so the browser
+        fetches them alongside it and not after reading it. %>
+    <%= module_preload_tags("application.js") %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
   </head>
 
@@ -70,7 +73,8 @@
       <%# Permanent: kept from page to page rather than resubscribed on each. %>
       <%= turbo_stream_from current_user, :notifications, id: dom_id(current_user, :notifications_stream), data: { turbo_permanent: true } %>
       <div hidden data-controller="push-sync" data-push-sync-url-value="<%= push_subscriptions_path %>"></div>
-      <%= render "layouts/changelog" %>
+      <%# Only where it's needed: after an update, and on the account page. %>
+      <%= render "layouts/changelog" if AppVersion.unseen_by?(current_user) || content_for?(:changelog) %>
     <% end %>
 
     <main class="container">

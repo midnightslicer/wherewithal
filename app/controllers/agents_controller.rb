@@ -6,7 +6,7 @@ class AgentsController < ApplicationController
   include BudgetScoped
 
   def show
-    @keys = current_budget.api_keys.includes(:user).newest_first.to_a
+    @keys = current_budget.api_keys.includes(user: :avatar_attachment).newest_first.to_a
     @new_token = flash[:api_key_token]
     @new_key = @keys.find { _1.id == flash[:api_key_id] } if @new_token
     @key = current_budget.api_keys.new(can_change: true)

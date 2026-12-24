@@ -1,19 +1,16 @@
 // Register every Stimulus controller here (esbuild bundles this file; there
-// is no import map, so new controllers must be added by hand).
+// is no import map, so new controllers must be added by hand). What every
+// page or the Month page uses comes with the page; the rest is fetched when
+// a page has it (lib/lazy).
 
 import { application } from "./application"
+import { registerLazily } from "../lib/lazy"
 
 import AutosubmitController from "./autosubmit_controller"
 application.register("autosubmit", AutosubmitController)
 
-import CelebrateController from "./celebrate_controller"
-application.register("celebrate", CelebrateController)
-
 import ClipboardController from "./clipboard_controller"
 application.register("clipboard", ClipboardController)
-
-import ColorPickerController from "./color_picker_controller"
-application.register("color-picker", ColorPickerController)
 
 import KeepDraftController from "./keep_draft_controller"
 application.register("keep-draft", KeepDraftController)
@@ -33,21 +30,8 @@ application.register("auto-refresh", AutoRefreshController)
 import ChangelogController from "./changelog_controller"
 application.register("changelog", ChangelogController)
 
-import SplitsController from "./splits_controller"
-application.register("splits", SplitsController)
-
 import FilingController from "./filing_controller"
 application.register("filing", FilingController)
-
-// passkey-login, passkey-register and passkey-signup, from the hearth_auth gem.
-import { registerHearthAuth } from "hearth_auth"
-registerHearthAuth(application)
-
-import PhotoUploadController from "./photo_upload_controller"
-application.register("photo-upload", PhotoUploadController)
-
-import PushController from "./push_controller"
-application.register("push", PushController)
 
 import PushNudgeController from "./push_nudge_controller"
 application.register("push-nudge", PushNudgeController)
@@ -55,13 +39,26 @@ application.register("push-nudge", PushNudgeController)
 import PushSyncController from "./push_sync_controller"
 application.register("push-sync", PushSyncController)
 
-import SortableController from "./sortable_controller"
-application.register("sortable", SortableController)
+const register = (name, load) => async (application) => application.register(name, (await load()).default)
 
-import AmountPickController from "./amount_pick_controller"
-application.register("amount-pick", AmountPickController)
+// passkey-login, -register, -signup and -hint, from the hearth_auth gem: one
+// file for all four, registered together whichever turns up first.
+let hearthAuth = null
+const passkeys = (application) => (hearthAuth ??= import("hearth_auth")
+  .then(({ registerHearthAuth }) => registerHearthAuth(application))
+  .catch((error) => { hearthAuth = null; throw error }))
 
-import IncomeFormController from "./income_form_controller"
-import LeftToPlanController from "./left_to_plan_controller"
-application.register("income-form", IncomeFormController)
-application.register("left-to-plan", LeftToPlanController)
+registerLazily(application, {
+  "passkey-login": passkeys,
+  "passkey-register": passkeys,
+  "passkey-signup": passkeys,
+  "passkey-hint": passkeys,
+  "color-picker": register("color-picker", () => import("./color_picker_controller")),
+  "photo-upload": register("photo-upload", () => import("./photo_upload_controller")),
+  "push": register("push", () => import("./push_controller")),
+  "sortable": register("sortable", () => import("./sortable_controller")),
+  "splits": register("splits", () => import("./splits_controller")),
+  "amount-pick": register("amount-pick", () => import("./amount_pick_controller")),
+  "income-form": register("income-form", () => import("./income_form_controller")),
+  "left-to-plan": register("left-to-plan", () => import("./left_to_plan_controller"))
+})

@@ -110,6 +110,9 @@ Rails.application.routes.draw do
                                            constraints: { token: /[A-Za-z0-9_\-=]+/ }
   post "notifications/unsubscribe/:token", to: "notification_unsubscribes#create", constraints: { token: /[A-Za-z0-9_\-=]+/ }
 
+  # A person's photo, by its signed id, for the browser to keep (PhotosController).
+  get "photos/:id", to: "photos#show", as: :photo
+
   # Everyone's own account: profile and notifications. Email, password,
   # passkeys and two-step verification come from hearth_auth_routes.
   namespace :account do

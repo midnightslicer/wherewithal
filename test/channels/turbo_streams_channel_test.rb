@@ -25,4 +25,12 @@ class TurboStreamsChannelTest < ActionCable::Channel::TestCase
     subscribe signed_stream_name: Turbo::StreamsChannel.signed_stream_name([ users(:admin), :notifications ])
     assert subscription.rejected?
   end
+
+  test "leaving a budget, being signed out everywhere or a new password closes the connections already open" do
+    theirs = "action_cable/#{@member.to_gid_param}"
+    assert_broadcast_on(theirs, type: "disconnect", reconnect: true) { @member.budget_memberships.destroy_all }
+    assert_broadcasts(theirs, 1) { @member.sign_out_everywhere! }
+    assert_broadcasts(theirs, 1) { @member.update!(password: "a brand new password") }
+    assert_no_broadcasts(theirs) { @member.update!(first_name: "Same") }
+  end
 end

@@ -36,7 +36,7 @@
       <% else %>
         Not yet: it's in the tray.
       <% end %>
-      <% if (original = current_budget.bank_transactions.find_by(id: @transaction.refund_of_id)) %>
+      <% if @transaction.refund_of_id && (original = current_budget.bank_transactions.find_by(id: @transaction.refund_of_id)) %>
         Refund of <%= link_to original.payee, bank_transaction_path(original) %>
       <% end %>
     </dd>

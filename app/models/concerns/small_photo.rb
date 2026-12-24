@@ -25,7 +25,7 @@ module SmallPhoto
       # A stored photo, ignoring one that's attached but failed validation.
       define_method(:"#{name}_saved?") do
         attachment = public_send(name)
-        attachment.attached? && attachment.blob.persisted?
+        attachment.attached? && (attachment_changes[name.to_s].nil? || attachment.blob.persisted?)
       end
 
       before_validation do

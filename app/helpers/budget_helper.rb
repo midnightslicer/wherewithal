@@ -124,13 +124,6 @@ module BudgetHelper
     options_for_select(choices, selected.to_i)
   end
 
-  # The tray asks for every card, so read the budget's markers once rather
-  # than once per receipt.
-  def mixed_payee?(transaction)
-    @mixed_payee_matches ||= current_budget.mixed_payees.pluck(:match)
-    @mixed_payee_matches.include?(transaction.match_key)
-  end
-
   # The choices in a transaction's "File under" menu: [label, value].
   def filing_choices(categories)
     choices = categories.map { |category| [ category.name, "category-#{category.id}" ] }

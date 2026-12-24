@@ -12,3 +12,10 @@ HearthAuth.configure do |config|
   # password come with them).
   config.signup_fields = [ :first_name, :last_name, :color, :custom_color ]
 end
+
+# Signing out empties what this browser kept of the app: photos (kept for
+# good while signed in, PhotosController) and pages it could otherwise show
+# again from its own cache with the Back button. Money is on most of them.
+Rails.application.config.to_prepare do
+  HearthAuth::SessionsController.after_action(only: :destroy) { response.headers["Clear-Site-Data"] = '"cache"' }
+end

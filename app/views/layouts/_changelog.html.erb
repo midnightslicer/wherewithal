@@ -2,7 +2,7 @@
     Opens by itself once after an update, until it's closed (any way: the
     button, Escape, a tap outside), which posts that it's been seen. Anything
     with data-changelog-open (the version on the account page) opens it
-    again. changelog_controller.js keeps it open through live refreshes. %>
+    again, on a page that asks the layout for it (content_for :changelog). changelog_controller.js keeps it open through live refreshes. %>
 <dialog id="changelog" class="changelog-dialog" aria-labelledby="changelog_title"
         data-controller="changelog"
         data-changelog-auto-value="<%= AppVersion.unseen_by?(current_user) %>"

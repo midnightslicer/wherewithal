@@ -5,6 +5,7 @@ class FilingRulesController < ApplicationController
 
   def index
     @rules = current_budget.filing_rules.includes(:category, :created_by).order(:match).to_a
+    @mixed_payees = current_budget.mixed_payees.includes(:created_by).order(:match).to_a
   end
 
   def destroy

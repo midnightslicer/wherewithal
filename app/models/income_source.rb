@@ -55,11 +55,14 @@ class IncomeSource < ApplicationRecord
   # What this source brings to `month`'s plan. Following last month, it's
   # what came in then, less the budget's other income (all income is
   # filed alike, so the rest is this source's); with no month to go on yet
-  # (no bank history), the amount stands in.
-  def planned_cents_in(month)
+  # (no bank history), the amount stands in. `received` is what came in by
+  # month (Budget#income_received_by_month), for a plan that has read it
+  # already for all its sources and months.
+  def planned_cents_in(month, received: nil)
     return monthly_cents unless follows_last_month?
 
-    earned = budget.income_received_in(month.to_date.prev_month)
+    before = month.to_date.beginning_of_month.prev_month
+    earned = received ? received[before] : budget.income_received_in(before)
     return monthly_cents if earned.nil?
 
     others = budget.income_sources.reject { |source| source.id == id }.sum(&:monthly_cents)

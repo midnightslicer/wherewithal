@@ -138,4 +138,25 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_nil @member.reload.remember_token
     assert_nil @member.remember_created_at
   end
+
+  test "payees, amounts and searches are filtered out of request logs" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    logged = filter.filter("q" => "Private", "search" => "Private", "month" => "2026-12", "category_id" => 7,
+                           "cash_entry" => { "payee" => "Private", "amount" => "43.21" }, "amount_cents" => 4321,
+                           "category" => { "set_aside" => "43.21", "percent" => "43.21" }, "bank_account" => { "nickname" => "Private" })
+    assert_no_match(/Private|43\.?21/, logged.inspect)
+    assert_equal [ "2026-12", 7 ], logged.values_at("month", "category_id")
+  end
+
+  test "what a push or an email says stays out of the job log" do
+    log = StringIO.new
+    was, ActiveJob::Base.logger = ActiveJob::Base.logger, ActiveSupport::Logger.new(log)
+    SendPushJob.perform_later(1, "Kroger: $84.12")
+    NotificationMailer.update(users(:member), category: "new_transactions", title: "Kroger: $84.12", body: nil, path: "/", budget: budgets(:smiths)).deliver_later
+    assert_match "Enqueued SendPushJob", log.string
+    assert_match "Enqueued ActionMailer::MailDeliveryJob", log.string
+    assert_no_match(/Kroger|84\.12/, log.string)
+  ensure
+    ActiveJob::Base.logger = was
+  end
 end

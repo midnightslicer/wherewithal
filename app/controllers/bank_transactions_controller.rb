@@ -9,7 +9,7 @@ class BankTransactionsController < ApplicationController
   def index
     @month = month_param
     scope = current_budget.bank_transactions.where(bank_account_id: current_budget.bank_accounts.select(:id))
-                          .in_month(@month).includes(:bank_account, :filed_by, slices: :category).newest_first
+                          .in_month(@month).includes(:filed_by, slices: :category).newest_first
     @accounts = current_budget.bank_accounts.in_display_order.to_a
     if (account = @accounts.find { _1.id.to_s == params[:account].to_s })
       @account = account
@@ -30,8 +30,11 @@ class BankTransactionsController < ApplicationController
       @query = params[:q].to_s.strip
       scope = scope.search(@query)
     end
-    @transactions = scope.limit(PER_PAGE).to_a
-    @more = scope.offset(PER_PAGE).exists?
+    rows = scope.limit(PER_PAGE + 1).to_a
+    @more = rows.size > PER_PAGE
+    @transactions = rows.first(PER_PAGE)
+    accounts = @accounts.index_by(&:id) # all of the budget's, read above for the menu
+    @transactions.each { |transaction| transaction.association(:bank_account).target = accounts[transaction.bank_account_id] }
   end
 
   def show
@@ -45,7 +48,8 @@ class BankTransactionsController < ApplicationController
   private
 
   def month_param
-    Date.strptime(params[:month].to_s, "%Y-%m")
+    # Four digits: planning up to the year 200000 would tie the server up.
+    Date.strptime(params[:month].to_s[/\A\d{4}-\d{1,2}\z/].to_s, "%Y-%m")
   rescue Date::Error
     Date.current.beginning_of_month
   end

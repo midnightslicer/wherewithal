@@ -19,7 +19,7 @@ module Api
           bank_refresh: { last_refreshed_at: budget.synced_at&.iso8601, running: refresh.running?,
                           next_automatic_at: refresh.next_automatic_at&.iso8601, early_refresh_available: refresh.early_available? },
           categories: budget.categories.map { category_json(_1) },
-          income_sources: budget.income_sources.map { income_source_json(_1) },
+          income_sources: income_sources_json,
           accounts: budget.bank_accounts.includes(:mercury_connection).in_display_order.map { account_json(_1) }
         }
       end

@@ -5,9 +5,10 @@ class Setting < ApplicationRecord
 
   # Reads a setting by key, returning nil when absent. All rows are loaded
   # once per request (there are only a handful), since the layout, mailers
-  # and AppSettings each ask for several keys.
+  # and AppSettings each ask for several keys, but only those asked for are
+  # decrypted: a page that wants the app's name never opens the SMTP password.
   def self.get(key)
-    all_by_key[key.to_s]
+    all_by_key[key.to_s]&.readable_value
   end
 
   # Writes a setting by key, creating or updating the row.
@@ -17,7 +18,7 @@ class Setting < ApplicationRecord
   end
 
   def self.all_by_key
-    Current.settings ||= all.to_h { |setting| [ setting.key, setting.readable_value ] }
+    Current.settings ||= all.index_by(&:key)
   rescue ActiveRecord::StatementInvalid, ActiveRecord::NoDatabaseError, ActiveRecord::ConnectionNotEstablished
     {} # no database or table yet (first boot, asset precompile)
   end

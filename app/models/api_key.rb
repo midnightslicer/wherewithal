@@ -41,8 +41,9 @@ class ApiKey < ApplicationRecord
     token = token.to_s
     return nil unless token.start_with?(PREFIX) && token.length.between?(20, 100)
 
-    key = includes(:budget, :user).find_by(token_digest: digest(token))
-    key if key && key.budget.users.exists?(key.user_id)
+    on_the_budget = "INNER JOIN budget_memberships ON budget_memberships.budget_id = api_keys.budget_id " \
+                    "AND budget_memberships.user_id = api_keys.user_id"
+    joins(on_the_budget).eager_load(:budget, :user).find_by(token_digest: digest(token))
   end
 
   def self.digest(token) = OpenSSL::Digest::SHA256.hexdigest(token)

@@ -132,7 +132,10 @@ module IconsHelper
     name = name.to_sym
     ICONS.fetch(name)
     (@shared_icons ||= Set.new) << name
-    tag.svg(tag.use(href: "#icon-def-#{name}"), **icon_attributes(name, nil, css))
+    draw = -> { tag.svg(tag.use(href: "#icon-def-#{name}"), **icon_attributes(name, nil, css)) }
+    return draw.call if RENDERED.size > 2_000
+
+    RENDERED.compute_if_absent([ :shared, name, css ]) { draw.call.to_str.freeze }.html_safe
   end
 
   def build_icon(name, label, css)

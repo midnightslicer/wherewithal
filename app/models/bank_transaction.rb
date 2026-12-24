@@ -106,10 +106,15 @@ class BankTransaction < ApplicationRecord
           .where(id: TransactionSlice.select(:bank_transaction_id)).newest_first.limit(20)
   end
 
+  # Set by whoever read this inside the database transaction that files it
+  # (a batch), so it needn't be read again.
+  attr_writer :just_read
+
   # Files it: into a category, as income or as a transfer. A category filing
   # is one slice. Income, transfer and unfiling collapse any old slices.
   def file!(as:, category: nil, by: nil, via: "person", agent: nil)
     transaction do
+      read_again
       self.filed_as = as
       self.filed_by = by
       self.filed_via = via
@@ -136,6 +141,7 @@ class BankTransaction < ApplicationRecord
   # (nil clears it).
   def split!(slices:, refund_of: self.refund_of, by: nil, via: "person", agent: nil)
     transaction do
+      read_again
       if cash?
         errors.add(:base, "Cash stays in one category")
         raise ActiveRecord::RecordInvalid.new(self)
@@ -163,6 +169,7 @@ class BankTransaction < ApplicationRecord
   # category it was filed under, so it goes.
   def unfile!
     transaction do
+      read_again
       self.slices = [] unless split?
       self.filed_as = nil
       self.filed_by = nil
@@ -202,6 +209,14 @@ class BankTransaction < ApplicationRecord
   def slices_left_cents = amount_cents - slices.sum(&:amount_cents)
 
   private
+
+  # It may have been filed, or its amount changed, since this was loaded (two
+  # people, or a person and an agent). Filing replaces the slices it knows of,
+  # so one it didn't would stay, and the money count twice. Only one database
+  # transaction writes at a time, so what's read here is what's replaced.
+  def read_again
+    reload unless new_record? || @just_read
+  end
 
   def slices_match_filing
     if cash? && slices.size > 1
