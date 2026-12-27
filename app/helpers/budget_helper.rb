@@ -33,7 +33,7 @@ module BudgetHelper
   def plan_text(category)
     text =
       if category.percent?
-        "#{number_with_precision(category.percent, precision: 2, strip_insignificant_zeros: true)}% of income"
+        "#{number_with_precision(category.percent, precision: 2, strip_insignificant_zeros: true)}% of income#{', rounded up to $5' if category.round_up?}"
       elsif category.bill?
         "#{money(category.amount_cents)} #{category.every_label.downcase}"
       else

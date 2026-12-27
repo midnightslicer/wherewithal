@@ -165,7 +165,7 @@ module Api
       # "$40 a month", "10% of income", "$900 every 6 months".
       def plan_text(category)
         text =
-          if category.percent? then "#{category.percent.to_s.delete_suffix('.0')}% of income"
+          if category.percent? then "#{category.percent.to_s.delete_suffix('.0')}% of income#{', rounded up to $5' if category.round_up?}"
           elsif category.bill? then "#{money(category.amount_cents)} #{category.every_label.downcase}"
           else "#{money(category.amount_cents)} a month"
           end
@@ -230,6 +230,7 @@ module Api
           plan: plan_text(category),
           amount_cents: (category.amount_cents unless category.percent?),
           percent: (category.percent if category.percent?),
+          round_up: (category.round_up? if category.percent?),
           every_months: category.every_months,
           due_month: category.due_month,
           carry_over: category.carries?,

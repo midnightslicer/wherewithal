@@ -9,7 +9,7 @@ import { Controller } from "@hotwired/stimulus"
 // month), income (the month's planned income), saved (a saved bill's money
 // set aside so far), month (e.g. "December").
 export default class extends Controller {
-  static targets = ["amount", "percent", "due", "setAside", "summary", "output", "note"]
+  static targets = ["amount", "percent", "roundUp", "due", "setAside", "summary", "output", "note"]
   static values = { base: Number, income: Number, saved: Number, month: String }
 
   connect() { this.update() }
@@ -24,7 +24,10 @@ export default class extends Controller {
   // This month's share, as MonthPlan would want it (before a lean month trims).
   share() {
     const type = this.element.querySelector("input[name='category[plan_type]']:checked")?.value
-    if (type === "percent") return Math.round(this.incomeValue * this.number(this.percentTarget.value) / 100)
+    if (type === "percent") {
+      const share = Math.round(this.incomeValue * this.number(this.percentTarget.value) / 100)
+      return this.roundUpTarget.checked ? Math.ceil(share / 500) * 500 : share
+    }
     const amount = Math.round(this.number(this.amountTarget.value) * 100)
     if (type !== "bill") return amount
 

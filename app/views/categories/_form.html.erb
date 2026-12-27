@@ -61,6 +61,11 @@
       <strong data-left-to-plan-target="output"><%= money(left.abs) %></strong>
       <span data-left-to-plan-target="note"><%= left.negative? ? "more than comes in, in #{plan.month.strftime('%B')}" : "left to plan in #{plan.month.strftime('%B')}" %></span>
     </p>
+    <label class="inline-check choice plan-round">
+      <%= f.check_box :round_up, data: { left_to_plan_target: "roundUp" } %>
+      <span><strong>Round up to the nearest $5</strong>
+        <small>$1,012.40 becomes $1,015.</small></span>
+    </label>
     <label class="inline-check choice plan-carry">
       <%= f.check_box :carry_over %>
       <span><strong>Carry over what's left</strong>

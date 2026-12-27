@@ -73,7 +73,7 @@ class CategoriesController < ApplicationController
   helper_method :activity_path
 
   def category_params
-    params.require(:category).permit(:name, :essential, :plan_type, :amount, :percent, :every_months, :due_month, :set_aside, :carry_over)
+    params.require(:category).permit(:name, :essential, :plan_type, :amount, :percent, :every_months, :due_month, :set_aside, :carry_over, :round_up)
   end
 
   def plan_text(category) = helpers.plan_text(category)

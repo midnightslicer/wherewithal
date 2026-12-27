@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_26_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_26_000300) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -155,6 +155,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_000200) do
     t.integer "set_aside_cents", default: 0, null: false
     t.boolean "carry_over", default: false, null: false
     t.date "carries_from"
+    t.boolean "round_up", default: false, null: false
     t.index ["budget_id", "position"], name: "index_categories_on_budget_id_and_position"
     t.index ["budget_id"], name: "index_categories_on_budget_id"
   end

@@ -303,8 +303,8 @@ Category:
  "amount_cents": 90000, "carry_over": false, "position": 3}
 ```
 
-- A `percent` category has `percent` (for example `10.0`) and no
-  `amount_cents`.
+- A `percent` category has `percent` (for example `10.0`) and
+  `round_up`, and no `amount_cents`.
 - A `bill` has `amount_cents` (the whole bill), `every_months` and
   `due_month`. Its `carry_over` is always true.
 
@@ -325,6 +325,7 @@ Returns one Category.
 | `plan_type` | `amount` (default), `percent` or `bill` |
 | `amount` / `amount_cents` | For `amount`, what it gets a month. For `bill`, the whole bill. |
 | `percent` | For `percent`: `10`, `12.5` |
+| `round_up` | For `percent`: `true` rounds its share up to the next $5 |
 | `every_months` | For `bill`: 2, 3, 4, 6 or 12 |
 | `due_month` | For `bill`: `YYYY-MM`, a month it's due (that anchors the others) |
 | `set_aside` / `set_aside_cents` | For a new `bill`: what's already saved toward it |

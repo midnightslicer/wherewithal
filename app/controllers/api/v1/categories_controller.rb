@@ -61,7 +61,8 @@ module Api
       end
 
       # name, must_pay, plan_type, amount (a month; the whole bill for a
-      # bill), percent, every_months, due_month, set_aside, carry_over.
+      # bill), percent, every_months, due_month, set_aside, carry_over,
+      # round_up.
       def assign(category)
         category.name = params[:name].to_s if params.key?(:name)
         category.essential = boolean_param(:must_pay) if params.key?(:must_pay)
@@ -79,6 +80,7 @@ module Api
         # Only when it starts as a bill; after that what's set aside is worked out.
         category.set_aside = set_aside if set_aside && category.plan_type_was != "bill"
         category.carry_over = boolean_param(:carry_over) if params.key?(:carry_over)
+        category.round_up = boolean_param(:round_up) if params.key?(:round_up)
         if category.new_record? && amount.nil? && !category.percent?
           raise Refused, "Send amount (or amount_cents): #{category.bill? ? 'the whole bill' : 'what it gets a month'}."
         end

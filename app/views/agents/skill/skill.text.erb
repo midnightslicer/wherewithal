@@ -85,7 +85,8 @@ curl -s -X PUT -H "Authorization: Bearer $WHEREWITHAL_API_KEY" -H "Content-Type:
   **other income** (gifts). The percentages grow with it.
 - **Categories** come in three plan types:
   - `amount`: a set amount each month.
-  - `percent`: a share of the month's income.
+  - `percent`: a share of the month's income (`round_up` takes it up to
+    the next $5).
   - `bill`: a bill every 2–12 months that saves a share each month and is
     paid from what's set aside.
 

@@ -835,7 +835,7 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
    percent (each may carry over), or a bill every few months (which always
    carries, so no checkbox). */
 .form-card:has(.plan-type input[value="percent"]:checked) .plan-amount,
-.form-card:has(.plan-type input:not([value="percent"]):checked) .plan-percent,
+.form-card:has(.plan-type input:not([value="percent"]):checked) :is(.plan-percent, .plan-round),
 .form-card:has(.plan-type input:not([value="bill"]):checked) :is(.plan-bill, .plan-bill-label),
 .form-card:has(.plan-type input[value="bill"]:checked) :is(.plan-carry, .plan-month-label) { display: none; }
 .plan-amount input, .plan-percent input, .plan-bill input { max-width: 12rem; }

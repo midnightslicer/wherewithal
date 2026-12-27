@@ -6,7 +6,8 @@
 # those in first and plans everything else around what's left.
 #
 # Bills always carry their balance from month to month; the others do when
-# `carry_over` is ticked. `carries_from` is the month the balance starts
+# `carry_over` is ticked. A percent's share can be rounded up to the next
+# $5 (`round_up`). `carries_from` is the month the balance starts
 # (when the bill was added, or carrying was turned on); CarriedBalances does
 # the arithmetic.
 class Category < ApplicationRecord
@@ -16,6 +17,7 @@ class Category < ApplicationRecord
   # How often a bill comes: months => what the form says.
   BILL_EVERY = { 2 => "Every 2 months", 3 => "Every 3 months", 4 => "Every 4 months",
                  6 => "Every 6 months", 12 => "Once a year" }.freeze
+  ROUND_UP_TO_CENTS = 5_00
 
   belongs_to :budget
   has_many :transaction_slices, dependent: :restrict_with_exception
@@ -97,7 +99,9 @@ class Category < ApplicationRecord
   # leaving any carried balance aside. A bill's share really depends on
   # what's set aside (CarriedBalances works it out); this is its even share.
   def planned_cents(income_cents)
-    if percent? then (income_cents * percent_bps / 10_000.0).round
+    if percent?
+      share = (income_cents * percent_bps / 10_000.0).round
+      round_up? ? share.ceildiv(ROUND_UP_TO_CENTS) * ROUND_UP_TO_CENTS : share
     elsif bill? then Category.whole_dollars_up(amount_cents.to_f / every_months)
     else amount_cents
     end
@@ -171,6 +175,7 @@ class Category < ApplicationRecord
   # anything else that knows better) may set `carries_from` themselves.
   def settle_carrying
     this_month = Date.current.beginning_of_month
+    self.round_up = false unless percent?
     if bill?
       self.due_on = due_on.beginning_of_month
       starting = new_record? || plan_type_changed?
