@@ -65,6 +65,9 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   read by `IncomeReceived`. A source at $0, or one that brings more than the
   month counted on, makes that month's income bigger, and so does other
   income (`IncomeSource#brings_cents_in`); that's worked out, never stored.
+  `MonthPlan` keeps the two apart: planned income is what can be counted on,
+  unplanned is what only this month has. The category form shows what's left
+  of each, since a category from this month on has to fit the planned part.
   Income with neither (from before the boxes) is part of the usual pay. `Category`
   is a fixed monthly amount, a percent of income, or a bill every few
   months (plan_type `bill`: the bill, every 2–12 months, a due month that

@@ -2,15 +2,25 @@
 <% month = category.plan_month %>
 <% saved_bill = category.persisted? && category.plan_type_was == "bill" %>
 <%# The month's plan, for "Left to plan": what's left if this category took
-    nothing, then less its share (worked out again as it's typed). %>
+    nothing, then less its share (worked out again as it's typed). Income
+    that can be counted on and what only this month has are kept apart; a
+    change for this month alone may use both. %>
 <% plan = current_budget.plan(month) %>
 <% line = (plan.lines.find { _1.category.id == category.id } if category.persisted?) %>
-<% base = plan.left_to_plan_cents + line&.planned_cents.to_i %>
-<% left = line ? plan.left_to_plan_cents : base %>
+<% month_name = month.strftime("%B") %>
+<% share = line ? plan.share_of_planned_income(line) : 0 %>
+<% left, extra = plan.left_of_planned_income_cents, plan.left_of_unplanned_income_cents %>
+<% base, extra_base = left + share, extra + line&.planned_cents.to_i - share %>
+<% just_this_month = category.applies == "only" || month < Date.current.beginning_of_month %>
+<% if just_this_month %>
+  <% from_extra = [ -left, extra ].min.clamp(0..) %>
+  <% left, extra = left + from_extra, extra - from_extra %>
+<% end %>
 <div class="form-card">
   <%= form_with model: category, data: { controller: "left-to-plan", action: "input->left-to-plan#update change->left-to-plan#update",
-                                         left_to_plan_base_value: base, left_to_plan_income_value: plan.income_planned_cents,
-                                         left_to_plan_saved_value: line&.carried_cents.to_i, left_to_plan_month_value: month.strftime("%B"), left_to_plan_start_value: month_param(month) } do |f| %>
+                                         left_to_plan_base_value: base, left_to_plan_income_value: plan.planned_income_cents,
+                                         left_to_plan_extra_base_value: extra_base, left_to_plan_extra_income_value: plan.unplanned_income_cents,
+                                         left_to_plan_saved_value: line&.carried_cents.to_i, left_to_plan_month_value: month_name, left_to_plan_start_value: month_param(month) } do |f| %>
     <%= hidden_field_tag :back, params[:back] if category.new_record? && back_path %>
     <%= hidden_field_tag :activity, params[:activity] if category.persisted? && activity_path %>
     <div class="form-field">
@@ -57,10 +67,22 @@
         </div>
       <% end %>
     </div>
-    <p class="plan-left<%= ' is-short' if left.negative? %>" data-left-to-plan-target="summary" aria-live="polite">
-      <strong data-left-to-plan-target="output"><%= money(left.abs) %></strong>
-      <span data-left-to-plan-target="note"><%= left.negative? ? "more than comes in, in #{plan.month.strftime('%B')}" : "left to plan in #{plan.month.strftime('%B')}" %></span>
-    </p>
+    <div class="plan-left" aria-live="polite">
+      <p class="<%= 'is-short' if left.negative? %>" data-left-to-plan-target="summary">
+        <strong data-left-to-plan-target="output"><%= money(left.abs) %></strong>
+        <span data-left-to-plan-target="note"><%= if left.negative?
+                                                    plan.unplanned_income_cents.positive? && !just_this_month ? "more than your planned income" : "more than comes in, in #{month_name}"
+                                                  else
+                                                    plan.unplanned_income_cents.positive? ? "left of your planned income" : "left to plan in #{month_name}"
+                                                  end %></span>
+      </p>
+      <% if plan.unplanned_income_cents.positive? %>
+        <p>
+          <strong data-left-to-plan-target="extra"><%= money(extra) %></strong>
+          <span>unplanned, just in <%= month_name %></span>
+        </p>
+      <% end %>
+    </div>
     <%= render "plans/just_this_month", item: category, month: month %>
     <%# Open when one is on, so nothing that's set is out of sight. %>
     <%= tag.details class: "more-choices", open: category.round_up? || category.carry_over? || category.essential? do %>

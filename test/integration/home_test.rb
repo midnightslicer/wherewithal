@@ -148,6 +148,18 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select "form[data-left-to-plan-base-value=?]", plan.left_to_plan_cents.to_s
   end
 
+  test "the category form keeps unplanned income apart from planned" do
+    budget = budgets(:smiths)
+    budget.bank_transactions.create!(bank_account: bank_accounts(:smiths_checking), mercury_id: "t-gift", amount_cents: 50_000, status: "sent",
+                                     counterparty_name: "Grandma", occurred_at: Time.current, occurred_on: Date.current).file!(as: "income", income_from: :other)
+    plan = Budget.find(budget.id).plan
+    get new_category_path
+    assert_select ".plan-left p", 2
+    assert_select ".plan-left p:last-child", /\$450\s+unplanned, just in #{Date.current.strftime("%B")}/
+    assert_select "form[data-left-to-plan-base-value=?]", plan.left_of_planned_income_cents.to_s
+    assert_select "form[data-left-to-plan-extra-base-value=?]", "45000"
+  end
+
   test "a category's card opens the transactions filed under it" do
     get root_path
     assert_select ".envelope-name[href=?]", bank_transactions_path(month: Date.current.strftime("%Y-%m"), category: categories(:rent).id)

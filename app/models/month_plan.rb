@@ -136,7 +136,7 @@ class MonthPlan
       categories = planned + (spent.keys - planned.map(&:id)).filter_map { |id| timeline.category(id, month) }
       carried = CarriedBalances.new(self, categories).to_h
       wanted = categories.to_h { |category| [ category.id, category.on_plan? ? carried[category.id]&.wanted_cents || category.planned_cents(income_planned_cents) : 0 ] }
-      fitted = fit(categories, wanted, spent)
+      fitted = fit(categories, wanted, spent, income_planned_cents)
       categories.map do |category|
         balance = carried[category.id]
         Line.new(category: category, planned_cents: fitted.fetch(category.id, wanted[category.id]), wanted_cents: wanted[category.id],
@@ -159,6 +159,21 @@ class MonthPlan
 
   # What's not given a job yet: income minus every category's plan.
   def left_to_plan_cents = income_planned_cents - planned_cents
+
+  # The month's income in two parts. Planned: what the sources can be
+  # counted on for, so what a category can ask for month after month (all
+  # of a month set by hand to less). Unplanned: whatever this month has on
+  # top (a gift, a source that counts on nothing), which may not come again.
+  def planned_income_cents = [ income_usual_cents, income_planned_cents ].min
+  def unplanned_income_cents = income_planned_cents - planned_income_cents
+
+  # What's left to plan of each; together they're left_to_plan_cents. The
+  # percentages take their share of both.
+  def left_of_planned_income_cents = planned_income_cents - shares_of_planned_income.values.sum
+  def left_of_unplanned_income_cents = left_to_plan_cents - left_of_planned_income_cents
+
+  # What a line would get if only the planned income came in.
+  def share_of_planned_income(line) = shares_of_planned_income.fetch(line.category.id)
 
   # After the must-pays, what there is to plan the rest around.
   def after_must_pay_cents = income_planned_cents - must_pay.sum(&:planned_cents)
@@ -189,18 +204,31 @@ class MonthPlan
   # source that follows it).
   def received = @received ||= IncomeReceived.new(budget, [ month.prev_month, month ])
 
+  # Category id => cents it would get from the planned income alone.
+  def shares_of_planned_income
+    @shares_of_planned_income ||= if unplanned_income_cents.zero?
+      lines.to_h { |line| [ line.category.id, line.planned_cents ] }
+    else
+      wanted = lines.to_h do |line|
+        percent = line.in_plan? && line.category.percent?
+        [ line.category.id, percent ? line.category.planned_cents(planned_income_cents) : line.wanted_cents ]
+      end
+      wanted.merge(fit(lines.map(&:category), wanted, slices_by_category, planned_income_cents))
+    end
+  end
+
   # Category id => cents it gets, filling from the top while income lasts.
   # Must-pays are never trimmed: if they don't fit, it shows as a shortfall.
   # Nor is anything trimmed below what's already spent from it: that money
   # is gone, so it comes out of what's left for the categories after it.
   # (A bill's or carry-over's share is trimmed like any other; what carried
   # in from earlier months is still there.)
-  def fit(categories, wanted_by_id, spent)
+  def fit(categories, wanted_by_id, spent, income_cents)
     return {} unless fits_to_income?
 
     must, rest = categories.partition(&:essential?)
     ordered = rest.select(&:percent?) + rest.reject(&:percent?)
-    available = income_planned_cents - must.sum { |category| wanted_by_id.fetch(category.id) }
+    available = income_cents - must.sum { |category| wanted_by_id.fetch(category.id) }
     ordered.to_h do |category|
       wanted = wanted_by_id.fetch(category.id)
       share = [ [ available, 0 ].max, [ -spent.fetch(category.id, 0), 0 ].max ].max.clamp(0, wanted)

@@ -47,6 +47,27 @@ class IncomeBoxesTest < ActiveSupport::TestCase
     assert_equal 350_000, plan("Mar").income_planned_cents
   end
 
+  # [left of the planned income, left of the unplanned]
+  def left(name) = plan(name).then { |p| [ p.left_of_planned_income_cents, p.left_of_unplanned_income_cents ] }
+
+  test "unplanned income is kept apart from what can be counted on, percentages taking their share of each" do
+    assert_equal [ 25_000, 0 ], left("Mar")
+    income("Mar", 300_000, @side)
+    income("Mar", 10_000, :other)
+    assert_equal [ 25_000, 279_000 ], left("Mar")
+    assert_equal 310_000, plan("Mar").unplanned_income_cents
+    assert_equal plan("Mar").left_to_plan_cents, left("Mar").sum
+    assert_equal [ 25_000, 0 ], left("Apr")
+  end
+
+  test "a month set by hand to more has the rest unplanned; to less, it's all planned" do
+    @budget.month_incomes.create!(month: month("Mar"), amount_cents: 400_000)
+    @budget.month_incomes.create!(month: month("Apr"), amount_cents: 280_000)
+    assert_equal [ 25_000, 90_000 ], left("Mar")
+    assert_equal [ 280_000, 0 ], plan("Apr").then { [ _1.planned_income_cents, _1.unplanned_income_cents ] }
+    assert_equal plan("Apr").left_to_plan_cents, left("Apr").sum
+  end
+
   test "a third biweekly check is in the usual figure already" do
     @paycheck.update!(frequency: "biweekly", amount: "1,200") # $2,600 a month
     3.times { income("Mar", 120_000, @paycheck) }
