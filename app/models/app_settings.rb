@@ -51,11 +51,20 @@ module AppSettings
     settings
   end
 
+  # Plaid (every bank but Mercury) is offered once the server has its keys.
+  def plaid_configured?
+    value("plaid_client_id").present? && value("plaid_secret").present?
+  end
+
+  def plaid_environment
+    value("plaid_env") == "sandbox" ? "sandbox" : "production"
+  end
+
   def mail_from
     value("smtp_from").presence || "#{app_name.delete('<>"')} <no-reply@#{url_options[:host] || 'localhost'}>"
   end
 
-  # A setting saved in the admin screens wins over its SMTP_* env var.
+  # A setting saved in the admin screens wins over its env var (SMTP_*, PLAID_*).
   def value(key)
     Setting.get(key).presence || ENV[key.upcase].presence
   end

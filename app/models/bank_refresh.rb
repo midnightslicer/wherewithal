@@ -1,5 +1,7 @@
-# When a budget's Mercury accounts are read again, so nobody gets us
-# rate limited (Mercury doesn't publish its limits for these endpoints):
+# When a budget's banks are read again, so nobody gets us rate limited
+# (Mercury doesn't publish its limits for these endpoints). Banks connected
+# through Plaid keep the same clock: Plaid looks at most of them one to four
+# times a day, so reading more often would bring nothing new.
 #
 # - Automatically every two hours (BankRefreshJob checks every few minutes
 #   which budgets are due).
@@ -10,7 +12,7 @@
 #   without spending the early refresh: a new token should show something.
 #
 # A refresh reads each of the budget's connections in turn
-# (MercuryImport); one failing doesn't stop the others.
+# (MercuryImport, PlaidImport); one failing doesn't stop the others.
 class BankRefresh
   EVERY = 2.hours
   # A refresh that started this long ago and never finished (the server
@@ -24,7 +26,8 @@ class BankRefresh
   end
 
   def self.due
-    Budget.where(id: MercuryConnection.where.not(api_token: nil).select(:budget_id))
+    Budget.where(id: MercuryConnection.readable.select(:budget_id))
+          .or(Budget.where(id: PlaidConnection.readable.select(:budget_id)))
           .where("synced_at IS NULL OR synced_at <= ?", EVERY.ago)
   end
 
@@ -55,7 +58,7 @@ class BankRefresh
   # One new or repaired connection, now; the clock and the early refresh
   # are left alone.
   def connection!(connection)
-    import = MercuryImport.new(connection).run
+    import = connection.importer.run
     after_import([ import ])
     Result.new(import.ok? ? :done : :failed, next_automatic_at, [ import ])
   end
@@ -83,7 +86,7 @@ class BankRefresh
 
     budget.reload
     yield budget
-    imports = budget.mercury_connections.where.not(api_token: nil).map { |connection| MercuryImport.new(connection).run }
+    imports = [ *budget.mercury_connections.readable, *budget.plaid_connections.readable ].map { _1.importer.run }
     failed = imports.reject(&:ok?)
     budget.update_columns(synced_at: Time.current, sync_started_at: nil)
     after_import(imports)

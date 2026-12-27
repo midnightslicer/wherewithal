@@ -125,6 +125,10 @@ Transaction:
 }
 ```
 
+- `mercury_category` is the bank's own category, whichever bank it is, or
+  `null`. The name is from when every bank was Mercury.
+- A `pending` charge can change its amount, or become `cancelled`, when it
+  posts. It keeps its `id` and its filing.
 - `filed_as` is `category`, `income`, `transfer`, or `null` (in the tray).
 - `category_id` is the category when there is exactly one slice, otherwise
   `null`. It does not by itself tell you whether the transaction is filed:
@@ -191,7 +195,7 @@ Takes the same fields as POST. Only the fields you send change.
 ### DELETE /transactions/{id} (cash only)
 
 Removes a cash transaction. Bank transactions can't be changed or removed,
-because they come from Mercury. You can only change their filing.
+because they come from the bank. You can only change their filing.
 
 ---
 
@@ -417,11 +421,12 @@ Account:
 ```json
 {"id": 3, "name": "Checking ••4821", "account_type": "deposit", "kind": "checking", "status": "active",
  "last_four": "4821", "current_balance_cents": 1204511, "available_balance_cents": 1198000,
- "included": true, "connection": "Personal"}
+ "included": true, "connection": "Mercury Personal"}
 ```
 
 - `account_type` is `deposit`, `credit` or `cash`. A credit balance is
   what's owed.
+- `connection` is the bank it's read from. Cash has none.
 - Balances are as of the last refresh.
 
 ### GET /accounts
@@ -434,14 +439,16 @@ not here.
 
 ---
 
-## Refreshing from Mercury
+## Refreshing from the bank
 
 ### POST /refresh
 
-Starts an early read from Mercury. It runs in the background. New
+Starts an early read of every connected bank. It runs in the background. New
 transactions land in the tray within a minute or two.
 
 - 202: started, or already running.
 - 429 with `next_automatic_at`: this round's early refresh is already
   used.
+- Mercury is asked directly. Other banks come through Plaid, which checks each
+  one one to four times a day; a refresh only picks up what Plaid already has.
 - 422: no bank connected.

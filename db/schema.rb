@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_000300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_000100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -76,9 +76,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000300) do
     t.boolean "included", default: true, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "plaid_connection_id"
     t.index ["budget_id"], name: "index_bank_accounts_on_budget_id"
     t.index ["mercury_connection_id", "mercury_id"], name: "index_bank_accounts_on_mercury_connection_id_and_mercury_id", unique: true
     t.index ["mercury_connection_id"], name: "index_bank_accounts_on_mercury_connection_id"
+    t.index ["plaid_connection_id", "mercury_id"], name: "index_bank_accounts_on_plaid_connection_id_and_mercury_id", unique: true
   end
 
   create_table "bank_transactions", force: :cascade do |t|
@@ -263,6 +265,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000300) do
     t.index ["user_id"], name: "index_passkeys_on_user_id"
   end
 
+  create_table "plaid_connections", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.integer "added_by_id"
+    t.string "name", null: false
+    t.string "institution_id"
+    t.string "institution_name"
+    t.string "item_id", null: false
+    t.text "access_token"
+    t.text "sync_cursor"
+    t.boolean "needs_sign_in", default: false, null: false
+    t.datetime "synced_at"
+    t.string "last_error"
+    t.datetime "failed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["added_by_id"], name: "index_plaid_connections_on_added_by_id"
+    t.index ["budget_id"], name: "index_plaid_connections_on_budget_id"
+    t.index ["item_id"], name: "index_plaid_connections_on_item_id", unique: true
+  end
+
   create_table "push_subscriptions", force: :cascade do |t|
     t.integer "user_id", null: false
     t.text "endpoint", null: false
@@ -349,6 +371,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000300) do
   add_foreign_key "api_keys", "users"
   add_foreign_key "bank_accounts", "budgets"
   add_foreign_key "bank_accounts", "mercury_connections"
+  add_foreign_key "bank_accounts", "plaid_connections"
   add_foreign_key "bank_transactions", "bank_accounts"
   add_foreign_key "bank_transactions", "bank_transactions", column: "refund_of_id"
   add_foreign_key "bank_transactions", "budgets"
@@ -371,6 +394,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000300) do
   add_foreign_key "month_incomes", "budgets"
   add_foreign_key "notification_preferences", "users"
   add_foreign_key "passkeys", "users"
+  add_foreign_key "plaid_connections", "budgets"
+  add_foreign_key "plaid_connections", "users", column: "added_by_id", on_delete: :nullify
   add_foreign_key "push_subscriptions", "users"
   add_foreign_key "sign_in_links", "users"
   add_foreign_key "transaction_slices", "bank_transactions", on_delete: :cascade

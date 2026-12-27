@@ -55,6 +55,7 @@ registerLazily(application, {
   "passkey-hint": passkeys,
   "color-picker": register("color-picker", () => import("./color_picker_controller")),
   "photo-upload": register("photo-upload", () => import("./photo_upload_controller")),
+  "plaid-link": register("plaid-link", () => import("./plaid_link_controller")),
   "push": register("push", () => import("./push_controller")),
   "sortable": register("sortable", () => import("./sortable_controller")),
   "splits": register("splits", () => import("./splits_controller")),

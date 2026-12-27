@@ -11,6 +11,16 @@ module Money
     (BigDecimal(cleaned.sub(/\A\./, "0.")) * 100).to_i
   end
 
+  # Dollars from a bank's JSON (42.17, a multiple of 0.01) as cents; nil when
+  # there's nothing, or nothing readable, there.
+  def from_dollars(value)
+    return nil if value.nil?
+
+    (BigDecimal(value.to_s) * 100).round.to_i
+  rescue ArgumentError
+    nil
+  end
+
   # For the page: "$1,249.50", "$120", "-$12.99". What number_to_currency
   # gives, at a twentieth of the cost: a page shows money a few hundred times.
   def format(cents)

@@ -14,7 +14,16 @@ module BudgetHelper
 
   # "Updated 25 minutes ago" for the refresh line.
   def synced_text(budget)
-    budget.synced_at ? "Updated #{time_ago_in_words(budget.synced_at)} ago" : "Not read from Mercury yet"
+    budget.synced_at ? "Updated #{time_ago_in_words(budget.synced_at)} ago" : "Not read from the bank yet"
+  end
+
+  # "Balance $4,823.17", or a card's "Owed $842.11" (kept as negative);
+  # someone who has paid too much is owed by the card.
+  def balance_text(account)
+    cents = account.current_balance_cents
+    return "Balance #{money(cents)}" unless account.credit?
+
+    cents.positive? ? "#{money(cents)} in your favor" : "Owed #{money(cents, abs: true)}"
   end
 
   # What the Refresh button says, or why it's resting.

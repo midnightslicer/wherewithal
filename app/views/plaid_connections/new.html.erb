@@ -1,0 +1,48 @@
+<%# Opens Plaid Link. Not a live page: a morph would take Link's window away. %>
+<% gone = @connection && !@connection.token? %>
+<% title = if @connection.nil? then "Connect a bank"
+           elsif gone then "Connect #{@connection.label} again"
+           elsif @connection.needs_sign_in? then "Sign in to #{@connection.label} again"
+           else "Change what #{@connection.label} shares" end %>
+<% content_for :title, title %>
+<%# Only this page's policy lets Plaid's script run, and a policy comes with a whole page load. %>
+<% content_for :head, tag.meta(name: "turbo-visit-control", content: "reload") %>
+<% content_for :head, tag.meta(name: "turbo-cache-control", content: "no-cache") %>
+
+<div class="page-header">
+  <div>
+    <h1><%= title %></h1>
+    <p>
+      <% if @connection.nil? %>
+        For any bank or card but Mercury. A company called Plaid makes the connection.
+      <% elsif gone %>
+        Choose <%= @connection.label %> and sign in as before. Its transactions here, and where they're filed, stay.
+      <% else %>
+        You'll sign in with your bank, in Plaid's window. Everything already here stays as it is.
+      <% end %>
+    </p>
+  </div>
+</div>
+
+<div class="form-card" data-controller="plaid-link" data-plaid-link-token-value="<%= @link_token %>"
+     data-plaid-link-received-redirect-uri-value="<%= @received_redirect_uri %>">
+  <ul class="link-notes">
+    <li>You sign in on Plaid's or your bank's own page. <%= app_name %> never sees your password.</li>
+    <li>It reads balances and transactions for the accounts you pick. It can't move money.</li>
+    <li>Plaid sees those accounts too. Everyone on <%= current_budget.name %> will see them here.</li>
+  </ul>
+  <div class="flash flash-alert" role="alert" hidden data-plaid-link-target="error"></div>
+  <%= form_with url: @connection ? plaid_connection_path(@connection) : plaid_connections_path, method: @connection ? :patch : :post,
+                data: { turbo: false, plaid_link_target: "form" } do |f| %>
+    <%= hidden_field_tag :budget_id, current_budget.id, id: nil %>
+    <%= hidden_field_tag :public_token, nil, id: nil, autocomplete: "off", data: { plaid_link_target: "publicToken" } %>
+    <div class="form-actions">
+      <%= f.button type: "button", class: "btn btn-primary", disabled: true, data: { plaid_link_target: "button", action: "plaid-link#open" } do %>
+        <%= icon_label(:landmark, @connection.nil? || gone ? "Choose your bank" : "Sign in with your bank") %>
+      <% end %>
+      <%= link_to "Never mind", bank_accounts_path, class: "btn btn-quiet", data: { turbo: false } %>
+    </div>
+    <p role="status" class="form-hint" data-plaid-link-target="status"></p>
+  <% end %>
+  <noscript><p class="form-hint">Connecting a bank needs JavaScript turned on.</p></noscript>
+</div>

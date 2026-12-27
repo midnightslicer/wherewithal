@@ -1,7 +1,7 @@
 # "File everything from <payee> under <category>": learned when someone
 # drags a transaction and leaves "Do this every time" ticked. New
 # transactions from the same payee are filed by it on arrival
-# (MercuryImport), marked "by rule" so anyone can see and change it.
+# (MercuryImport, PlaidImport), marked "by rule" so anyone can see and change it.
 class FilingRule < ApplicationRecord
   include RefreshesBudget
 

@@ -6,12 +6,12 @@ require "test_helper"
 # everything on it, which mustn't cost a single query more.
 class QueryCountTest < ActionDispatch::IntegrationTest
   LIMITS = {
-    "/" => 15, "/plan" => 9, "/activity" => 10, "/rules" => 8, "/banks" => 8,
+    "/" => 16, "/plan" => 9, "/activity" => 10, "/rules" => 8, "/banks" => 10,
     "/budget" => 11, "/agents" => 7, "/account" => 5, "/account/notifications" => 6
   }.freeze
   API_LIMITS = {
-    "/api/v1" => 11, "/api/v1/transactions" => 8, "/api/v1/months/current" => 10, "/api/v1/categories" => 2,
-    "/api/v1/income" => 5, "/api/v1/rules" => 5, "/api/v1/accounts" => 3
+    "/api/v1" => 12, "/api/v1/transactions" => 8, "/api/v1/months/current" => 10, "/api/v1/categories" => 2,
+    "/api/v1/income" => 5, "/api/v1/rules" => 5, "/api/v1/accounts" => 4
   }.freeze
 
   setup do
@@ -84,6 +84,8 @@ class QueryCountTest < ActionDispatch::IntegrationTest
       connection = @budget.mercury_connections.create!(name: "Bank #{n}", api_token: "token-#{n}", added_by: person,
                                                        organization_kind: "personal", organization_name: "Bank #{n}")
       @budget.bank_accounts.create!(mercury_connection: connection, mercury_id: "more-#{n}", name: "Checking #{n}", kind: "checking")
+      plaid = @budget.plaid_connections.create!(name: "Other bank #{n}", item_id: "item-#{n}", access_token: "access-#{n}", added_by: person)
+      @budget.bank_accounts.create!(plaid_connection: plaid, mercury_id: "other-#{n}", name: "Card #{n}", account_type: "credit")
       transaction("Waiting #{n}")
       sorted = transaction("Shop #{n}")
       sorted.file!(as: "category", category: category, by: person)

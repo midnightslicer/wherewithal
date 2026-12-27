@@ -1,5 +1,5 @@
 # Cash spent (or received), typed in by hand (CashEntry), and changing or
-# removing it later. Only cash: Mercury's transactions come from the bank.
+# removing it later. Only cash: other transactions come from the bank.
 class CashTransactionsController < ApplicationController
   include BudgetScoped
 

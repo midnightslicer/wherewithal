@@ -1,5 +1,6 @@
-# The Banks page: the budget's Mercury connections (one API token each)
-# and the accounts they bring in, with the refresh clock. Adding or fixing
+# The Banks page: the budget's Mercury connections (one API token each),
+# its other banks (PlaidConnectionsController) and the accounts they bring in,
+# with the refresh clock. Adding or fixing
 # a connection reads it straight away so a wrong token says so here.
 class MercuryConnectionsController < ApplicationController
   include BudgetScoped
@@ -71,6 +72,7 @@ class MercuryConnectionsController < ApplicationController
 
   def load_page
     @connections = current_budget.mercury_connections.includes(:bank_accounts, :added_by).order(:created_at).to_a
+    @plaid_connections = current_budget.plaid_connections.includes(:bank_accounts, :added_by).order(:created_at).to_a
     @refresh = current_budget.refresh
   end
 

@@ -51,10 +51,10 @@ class BudgetAlerts
 
   def tell_failure(import)
     connection = import.connection
-    return unless AlertSent.claim(@budget, "failing:#{connection.id}:#{connection.failed_at.to_i / 1.day.to_i}")
+    return unless AlertSent.claim(@budget, "failing:#{connection.alert_id}:#{connection.failed_at.to_i / 1.day.to_i}")
 
     @budget.notify_members(category: "bank_problems", title: "#{connection.label} couldn't be read",
-                           body: import.error, path: "/banks", tag: "bank-#{connection.id}")
+                           body: import.error, path: "/banks", tag: "bank-#{connection.alert_id}")
   end
 
   def format_money(cents)

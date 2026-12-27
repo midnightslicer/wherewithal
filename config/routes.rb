@@ -46,9 +46,12 @@ Rails.application.routes.draw do
   resources :month_incomes, only: [ :edit, :update, :destroy ], param: :month, path: "income-for",
                             constraints: { month: /\d{4}-\d{2}/ }
 
-  # Mercury: connections (tokens), their accounts, and refreshing them.
+  # Mercury's connections (tokens), other banks' (Plaid), their accounts, and refreshing them.
   get "banks", to: "mercury_connections#index", as: :bank_accounts
   resources :mercury_connections, only: [ :create, :update, :destroy ], path: "banks/connections"
+  # Before banks/plaid/:id. Plaid's dashboard lists this address, so it stays put.
+  get "banks/plaid/return", to: "plaid_connections#resume", as: :plaid_return
+  resources :plaid_connections, only: [ :new, :create, :edit, :update, :destroy ], path: "banks/plaid"
   resources :bank_account_settings, only: :update, path: "banks/accounts", controller: "bank_accounts"
   post "banks/refresh", to: "refreshes#create", as: :bank_refresh
 

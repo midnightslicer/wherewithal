@@ -36,8 +36,8 @@
       <div class="form-field">
         <%= f.label :smtp_password, "SMTP password" %>
         <%= f.password_field :smtp_password, autocomplete: "new-password",
-                                             placeholder: (@password_saved ? "Saved; leave blank to keep it" : "") %>
-        <% if @password_saved %>
+                                             placeholder: (@saved["smtp_password"] ? "Saved; leave blank to keep it" : "") %>
+        <% if @saved["smtp_password"] %>
           <label class="inline-check"><%= f.check_box :clear_smtp_password, {}, "1", nil %> Remove the saved password</label>
         <% end %>
       </div>
@@ -49,6 +49,37 @@
         <%= f.check_box :smtp_tls, { checked: @smtp_tls }, "1", "0" %>
         <%= f.label :smtp_tls, "Use implicit TLS (usually port 465; port 587 uses STARTTLS automatically)" %>
       </div>
+    </fieldset>
+
+    <fieldset class="form-field" id="plaid">
+      <legend>Banks other than Mercury (optional)</legend>
+      <p><small>
+        Mercury needs nothing here. For any other bank, make a developer account at plaid.com, ask for its Transactions product, and
+        enter its keys. Plaid charges you each month for every bank people connect, and sees the accounts they choose.
+        PLAID_CLIENT_ID, PLAID_SECRET and PLAID_ENV environment variables fill in anything left blank.
+      </small></p>
+      <div class="form-field">
+        <%= f.label :plaid_client_id, "Plaid client ID" %>
+        <%= f.text_field :plaid_client_id, value: @settings["plaid_client_id"], autocomplete: "off", autocapitalize: "none", spellcheck: false %>
+      </div>
+      <div class="form-field">
+        <%= f.label :plaid_secret, "Plaid secret" %>
+        <%= f.password_field :plaid_secret, autocomplete: "new-password",
+                                            placeholder: (@saved["plaid_secret"] ? "Saved; leave blank to keep it" : "") %>
+        <% if @saved["plaid_secret"] %>
+          <label class="inline-check"><%= f.check_box :clear_plaid_secret, {}, "1", nil %> Remove the saved secret</label>
+        <% end %>
+      </div>
+      <div class="form-field">
+        <%= f.label :plaid_env, "Which Plaid" %>
+        <% real = [ "Plaid (real banks)", ENV["PLAID_ENV"].present? ? "production" : "" ] %>
+        <%= f.select :plaid_env, options_for_select([ real, [ "Plaid sandbox (test data)", "sandbox" ] ], @settings["plaid_env"]),
+                     include_blank: ("As PLAID_ENV says (#{ENV['PLAID_ENV']})" if ENV["PLAID_ENV"].present?) %>
+      </div>
+      <% if AppSettings.app_url %>
+        <p><small>In Plaid's dashboard, add <code><%= "#{AppSettings.app_url.chomp('/')}#{plaid_return_path}" %></code> to the allowed redirect URIs.
+          Some banks send people back there.</small></p>
+      <% end %>
     </fieldset>
     <div class="form-actions">
       <%= f.submit "Save settings", class: "btn btn-primary" %>

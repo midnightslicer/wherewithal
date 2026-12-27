@@ -14,6 +14,7 @@ class Budget < ApplicationRecord
   has_many :api_keys, dependent: :delete_all
   has_many :bank_accounts, dependent: :delete_all
   has_many :mercury_connections, dependent: :destroy
+  has_many :plaid_connections, dependent: :destroy
   has_many :income_sources, -> { order(:position, :id) }, dependent: :delete_all, inverse_of: :budget
   has_many :month_incomes, dependent: :delete_all
   # `categories` are the ones in use; removing one with transactions
@@ -107,6 +108,11 @@ class Budget < ApplicationRecord
 
   def unsorted_transactions
     bank_transactions.unsorted.counted.newest_first
+  end
+
+  # Every way into its banks, Mercury's and Plaid's (BankConnection).
+  def bank_connections
+    mercury_connections.to_a + plaid_connections.to_a
   end
 
   def refresh

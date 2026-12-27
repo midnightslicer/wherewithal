@@ -41,7 +41,7 @@ class BudgetsController < ApplicationController
     if @budget.save
       @budget.budget_memberships.create!(user: current_user)
       session[:current_budget_id] = @budget.id
-      redirect_to bank_accounts_path, notice: "Started #{@budget.name}. Connect a Mercury account to fill it in."
+      redirect_to bank_accounts_path, notice: "Started #{@budget.name}. Connect a bank to fill it in."
     else
       render :new, status: :unprocessable_content
     end

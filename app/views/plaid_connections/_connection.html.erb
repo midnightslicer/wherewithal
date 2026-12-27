@@ -1,0 +1,35 @@
+<%# One bank connected through Plaid, on the Banks page. %>
+<section class="panel connection" id="<%= dom_id(connection) %>">
+  <h2>
+    <%= icon(:landmark) %> <%= connection.label %>
+    <% if AppSettings.plaid_environment == "sandbox" %><span class="status-chip status-in_progress">Sandbox</span><% end %>
+  </h2>
+
+  <% if !AppSettings.plaid_configured? %>
+    <div class="flash flash-alert" role="alert">
+      <%= icon(:alert_circle) %> This server's Plaid keys are gone, so nothing new is being read. What's here stays.
+    </div>
+  <% else %>
+    <% if connection.failing? %>
+      <div class="flash flash-alert" role="alert"><%= icon(:alert_circle) %> <%= connection.last_error %></div>
+    <% end %>
+    <% if !connection.token? || connection.needs_sign_in? %>
+      <p><%= link_to connection.token? ? "Sign in again" : "Connect it again", edit_plaid_connection_path(connection), class: "btn btn-primary", data: { turbo: false } %></p>
+    <% end %>
+  <% end %>
+
+  <%= render "bank_accounts/list", connection: connection %>
+  <details class="help-details">
+    <summary>Rename, change accounts or disconnect</summary>
+    <%= form_with model: connection, url: plaid_connection_path(connection), method: :patch, class: "inline-form" do |f| %>
+      <%= f.label :name, "Name", class: "visually-hidden" %>
+      <%= f.text_field :name, required: true, maxlength: 60 %>
+      <%= f.submit "Rename", class: "btn" %>
+    <% end %>
+    <% if AppSettings.plaid_configured? && connection.token? %>
+      <p><%= link_to "Change which accounts it shares", edit_plaid_connection_path(connection), class: "btn", data: { turbo: false } %></p>
+    <% end %>
+    <%= button_to "Disconnect #{connection.label}", plaid_connection_path(connection), method: :delete, class: "btn btn-danger",
+                  form: { data: { turbo_confirm: "Disconnect #{connection.label}? Its accounts and transactions leave #{current_budget.name} (nothing changes at the bank)." } } %>
+  </details>
+</section>

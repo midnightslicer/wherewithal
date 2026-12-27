@@ -85,8 +85,12 @@ class BackupTest < ActionDispatch::IntegrationTest
     @admin.update!(otp_secret: "JBSWY3DPEHPK3PXP")
     Setting.set("smtp_password", "hunter2")
     @member.push_subscriptions.create!(endpoint: "https://fcm.googleapis.com/fcm/send/backup-test", **push_keys)
+    FakePlaid.configure!
+    plaid = budgets(:smiths).plaid_connections.create!(name: "Chase", item_id: "item-1", access_token: "access-sandbox-1")
+    account = budgets(:smiths).bank_accounts.create!(plaid_connection: plaid, mercury_id: "chk", name: "Checking")
     key = budgets(:smiths).api_keys.create!(user: @member, name: "Agent")
     Backup.write(zip_path)
+    Zip::File.open(zip_path) { |zip| assert_not_includes zip.read(Backup::DATABASE), "access-sandbox-1" }
 
     wipe!
     Backup.restore(zip_path)
@@ -94,6 +98,7 @@ class BackupTest < ActionDispatch::IntegrationTest
     assert_equal "hunter2", Setting.get("smtp_password")
     assert_equal 0, PushSubscription.count, "this server signs pushes with its own key"
     assert_equal "secret-token:smiths", mercury_connections(:smiths_personal).reload.api_token
+    assert_equal "access-sandbox-1", plaid.reload.access_token
     assert_equal key, ApiKey.authenticate(key.token), "agents' keys are digests: they survive a restore"
 
     wipe!
@@ -106,6 +111,11 @@ class BackupTest < ActionDispatch::IntegrationTest
     assert_nil Setting.get("smtp_password")
     assert_equal 2, result.tokens_cleared # two Mercury tokens
     assert_match "add them again", result.summary
+    assert_equal [ 1, true ], [ result.plaid_cleared, result.plaid_secret_cleared ]
+    assert_match "1 other bank needs connecting again", result.summary
+    assert_nil plaid.reload.access_token
+    assert_equal PlaidConnection::TOKEN_LOST, plaid.last_error
+    assert BankAccount.exists?(account.id), "what it read stays"
     assert_equal "The Smiths", Budget.find(budgets(:smiths).id).name
   end
 

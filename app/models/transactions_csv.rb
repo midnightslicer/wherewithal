@@ -13,10 +13,12 @@ require "csv"
 # the bank's total on every row and Slice amount the part. Rows sharing a
 # Transaction ID are one transaction's slices. Each is changed: where it's filed (any transaction),
 # its slices, and for cash also its date, payee, amount and note (bank
-# details are the bank's: Mercury's next refresh would put them back);
-#   - a Mercury ID that isn't here yet is added to its account, found by
+# details are the bank's: its next refresh would put them back);
+#   - a bank's ID that isn't here yet is added to its account, found by
 #     Account ID (moving to another server, where Mercury only fills in the
-#     last month or so); the account must be connected first;
+#     last month or so); the account must be connected first. Banks read
+#     through Plaid get new IDs each time they're connected, so their history
+#     moves with a backup (Backup), not a spreadsheet;
 #   - a "cash-" ID or no ID at all is added as cash.
 # Rows missing from the file are left alone: an import never removes
 # anything. Categories named in the file that the budget doesn't have are

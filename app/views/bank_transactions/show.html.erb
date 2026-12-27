@@ -22,7 +22,7 @@
     <% if @transaction.cash? && @transaction.entered_by_name %><dt>Added by</dt><dd><%= @transaction.entered_by_name %></dd><% end %>
     <% if @transaction.bank_description.present? %><dt>The bank says</dt><dd><%= @transaction.bank_description %></dd><% end %>
     <% if @transaction.note.present? %><dt>Note</dt><dd><%= @transaction.note %></dd><% end %>
-    <% if @transaction.mercury_category.present? %><dt>Mercury's category</dt><dd><%= @transaction.mercury_category %></dd><% end %>
+    <% if @transaction.bank_category %><dt>The bank's category</dt><dd><%= @transaction.bank_category %></dd><% end %>
     <% if @transaction.void? %><dt>Status</dt><dd><%= @transaction.status.humanize %>; it doesn't count.</dd><% end %>
     <dt>Filed</dt>
     <dd>

@@ -18,9 +18,15 @@
 <% if @connections.empty? %>
   <div class="empty-state">
     <span class="banner-icon"><%= icon(:landmark) %></span>
-    <h2>Connect a Mercury account to begin</h2>
-    <p>Transactions come in from Mercury every two hours. Connect one (personal or business) and they'll show up here to sort.</p>
-    <%= link_to icon_label(:plus, "Connect Mercury"), bank_accounts_path, class: "btn btn-primary" %>
+    <% if AppSettings.plaid_configured? %>
+      <h2>Connect a bank to begin</h2>
+      <p>Transactions come in by themselves through the day. Connect Mercury, or any other bank, and they'll show up here to sort.</p>
+      <%= link_to icon_label(:plus, "Connect a bank"), bank_accounts_path, class: "btn btn-primary" %>
+    <% else %>
+      <h2>Connect a Mercury account to begin</h2>
+      <p>Transactions come in from Mercury every two hours. Connect one (personal or business) and they'll show up here to sort.</p>
+      <%= link_to icon_label(:plus, "Connect Mercury"), bank_accounts_path, class: "btn btn-primary" %>
+    <% end %>
   </div>
 <% end %>
 
@@ -28,7 +34,7 @@
 <% if (failing = @connections.select(&:failing?)).any? %>
   <div class="flash flash-alert page-alert" role="alert">
     <%= icon(:alert_circle) %>
-    <span><%= safe_join(failing.map { _1.last_error.presence || "Mercury turned #{_1.label}'s token down." }, " ") %></span>
+    <span><%= safe_join(failing.map { _1.last_error.presence || "#{_1.label} couldn't be read." }, " ") %></span>
     <%= link_to "See Banks", bank_accounts_path %>
   </div>
 <% end %>

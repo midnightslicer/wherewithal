@@ -4,8 +4,8 @@ Guide for AI assistants and humans working in this repo.
 
 ## What this is
 
-**Wherewithal**: a budgeting app for Mercury bank accounts on Rails 8.1 +
-SQLite. Each person
+**Wherewithal**: a budgeting app for Mercury bank accounts, and other banks
+through Plaid, on Rails 8.1 + SQLite. Each person
 has their own account; accounts join **only via invitation** (no open
 signup). Like Whereabouts, it installs on a phone from the browser (PWA)
 and sends notifications (in-page toasts, Web Push, optional email).
@@ -42,19 +42,31 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   only hear of it if they reach it. Someone left on no budget
   sees who to ask (`budgets#none`). Everyone on a budget can do
   everything on it.
-- **Banks: Mercury only.** Each budget has any number of Mercury
+- **Banks: Mercury, and the rest through Plaid.** Each budget has any number of Mercury
   connections (`MercuryConnection`, one read-only API token each, encrypted)
   and through them any number of accounts (`BankAccount`; untick "In the
   budget" to leave one out). Personal and business Mercury use the same
   API; `/organization`'s `kind` says which.
+  Any other bank is a `PlaidConnection` (one login at one bank, its access
+  token encrypted), offered only once the server has Plaid keys (Admin >
+  Settings, or `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`). What the two
+  share is the `BankConnection` concern; `Budget#bank_connections` is both.
+  Their accounts and transactions are the same `BankAccount` and
+  `BankTransaction` rows, and `mercury_id` and `mercury_category` hold
+  whichever bank's id and category (as cash's do): renaming them would
+  rebuild `bank_transactions` for nothing.
 - **Cash.** Each budget can have one `BankAccount` with `account_type`
-  "cash" and no Mercury connection; people type its transactions in
+  "cash" and no connection; people type its transactions in
   (`CashEntry`, `CashTransactionsController`), filed at once. ATM
   withdrawals are filed as Transfer, so cash counts once, when spent.
 - **Refreshing.** `BankRefresh`: every budget is read every two hours
   (`BankRefreshJob`, checked every 5 minutes by `config/recurring.yml`),
   and each round allows **one** early refresh ("Refresh now"), which starts
   the two hours again. The next automatic refresh gives the early one back.
+  Plaid is polled on the same clock, with no webhooks: a server on a home
+  network can't receive them, it's one less public door, and Plaid itself
+  only checks most banks one to four times a day. Just after connecting,
+  `PlaidCatchUpJob` reads again until Plaid has the whole history.
 - **The plan.** `IncomeSource` is one check and how often it comes
   (weekly … yearly), turned into a monthly figure. Income that varies
   (contract work: frequency `varies`) plans on a month they can count on,
@@ -90,7 +102,7 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   source of category spending and must add up to the parent exactly.
   Splitting marks the payee `MixedPayee` ("sells everything") and removes
   its filing rule. Cash keeps one slice and cannot be split. Unfiling, or
-  Mercury changing a charge's amount, keeps a split's slices as a draft for
+  the bank changing a charge's amount, keeps a split's slices as a draft for
   the editor. Refunds can point at the original charge with `refund_of_id`,
   which `split!` keeps unless told otherwise.
   The splits API is how a person's agent files receipt detail; the app
@@ -105,7 +117,7 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   part, Bank total the whole charge (older downloads, with the total in
   Amount and the part in Slice amount, still import). Rows match on
   Transaction ID: filing changes for anything, everything for cash, bank
-  details never (they're Mercury's); unknown Mercury IDs are added to
+  details never (they're the bank's); unknown Mercury IDs are added to
   their account by Account ID (moving servers); no ID adds cash; missing
   rows are never removed; unknown categories are made at $0. Text cells
   that would run as spreadsheet formulas are written with a leading
@@ -174,6 +186,41 @@ autopay arrives as two `kind: "other"` transactions, out of checking
 ("Mercury Credit") and into the card ("Mercury Checking ••1234"), which
 `TransferMatch` files as a transfer; IO cashback arrives as small
 deposits from "Mercury IO Cashback".
+
+## Plaid facts we rely on
+
+Only documented endpoints (https://plaid.com/docs/api), listed at the top of
+`plaid/client.rb`; the host comes from `PLAID_ENV` (production or sandbox).
+
+- `/transactions/sync` gives what was added, modified and removed since a
+  cursor. The cursor is saved in the same database transaction as what it
+  brought. If Plaid's data changes between pages
+  (`TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION`), start again from the
+  cursor the read began with.
+- Amounts are positive for money *out*, and a card's balance is positive
+  when it's owed; both are turned round on the way in. JSON decimals are
+  parsed as `BigDecimal`, never floats.
+- A posted charge is a *new* transaction whose `pending_transaction_id` names
+  the pending one, which is removed. `PlaidImport` keeps one row for both, so
+  its filing, parts and notes stay. Removed ones are kept as `cancelled`.
+- A bank that wants signing in again (`ITEM_LOGIN_REQUIRED` and friends)
+  sets `needs_sign_in`; Link's update mode mends it with the same access
+  token. An Item Plaid has forgotten can't be mended: `relink!` connects a
+  new one in its place, and since every id is then new, accounts pair up by
+  type and last four, transactions by account, amount, date and payee.
+- Plaid charges for each Item every month until `/item/remove`, so every way
+  a connection goes (disconnecting, deleting a budget, one that couldn't be
+  saved) leaves it to `PlaidForgetJob`, which retries.
+- How far back an Item reads (`days_requested`) is fixed when it's connected.
+- `TransferMatch` pairs transfers between banks, and card payments, with
+  Plaid's categories and a wider window than Mercury's.
+- Link's script has to come from cdn.plaid.com, unversioned, so it can't
+  have an integrity hash. **Only `plaid_connections/new` may run it**: that
+  page has its own content security policy, isn't live (a morph would take
+  Link's window away), and is entered and left by whole page loads
+  (`data-turbo="false"`, `plaid_link_controller.js`), since a policy
+  belongs to the document. Some banks send people away and back to
+  `/banks/plaid/return`, which must be on the dashboard's list.
 
 ## The one rule
 
@@ -257,13 +304,16 @@ Behind Cloudflare (or not), rate limits need the visitor's address:
   tests. Sign-in links and resets only go to addresses with an account.
 - **Phone first**: 44px tap targets, tab bar under 720px, safe-area insets,
   inputs at least 1rem on phones.
-- No CSS framework, web fonts, icon fonts or third-party scripts. No bank
-  aggregator or other third-party data service without the owner's say-so.
+- No CSS framework, web fonts, icon fonts or third-party scripts. No
+  third-party data service without the owner's say-so. Plaid is the one
+  exception to both, asked for by the owner: its script on the page that
+  connects a bank and nowhere else, and never needed for Mercury.
 
 ## Where things live
 
 - `app/models/mercury/client.rb` (HTTP, `transport` for tests),
-  `mercury_import.rb` (one connection), `bank_refresh.rb` (the schedule),
+  `mercury_import.rb` (one connection); `plaid/client.rb` and
+  `plaid_import.rb`, the same for Plaid; `bank_refresh.rb` (the schedule),
   `budget_alerts.rb` (what people hear afterwards).
 - `month_plan.rb`, `category.rb`, `income_source.rb`, `money.rb` (parsing
   and formatting cents), `transaction_slice.rb`, `mixed_payee.rb`,
@@ -274,7 +324,8 @@ Behind Cloudflare (or not), rate limits need the visitor's address:
   `app/models/agent_skill.rb` renders, zips and versions the skill.
 - Pages: `home/show` (Month: tray, totals, envelopes, phone sheet),
   `plans/show`, `bank_transactions/*` (Activity), `filing_rules/index`,
-  `mercury_connections/index` (Banks), `budgets/show`, `agents/show`.
+  `mercury_connections/index` (Banks), `plaid_connections/new` (opens Plaid
+  Link), `budgets/show`, `agents/show`.
 - `app/assets/stylesheets/application.css`: only Wherewithal's own styles,
   loaded after `hearth.css` (the `hearth_ui` gem). A change every Hearth
   app should have goes in the gem. No build step; Propshaft fingerprints it at serve time.
@@ -334,9 +385,15 @@ docker compose up --build   # smoke test of the production image
 ```
 
 Tests never reach the network: `FakeMercury` (`Mercury::Client.transport`)
-in `test/support` answers instead, like `FakePushService` for pushes.
+and `FakePlaid` (`Plaid::Client.transport`) in `test/support` answer instead, like `FakePushService` for pushes.
 `test/integration/api_test.rb` covers the API; `agents_test.rb` the keys
 and the skill.
+
+To try Plaid for real, use its **sandbox** only: put the sandbox keys in
+`.env.plaid` (ignored by git), then `set -a; . ./.env.plaid; set +a; bin/dev`.
+`http://localhost:3300/banks/plaid/return` has to be on the dashboard's list
+of allowed redirect URIs. Sign in to a test bank with `user_good` /
+`pass_good`.
 
 Before calling a page done, check it in light and dark, on a phone at
 390px, with reduced motion, keyboard only, and on plain-http LAN
@@ -346,7 +403,12 @@ Before calling a page done, check it in light and dark, on a phone at
 
 - SQLite + one container: run a single app instance.
 - `SECRET_KEY_BASE` (or `storage/.secret_key_base`) must persist: it signs
-  sessions and derives the encryption keys.
+  sessions and derives the encryption keys. A backup restored under another
+  one keeps every account and transaction, but Mercury tokens need adding and
+  Plaid banks connecting again.
+- A spreadsheet moves Mercury and cash history to another server, but not
+  Plaid's: its ids change with each connection, so rows would come in twice.
+  Use a backup.
 - `db/migrate` was edited in place before the first release; a fresh
   `db:migrate` loads `db/schema.rb` if it exists, so after changing a
   migration delete `schema.rb` (or run `db:migrate:reset`) to regenerate it.

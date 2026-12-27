@@ -1,17 +1,20 @@
-# Money in or out of one of the budget's Mercury accounts. `amount_cents`
-# keeps Mercury's sign: negative is money going out.
+# Money in or out of one of the budget's bank accounts, or cash.
+# `amount_cents` keeps Mercury's sign: negative is money going out. The
+# columns are named for Mercury, the first bank: `mercury_id` is the bank's
+# own id for it (Plaid's, for a bank read through Plaid; "cash-…" for cash)
+# and `mercury_category` the bank's own category.
 #
 # A new one waits in the sorting tray (`filed_as` nil) until someone drags
 # it into a category, splits a charge, or marks it income or a transfer.
 # Every category filing has one or more slices; slices are the only source
 # of category spending. An unfiled transaction may keep a split's slices as
-# a draft after unfiling or when Mercury changes the charge's amount.
+# a draft after unfiling or when the bank changes the charge's amount.
 class BankTransaction < ApplicationRecord
   include RefreshesBudget
 
   FILED_AS = %w[category income transfer].freeze
   FILED_VIA = %w[person rule agent].freeze
-  # Mercury statuses that never moved money: they're kept but not counted.
+  # Statuses that never moved money: they're kept but not counted.
   VOID = %w[cancelled failed reversed blocked].freeze
 
   belongs_to :budget
@@ -179,6 +182,33 @@ class BankTransaction < ApplicationRecord
       self.refund_of = nil
       save!
     end
+  end
+
+  # What the bank says about it now (MercuryImport, PlaidImport), keeping how
+  # someone filed it.
+  def update_from_bank!(attributes)
+    amount = attributes.fetch(:amount_cents)
+    transaction do
+      # Someone may have filed it since it was read.
+      reload if amount != amount_cents
+      if amount != amount_cents && slices.load.any?
+        if filed_as == "category" && slices.size == 1 && !(amount * amount_cents).negative?
+          # A tip added when a charge posts: it's still the one category.
+          slices.first.amount_cents = amount
+        else
+          # A split can't be shared out again without someone: back to the
+          # tray, its parts kept as a draft.
+          unfile!
+        end
+      end
+      update!(attributes)
+    end
+  end
+
+  # The bank's own category in words: Mercury's "Groceries", or Plaid's
+  # "FOOD_AND_DRINK_GROCERIES" as "Food and drink groceries".
+  def bank_category
+    mercury_category&.match?(/\A[A-Z_]+\z/) ? mercury_category.humanize : mercury_category.presence
   end
 
   # Who filed it, for "Filed under Groceries by …": a person, an agent by

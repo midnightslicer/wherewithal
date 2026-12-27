@@ -181,7 +181,7 @@ module Api
           account_id: transaction.bank_account_id,
           account: transaction.bank_account.label,
           cash: transaction.cash?,
-          mercury_category: transaction.mercury_category.presence,
+          mercury_category: transaction.bank_category,
           filed_as: transaction.filed_as,
           category_id: transaction.single_category&.id,
           slices: transaction.slices.sort_by { [ _1.position, _1.id ] }.map { slice_json(_1) },
@@ -261,7 +261,7 @@ module Api
           current_balance_cents: account.current_balance_cents,
           available_balance_cents: account.available_balance_cents,
           included: account.included?,
-          connection: account.mercury_connection&.label
+          connection: account.connection&.label
         }.compact
       end
 

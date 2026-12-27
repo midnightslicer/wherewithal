@@ -32,10 +32,10 @@ class MercuryImport
     connection.update_columns(synced_at: Time.current, failed_at: nil, last_error: nil)
     self
   rescue Mercury::Client::Unauthorized
-    fail_with("Mercury didn't accept #{connection.label}'s token. It may have been deleted (Mercury removes tokens " \
+    fail_with("#{connection.label}'s token wasn't accepted. It may have been deleted (Mercury removes tokens " \
               "nobody has used for 45 days) or be for the sandbox. Paste a new read-only token to reconnect.")
   rescue Mercury::Client::RateLimited
-    fail_with("Mercury asked us to slow down, so #{connection.label} wasn't read this time. It'll try again at the next refresh.")
+    fail_with("#{connection.label} wasn't read this time, because Mercury asked us to slow down. It'll try again at the next refresh.")
   rescue Mercury::Client::Error => error
     fail_with("#{connection.label} couldn't be read: #{error.message}")
   end
@@ -94,23 +94,7 @@ class MercuryImport
         occurred_on: occurred_at.in_time_zone(zone).to_date, posted_at: time(row["postedAt"])
       }
       if (transaction = known[row["id"]])
-        BankTransaction.transaction do
-          # Someone may have filed it since `known` was read.
-          transaction.reload if attributes[:amount_cents] != transaction.amount_cents
-          if attributes[:amount_cents] != transaction.amount_cents && transaction.slices.load.any?
-            single = transaction.filed_as == "category" && transaction.slices.size == 1 &&
-                     !(attributes[:amount_cents] * transaction.amount_cents).negative?
-            if single
-              # A tip added when a charge posts: it's still the one category.
-              transaction.slices.first.amount_cents = attributes[:amount_cents]
-            else
-              # A split can't be shared out again without someone: back to the
-              # tray, its parts kept as a draft.
-              transaction.unfile!
-            end
-          end
-          transaction.update!(attributes)
-        end
+        transaction.update_from_bank!(attributes)
       else
         @new_transactions << @budget.bank_transactions.create!(attributes.merge(mercury_id: row["id"]))
       end
@@ -129,14 +113,7 @@ class MercuryImport
                                      name: "Other Mercury account", account_type: "deposit")
   end
 
-  # Mercury sends dollars as JSON numbers (multiples of 0.01).
-  def cents(value)
-    return nil if value.nil?
-
-    (BigDecimal(value.to_s) * 100).round.to_i
-  rescue ArgumentError
-    nil
-  end
+  def cents(value) = Money.from_dollars(value)
 
   def time(value)
     Time.iso8601(value.to_s) if value.present?

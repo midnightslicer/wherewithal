@@ -1,4 +1,4 @@
-# The budget's bank accounts (and Cash), with Mercury's balances from the
+# The budget's bank accounts (and Cash), with the banks' balances from the
 # last refresh. Only whether one counts toward the budget and its nickname
 # change, as on the Banks page; connecting banks stays on the pages.
 module Api
@@ -7,7 +7,7 @@ module Api
       before_action :require_change!, only: :update
 
       def index
-        accounts = current_budget.bank_accounts.includes(:mercury_connection).in_display_order
+        accounts = current_budget.bank_accounts.includes(:mercury_connection, :plaid_connection).in_display_order
         render json: { accounts: accounts.map { account_json(_1) } }
       end
 

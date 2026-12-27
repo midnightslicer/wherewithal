@@ -3,28 +3,32 @@
 # their transactions (MercuryImport). The token is encrypted at rest, never
 # shown again after it's saved, and only ever sent to Mercury.
 class MercuryConnection < ApplicationRecord
+  include BankConnection
+
   ENVIRONMENTS = %w[production sandbox].freeze
   TOKEN_LOST = "This token couldn't be read after a restore. Paste it again to reconnect.".freeze
 
-  belongs_to :budget
-  belongs_to :added_by, class_name: "User", optional: true
-  has_many :bank_accounts, dependent: :destroy
-
   encrypts :api_token
 
-  validates :name, presence: true, length: { maximum: 60 }
   validates :api_token, presence: true, length: { maximum: 500 }, on: :create
   validates :environment, inclusion: { in: ENVIRONMENTS }
 
   normalizes :api_token, with: ->(token) { token.strip }
 
+  # The ones a refresh can read.
+  scope :readable, -> { where.not(api_token: nil) }
+
   def client
     Mercury::Client.new(api_token, environment: environment)
   end
 
-  def failing?
-    failed_at.present?
-  end
+  def importer = MercuryImport.new(self)
+
+  # Tells its alerts from another connection's (BudgetAlerts).
+  def alert_id = id.to_s
+
+  # What a transfer to or from it is likely to name (TransferMatch).
+  def bank_name = "Mercury"
 
   def token?
     api_token.present?
@@ -34,13 +38,11 @@ class MercuryConnection < ApplicationRecord
     organization_kind == "personal"
   end
 
-  # What the Banks page calls it: "Personal", "Acme LLC".
+  # What people see it called, next to other banks: "Mercury Personal",
+  # "Mercury Acme LLC".
   def label
-    organization_name.presence || name
-  end
-
-  def record_failure!(message)
-    update_columns(failed_at: Time.current, last_error: message.to_s.truncate(250))
+    own = organization_name.presence || name
+    own.match?(/\bmercury\b/i) ? own : "Mercury #{own}"
   end
 
   def replace_token!(token)

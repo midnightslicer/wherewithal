@@ -5,6 +5,7 @@
 #   APP_URL=https://money.example.com   public address used in email links
 #   FORCE_SSL=true                        when a reverse proxy serves https
 #   SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD / SMTP_FROM
+#   PLAID_CLIENT_ID / PLAID_SECRET        banks other than Mercury
 services:
   web:
     build: .

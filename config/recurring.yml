@@ -2,7 +2,7 @@
 production:
   # Reads every budget whose two hours are up (BankRefresh::EVERY). Checking
   # often only means a refresh starts close to its time; it doesn't read
-  # Mercury any more often.
+  # the banks any more often.
   bank_refresh:
     class: BankRefreshJob
     schedule: every 5 minutes

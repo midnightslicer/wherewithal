@@ -4,11 +4,15 @@
 <div class="page-header">
   <div>
     <h1>Banks</h1>
-    <p>The Mercury accounts <%= current_budget.name %> reads from. Add as many as you like: personal and business both work the same way.</p>
+    <% if @plaid_connections.any? || AppSettings.plaid_configured? %>
+      <p>The banks <%= current_budget.name %> reads from. Add as many as you like: Mercury with a token, any other bank by signing in to it.</p>
+    <% else %>
+      <p>The Mercury accounts <%= current_budget.name %> reads from. Add as many as you like: personal and business both work the same way.</p>
+    <% end %>
   </div>
 </div>
 
-<% if @connections.any? %>
+<% if @connections.any? || @plaid_connections.any? %>
   <div class="refresh-bar">
     <%= button_to bank_refresh_path, class: "btn", disabled: @refresh.running? || !@refresh.early_available? do %>
       <%= icon(:refresh) %> <%= @refresh.running? ? "Refreshing…" : "Refresh now" %>
@@ -22,7 +26,7 @@
     <h2>
       <%= icon(connection.personal? ? :user : :briefcase) %> <%= connection.label %>
       <% kind = connection.personal? ? "Personal" : "Business" %>
-      <% if connection.organization_kind && connection.label != kind %><span class="status-chip status-undone"><%= kind %></span><% end %>
+      <% if connection.organization_kind && connection.label != "Mercury #{kind}" %><span class="status-chip status-undone"><%= kind %></span><% end %>
       <% if connection.environment == "sandbox" %><span class="status-chip status-in_progress">Sandbox</span><% end %>
     </h2>
 
@@ -37,45 +41,7 @@
       <% end %>
     <% end %>
 
-    <% accounts = connection.bank_accounts.sort_by { [ _1.account_type, _1.name ] } %>
-    <% if accounts.any? %>
-      <ul class="item-list">
-        <% accounts.each do |account| %>
-          <li class="item-card<%= ' is-done' unless account.included? %>" id="<%= dom_id(account) %>">
-            <div class="item-main">
-              <p class="item-name"><%= account.label %></p>
-              <div class="item-meta">
-                <span><%= account.credit? ? "Credit card" : (account.kind.presence || "Account").to_s.humanize %></span>
-                <% if account.current_balance_cents %><span><%= account.credit? ? "Owed" : "Balance" %> <%= money(account.current_balance_cents, abs: account.credit?) %></span><% end %>
-                <% unless account.included? %><span>Not counted in the budget</span><% end %>
-              </div>
-            </div>
-            <div class="item-actions">
-              <%= form_with model: account, url: bank_account_setting_path(account), method: :patch, scope: :bank_account,
-                            data: { controller: "autosubmit" } do |f| %>
-                <label class="inline-check"><%= f.check_box :included, data: { action: "autosubmit#submit" } %> In the budget</label>
-                <noscript><%= f.submit "Save", class: "btn btn-small" %></noscript>
-              <% end %>
-              <details class="file-menu">
-                <summary class="btn btn-quiet btn-small">Rename</summary>
-                <%= form_with model: account, url: bank_account_setting_path(account), method: :patch, scope: :bank_account, class: "file-menu-form" do |f| %>
-                  <%= f.label :nickname, "Call it" %>
-                  <%= f.text_field :nickname, maxlength: 60, placeholder: account.name %>
-                  <%= f.submit "Save", class: "btn btn-primary btn-small" %>
-                <% end %>
-              </details>
-            </div>
-          </li>
-        <% end %>
-      </ul>
-    <% else %>
-      <p class="empty-hint">No accounts read yet.</p>
-    <% end %>
-
-    <p class="meta-line">
-      <span><%= connection.synced_at ? "Read #{time_ago_in_words(connection.synced_at)} ago" : "Not read yet" %></span>
-      <% if connection.added_by %><span>Added by <%= connection.added_by.display_name %></span><% end %>
-    </p>
+    <%= render "bank_accounts/list", connection: connection %>
     <details class="help-details">
       <summary>Rename or disconnect</summary>
       <%= form_with model: connection, url: mercury_connection_path(connection), method: :patch, class: "inline-form" do |f| %>
@@ -89,38 +55,60 @@
   </section>
 <% end %>
 
-<h2 class="section-title" id="connect">Connect a Mercury account</h2>
-<%= render "shared/form_errors", object: @connection %>
-<div class="form-card">
-  <%= form_with model: @connection, url: mercury_connections_path do |f| %>
-    <div class="form-field">
-      <%= f.label :name, "Name" %>
-      <%= f.text_field :name, required: true, maxlength: 60, placeholder: "Personal" %>
-      <small>Just for you; Mercury's own name for it shows once it's read.</small>
-    </div>
-    <div class="form-field">
-      <%= f.label :api_token, "Mercury API token" %>
-      <%= f.password_field :api_token, value: nil, required: true, autocomplete: "off", spellcheck: false, placeholder: "secret-token:mercury_production_…" %>
-      <small>
-        In Mercury, go to Settings, then API tokens, and make a <strong>read-only</strong> token (that's all this app needs, and it
-        doesn't need an IP allowlist). It's stored encrypted and only ever sent to Mercury. Mercury deletes tokens that go unused
-        for 45 days; refreshing every two hours keeps it in use.
-      </small>
-    </div>
-    <details class="help-details">
-      <summary>Testing with Mercury's sandbox?</summary>
+<% @plaid_connections.each do |connection| %>
+  <%= render "plaid_connections/connection", connection: connection %>
+<% end %>
+
+<%# Set apart from the banks they have: under a line, in dashed cards. %>
+<section class="add-banks" id="connect" aria-labelledby="add-banks-title">
+  <h2 id="add-banks-title"><%= icon(:plus) %> Add a bank</h2>
+
+  <h3>Connect a Mercury account</h3>
+  <%= render "shared/form_errors", object: @connection %>
+  <div class="form-card">
+    <%= form_with model: @connection, url: mercury_connections_path do |f| %>
       <div class="form-field">
-        <%= f.label :environment, "Which Mercury" %>
-        <%= f.select :environment, [ [ "Mercury (real accounts)", "production" ], [ "Mercury sandbox (test data)", "sandbox" ] ] %>
+        <%= f.label :name, "Name" %>
+        <%= f.text_field :name, required: true, maxlength: 60, placeholder: "Personal" %>
+        <small>Just for you; Mercury's own name for it shows once it's read.</small>
       </div>
-    </details>
-    <div class="form-actions">
-      <%= f.submit "Connect and read it", class: "btn btn-primary" %>
+      <div class="form-field">
+        <%= f.label :api_token, "Mercury API token" %>
+        <%= f.password_field :api_token, value: nil, required: true, autocomplete: "off", spellcheck: false, placeholder: "secret-token:mercury_production_…" %>
+        <small>
+          In Mercury, go to Settings, then API tokens, and make a <strong>read-only</strong> token (that's all this app needs, and it
+          doesn't need an IP allowlist). It's stored encrypted and only ever sent to Mercury. Mercury deletes tokens that go unused
+          for 45 days; refreshing every two hours keeps it in use.
+        </small>
+      </div>
+      <details class="help-details">
+        <summary>Testing with Mercury's sandbox?</summary>
+        <div class="form-field">
+          <%= f.label :environment, "Which Mercury" %>
+          <%= f.select :environment, [ [ "Mercury (real accounts)", "production" ], [ "Mercury sandbox (test data)", "sandbox" ] ] %>
+        </div>
+      </details>
+      <div class="form-actions">
+        <%= f.submit "Connect and read it", class: "btn btn-primary" %>
+      </div>
+    <% end %>
+    <p class="form-hint">
+      <%= icon(:clock) %> <%= app_name %> asks Mercury for anything new every two hours. <strong>Refresh now works for Mercury</strong>:
+      it asks right away, once in between, and the two hours start again.
+    </p>
+  </div>
+
+  <% if AppSettings.plaid_configured? %>
+    <h3>Connect any other bank</h3>
+    <div class="form-card">
+      <p>Checking, savings and cards at most US banks. You sign in with your bank through a company called Plaid, and <%= app_name %> never sees your password.</p>
+      <div class="form-actions">
+        <%= link_to icon_label(:landmark, "Connect a bank"), new_plaid_connection_path, class: "btn btn-primary", data: { turbo: false } %>
+      </div>
+      <p class="form-hint">
+        <%= icon(:clock) %> Plaid checks each bank for new transactions one to four times a day, depending on the bank.
+        <strong>Refresh now can't hurry that</strong>: it only picks up what Plaid already has, as <%= app_name %> does every two hours.
+      </p>
     </div>
   <% end %>
-</div>
-
-<p class="page-intro">
-  <%= icon(:clock) %> Mercury doesn't publish its limits, so <%= app_name %> reads every two hours by itself, and you can
-  refresh once early in between (which starts the two hours again).
-</p>
+</section>

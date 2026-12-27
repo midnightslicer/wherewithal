@@ -14,7 +14,7 @@ class HomeController < ApplicationController
     @tray.each { |transaction| transaction.mixed_payee_matches = mixed }
     @tray_total = @tray.size < TRAY_SIZE ? @tray.size : current_budget.unsorted_transactions.count
     @refresh = current_budget.refresh
-    @connections = current_budget.mercury_connections.to_a
+    @connections = current_budget.bank_connections
   end
 
   private

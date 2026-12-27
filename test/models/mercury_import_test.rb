@@ -34,7 +34,7 @@ class MercuryImportTest < ActiveSupport::TestCase
     end
 
     @connection.reload
-    assert_equal [ "business", "Smith Farms" ], [ @connection.organization_kind, @connection.label ]
+    assert_equal [ "business", "Mercury Smith Farms" ], [ @connection.organization_kind, @connection.label ]
     checking = @connection.bank_accounts.find_by!(mercury_id: "acct-1")
     assert_equal [ "6789", 150_025 ], [ checking.last_four, checking.current_balance_cents ]
     assert_equal -21_050, @connection.bank_accounts.find_by!(mercury_id: "credit-1").current_balance_cents
@@ -117,10 +117,16 @@ class MercuryImportTest < ActiveSupport::TestCase
     assert_equal "Mercury Checking ••6789", @connection.bank_accounts.find_by!(mercury_id: "acct-1").label # not ••6789 twice
   end
 
+  test "a connection says it's Mercury, once" do
+    assert_equal "Mercury Business", @connection.label
+    @connection.name = "My Mercury"
+    assert_equal "My Mercury", @connection.label
+  end
+
   test "a refused token says so in plain words and marks the connection" do
     import = FakeMercury.new("/organization" => 401).install { MercuryImport.new(@connection).run }
     assert_not import.ok?
-    assert_match "didn't accept", import.error
+    assert_match "Mercury Business's token wasn't accepted", import.error
     assert @connection.reload.failing?
   end
 

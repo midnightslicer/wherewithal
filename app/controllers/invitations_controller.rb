@@ -32,7 +32,7 @@ class InvitationsController < HearthAuth::InvitationsController
   end
 
   def join_notice(_user)
-    @invitation.own_budget? ? "Welcome! Connect your Mercury account to get started." : "Welcome to #{@budget.name}!"
+    @invitation.own_budget? ? "Welcome! Connect your bank to get started." : "Welcome to #{@budget.name}!"
   end
 
   def accept_notice(_user)

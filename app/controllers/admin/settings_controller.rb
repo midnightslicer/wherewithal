@@ -1,10 +1,13 @@
 module Admin
   class SettingsController < BaseController
-    KEYS = %w[app_name app_url smtp_host smtp_port smtp_user smtp_from].freeze
+    KEYS = %w[app_name app_url smtp_host smtp_port smtp_user smtp_from plaid_client_id plaid_env].freeze
+    # Never sent back to the browser: a blank field keeps what's saved, and
+    # its checkbox clears it.
+    SECRETS = %w[smtp_password plaid_secret].freeze
 
     def show
       @settings = KEYS.index_with { |key| Setting.get(key) }
-      @password_saved = Setting.get("smtp_password").present?
+      @saved = SECRETS.index_with { |key| Setting.get(key).present? }
       @smtp_tls = Setting.get("smtp_tls") == "true"
       @push_key = PushKeys.public_key
       @push_devices = PushSubscription.count
@@ -15,12 +18,12 @@ module Admin
       values = params.fetch(:settings, {})
       KEYS.each { |key| Setting.set(key, values[key].to_s.strip.presence) }
       Setting.set("smtp_tls", values[:smtp_tls] == "1" ? "true" : nil)
-      # The saved password is never sent back to the browser; a blank field
-      # keeps it, and the checkbox clears it.
-      if values[:clear_smtp_password] == "1"
-        Setting.set("smtp_password", nil)
-      elsif values[:smtp_password].present?
-        Setting.set("smtp_password", values[:smtp_password])
+      SECRETS.each do |key|
+        if values["clear_#{key}"] == "1"
+          Setting.set(key, nil)
+        elsif values[key].present?
+          Setting.set(key, values[key])
+        end
       end
       redirect_to admin_settings_path, notice: "Settings saved."
     end

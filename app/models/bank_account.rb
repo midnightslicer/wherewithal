@@ -1,13 +1,16 @@
-# A Mercury account (checking, savings, or an IO credit card) on a budget.
-# Brought in and kept up to date by MercuryImport; the only thing anyone
-# changes here is whether it counts (`included`) and its nickname.
+# A bank account (checking, savings, or a credit card) on a budget: from
+# Mercury, or from another bank through Plaid. Brought in and kept up to date
+# by MercuryImport or PlaidImport; the only thing anyone changes here is
+# whether it counts (`included`) and its nickname. `mercury_id` is the bank's
+# id for it, whichever of the two it came from.
 #
-# Or the budget's Cash (`account_type` "cash", no Mercury connection): its
+# Or the budget's Cash (`account_type` "cash", no connection): its
 # transactions are typed in by people (CashEntry). One per budget, made
 # the first time someone adds cash.
 class BankAccount < ApplicationRecord
   belongs_to :budget
   belongs_to :mercury_connection, optional: true
+  belongs_to :plaid_connection, optional: true
   has_many :bank_transactions, dependent: :destroy
 
   scope :counted, -> { where(included: true) }
@@ -15,7 +18,10 @@ class BankAccount < ApplicationRecord
 
   validates :name, presence: true
   validates :account_type, inclusion: { in: %w[deposit credit cash] }
-  validates :mercury_connection, presence: true, unless: :cash?
+  validates :connection, presence: true, unless: :cash?
+
+  # Whichever brought it in (BankConnection); nil for cash.
+  def connection = mercury_connection || plaid_connection
 
   def credit?
     account_type == "credit"

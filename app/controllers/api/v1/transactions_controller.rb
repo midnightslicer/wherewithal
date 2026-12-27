@@ -1,5 +1,5 @@
 # The budget's transactions, as the Activity page lists them, newest first.
-# Bank ones come from Mercury and only their filing changes
+# Bank ones come from the bank and only their filing changes
 # (FilingsController); cash is typed in here and can be changed or removed
 # (CashEntry, as on the Cash pages).
 module Api
@@ -91,7 +91,7 @@ module Api
         @transaction = find!(current_budget.bank_transactions.includes(:slices, :bank_account), params[:id], "transaction")
         return if @transaction.cash?
 
-        raise Refused, "Only cash can be changed or removed: bank transactions come from Mercury. " \
+        raise Refused, "Only cash can be changed or removed: bank transactions come from the bank. " \
                        "To file one, PUT /api/v1/transactions/#{@transaction.id}/filing. " \
                        "To split one, PUT /api/v1/transactions/#{@transaction.id}/splits."
       end

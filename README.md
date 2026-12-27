@@ -1,13 +1,15 @@
 # Wherewithal
 
 A small, private budgeting app for Mercury bank accounts (personal or
-business), run on your own server. Everyone gets an account
+business), and other banks through Plaid, run on your own server. Everyone gets an account
 (invite-only, no open signup); several people can share a budget, and
 anyone can start their own. It installs on a phone from the browser and
 sends notifications.
 
 - Connect any number of Mercury accounts with read-only API tokens. They
   refresh every two hours, with one early refresh per round.
+- Other banks and cards too, if you give the server its own
+  [Plaid](https://plaid.com) keys. Without them it's Mercury only.
 - Plan the month from your income (one check and how often it comes):
   must-pays first, then percentages, then everything else.
 - Contract or commission income? Choose "It varies" and plan on a month
@@ -56,6 +58,12 @@ Or with Kamal: copy `.env.kamal.example` to `.env.kamal`, fill it in,
 `source .env.kamal`, then `bin/kamal setup` once and `bin/kamal deploy`
 after. No secrets are needed: `SECRET_KEY_BASE` is generated on first boot
 and kept on the storage volume with the database.
+
+For banks other than Mercury, get Plaid keys with the Transactions product
+and enter them in Admin > Settings (or set `PLAID_CLIENT_ID`, `PLAID_SECRET`
+and `PLAID_ENV`). Add the redirect URI shown there to Plaid's dashboard; it
+has to be https. Plaid charges by the month for each connected bank and sees
+the accounts people choose to share.
 
 Behind a proxy or CDN on a public address, set `TRUSTED_PROXIES` to its IP
 ranges, comma separated, so rate limits count each visitor and not the

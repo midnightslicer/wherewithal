@@ -1,12 +1,12 @@
 ---
 name: wherewithal
-description: Read and manage the user's household budget in Wherewithal, a budgeting app that reads their Mercury bank accounts (at <%= api_url.delete_suffix("/api/v1") %>). Use it whenever the user asks about their budget, this month's spending, what's left in a category, bills, income, cash they spent, sorting (filing) new bank transactions into categories, splitting a receipt across categories, linking a refund to its purchase, or filing rules for mixed payees, and when they want to change the plan, such as adding a category, changing an amount, or setting a month's income.
+description: Read and manage the user's household budget in Wherewithal, a budgeting app that reads their bank accounts (at <%= api_url.delete_suffix("/api/v1") %>). Use it whenever the user asks about their budget, this month's spending, what's left in a category, bills, income, cash they spent, sorting (filing) new bank transactions into categories, splitting a receipt across categories, linking a refund to its purchase, or filing rules for mixed payees, and when they want to change the plan, such as adding a category, changing an amount, or setting a month's income.
 ---
 
 # Wherewithal
 
-Wherewithal is a family budgeting app. It reads the family's Mercury bank
-accounts every two hours. Each month has a **plan**: income first, then
+Wherewithal is a family budgeting app. It reads the family's bank accounts
+(Mercury, and any other bank they've connected) every two hours. Each month has a **plan**: income first, then
 **categories** that share it out. New transactions wait in a **tray**
 until someone files them under a category, as income, or as a transfer.
 You reach one budget through its HTTP API, using a key the user made on
@@ -110,7 +110,7 @@ curl -s -X PUT -H "Authorization: Bearer $WHEREWITHAL_API_KEY" -H "Content-Type:
   payee's other waiting transactions now, and every later one when it
   arrives. `remember` is ignored for a mixed payee.
 - **Cash** is typed in by hand. It's the only kind of transaction you can
-  add, change or remove. Bank transactions come from Mercury, so for those
+  add, change or remove. Bank transactions come from the bank, so for those
   you can only change where they're filed.
 
 ## Ground rules
@@ -162,11 +162,12 @@ because unsorted spending doesn't count yet.
 3. Decide on each transaction:
    - Paychecks are `income`. A merchant refund normally keeps the purchase's
      categories and links to it with `refund_of_id` (see the refund job below).
-   - Moves between their own accounts are `transfer`. That includes card
+   - Moves between their own accounts are `transfer`: both halves, out of
+     one account and into the other. That includes credit card payments, card
      autopay, "Mercury Credit" or "Mercury Checking ••1234" lines, and
      ATM withdrawals.
-   - Spending goes under the category that fits. `mercury_category` is
-     a hint.
+   - Spending goes under the category that fits. `mercury_category` (the
+     bank's own category, whichever bank it is) is a hint.
    - For a shop with several kinds of purchases, use `PUT
      /api/v1/transactions/:id/splits` only when the receipt or bank text
      gives a reliable category breakdown. Check `mixed_payees` from
@@ -201,7 +202,7 @@ because unsorted spending doesn't count yet.
    one-category refund can be filed normally, but this split-only route
    cannot add its purchase link.
 3. Report the returned message. The response's `refund_of_id` confirms the
-   link. Do not create a second refund transaction: Mercury already supplied
+   link. Do not create a second refund transaction: the bank already supplied
    the deposit.
 
 **"Add / change a category"** Use `POST /api/v1/categories` or
