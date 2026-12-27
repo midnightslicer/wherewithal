@@ -129,14 +129,13 @@ module TransactionsCsv
     # Saves every change at once (or none, if one fails).
     def apply!
       ActiveRecord::Base.transaction do
-        added = @new_categories.to_h { |name| [ name.downcase, @budget.all_categories.create!(name: name, plan_type: "amount", amount_cents: 0) ] }
+        added = @new_categories.to_h { |name| [ name.downcase, @budget.categories.create!(name: name) ] }
         cash_account = (BankAccount.cash_for(@budget) if changes.any? { _1.kind == :add_cash })
         changes.each do |change|
           transaction = change.transaction || @budget.bank_transactions.new(
             change.kind == :add_cash ? { bank_account: cash_account, kind: "cash", status: "sent", entered_by: @by } : {}
           )
-          # Read before unfile! lets go of a single slice.
-          categories = added.merge(removed_categories(change.transaction), @categories)
+          categories = added.merge(@categories)
           # A cash amount change has to pass through the tray: its one
           # category slice still holds the old amount until it is filed again.
           transaction.unfile! if transaction.cash? && change.attributes.key?(:amount_cents) && transaction.sorted?
@@ -423,9 +422,7 @@ module TransactionsCsv
         return :unreadable
       end
 
-      # A removed category only answers for a transaction already under it;
-      # anything else moving to that name gets a current one.
-      unless @categories.key?(name.downcase) || removed_categories(existing).key?(name.downcase) || @new_categories.any? { _1.casecmp?(name) }
+      unless @categories.key?(name.downcase) || @new_categories.any? { _1.casecmp?(name) }
         @new_categories << name
       end
       [ as, name ]
@@ -557,14 +554,6 @@ module TransactionsCsv
     def filing_text(filing)
       as, name = filing
       as.nil? ? "To sort" : (name || as.capitalize)
-    end
-
-    # { "gifts" => Category } for the removed categories this transaction is
-    # already under, so an old slice comes back as it was.
-    def removed_categories(transaction)
-      return {} unless transaction
-
-      transaction.slices.filter_map(&:category).select(&:archived_at).index_by { _1.name.downcase }
     end
 
     def read_date(text)

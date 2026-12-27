@@ -257,16 +257,15 @@ class SpreadsheetTest < ActionDispatch::IntegrationTest
     assert_equal before, transaction.reload.slices.map { [ _1.id, _1.note, _1.items ] }
   end
 
-  test "an archived category keeps its slices through a spreadsheet round trip" do
+  test "a category off the plan keeps its slices through a spreadsheet round trip" do
     transaction = split_kroger
     groceries = categories(:groceries)
-    groceries.retire!
+    groceries.take_off!
     before = transaction.slices.map { [ _1.id, _1.category_id, _1.note, _1.items ] }
     upload(download.to_csv)
 
     assert_select "p", text: /nothing in it to change/
     assert_equal before, transaction.reload.slices.map { [ _1.id, _1.category_id, _1.note, _1.items ] }
-    assert_not @budget.categories.exists?(name: "Groceries")
     assert_equal groceries, transaction.slices.first.category
   end
 
@@ -424,18 +423,6 @@ class SpreadsheetTest < ActionDispatch::IntegrationTest
     assert_equal [ "transfer", 0 ], [ transaction.reload.filed_as, transaction.slices.count ]
   end
 
-  test "a current category wins over a removed one with the same name" do
-    old = @budget.all_categories.create!(name: "Groceries", plan_type: "amount", amount_cents: 0, archived_at: 1.day.ago)
-    rows = download
-    kroger = rows.find { _1["Transaction ID"] == "txn-kroger" }
-    kroger["Filed as"] = "Category"
-    kroger["Category"] = "Groceries"
-    upload(CSV.generate { |out| out << rows.headers; out << kroger.fields })
-    post import_spreadsheet_path
-    assert_equal categories(:groceries), bank_transactions(:kroger).reload.single_category
-    assert_not_equal old, categories(:groceries)
-  end
-
   test "cash rows keep working and cannot be split" do
     post cash_transactions_path, params: { cash_entry: { direction: "out", amount: "8", payee: "Lunch", occurred_on: @yesterday.to_s,
                                                          to: "category-#{categories(:groceries).id}" } }
@@ -532,22 +519,19 @@ class SpreadsheetTest < ActionDispatch::IntegrationTest
     assert_select "p", text: /nothing in it to change/
   end
 
-  test "a row moving to a removed category's name makes a current one; one already there stays" do
-    old = @budget.categories.create!(name: "Gifts", amount: "20")
-    rent = bank_transactions(:rent_paid)
-    rent.file!(as: "category", category: old)
-    old.retire!
+  test "a row moving to the name of a category off the plan uses that one, without planning it again" do
+    old = @budget.categories.create!(name: "Gifts", amount: "20", plan_month: Date.current.prev_month)
+    old.plan_month = Date.current
+    old.take_off!
     rows = download
-    kroger, rent_row = %w[txn-kroger txn-rent].map { |id| rows.find { _1["Transaction ID"] == id } }
+    kroger = rows.find { _1["Transaction ID"] == "txn-kroger" }
     kroger["Filed as"] = "Category"
     kroger["Category"] = "Gifts"
-    rent_row["Slice note"] = "December"
-    upload(csv([ kroger.fields, rent_row.fields ]))
+    upload(csv([ kroger.fields ]))
     post import_spreadsheet_path
 
-    current = @budget.categories.find_by!(name: "Gifts")
-    assert_not_equal old, current
-    assert_equal current, bank_transactions(:kroger).reload.single_category
-    assert_equal [ old, "December" ], rent.reload.slices.sole.then { [ _1.category, _1.note ] }
+    assert_equal old, @budget.categories.find_by!(name: "Gifts")
+    assert_equal old, bank_transactions(:kroger).reload.single_category
+    assert_not_includes @budget.categories_in, old
   end
 end

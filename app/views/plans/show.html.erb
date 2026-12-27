@@ -1,27 +1,45 @@
-<% content_for :title, "Plan" %>
+<% month = @plan.month %>
+<% name = month_name(month) %>
+<% key = month_key(month) %>
+<% content_for :title, @plan.current? ? "Plan" : "Plan for #{name}" %>
 <%= render "shared/live" %>
 
 <div class="page-header">
   <div>
     <h1>Plan</h1>
-    <p>Fill it in from the top: what comes in, then the bills that have to be paid, then everything else around what's left.</p>
+    <p class="month-nav">
+      <%= link_to icon_label(:chevron_left, @plan.previous.strftime("%B")), plan_path(month: month_key(@plan.previous)), class: "btn btn-quiet btn-small" %>
+      <strong><%= @plan.label %></strong>
+      <%= link_to icon_label(:chevron_right, @plan.following.strftime("%B")), plan_path(month: month_key(@plan.following)), class: "btn btn-quiet btn-small" %>
+      <% unless @plan.current? %><%= link_to "This month", plan_path, class: "btn btn-quiet btn-small" %><% end %>
+    </p>
   </div>
 </div>
+
+<% if @plan.own? %>
+  <div class="plan-own">
+    <p><%= icon(:pencil) %> <span><strong><%= name %> is different from the plan:</strong> <%= plan_own_names(@plan).to_sentence %>.</span></p>
+    <%= button_to "Put it back to the plan", plan_changes_path(month: month_param(month)), method: :delete, class: "btn btn-small",
+                  form: { data: { turbo_confirm: "Put #{name} back to the plan? What you changed just for #{name} goes." } } %>
+  </div>
+<% elsif @plan.future? %>
+  <p class="form-hint plan-ahead"><%= name %> follows the plan. What you change here is just for <%= name %>, unless you say otherwise.</p>
+<% end %>
 
 <div class="plan-steps">
   <%# 1. Income %>
   <section class="panel" aria-labelledby="income-title">
     <h2 id="income-title"><%= icon(:download) %> 1. What comes in</h2>
-    <% if @income_sources.any? %>
+    <% if @plan.income_sources.any? %>
       <ul class="item-list">
-        <% @income_sources.each do |source| %>
+        <% @plan.income_sources.select(&:on_plan?).each do |source| %>
           <li class="item-card" id="<%= dom_id(source) %>">
             <div class="item-main">
-              <p class="item-name"><%= link_to source.name, edit_income_source_path(source), class: "card-link", "aria-label": "Change #{source.name}" %></p>
+              <p class="item-name"><%= link_to source.name, edit_income_source_path(source, month: key), class: "card-link", "aria-label": "Change #{source.name}" %><%= own_plan_chip(source) %></p>
               <div class="item-meta"><span><%= income_source_text(source) %></span></div>
             </div>
             <% if source.varies? || @plan.income_from(source) != source.monthly_cents %>
-              <strong class="amount"><%= money(@plan.income_from(source)) %> <small>this month</small></strong>
+              <strong class="amount"><%= money(@plan.income_from(source)) %> <small><%= @plan.current? ? "this month" : "in #{month.strftime('%B')}" %></small></strong>
             <% else %>
               <strong class="amount">≈ <%= money(source.monthly_cents) %>/mo</strong>
             <% end %>
@@ -36,7 +54,7 @@
       <p class="form-hint">Income that varies: a lean month fills the plan from the top (must-pays, then percentages, then everything else, in this order) and trims what doesn't fit, for that month only.</p>
     <% end %>
     <div class="form-actions">
-      <%= link_to icon_label(:plus, "Add income"), new_income_source_path, class: "btn" %>
+      <%= link_to icon_label(:plus, "Add income"), new_income_source_path(month: key), class: "btn" %>
       <span class="plan-total">
         <% if @plan.set_by_hand %>
           <%= @plan.month.strftime("%B") %>: <strong><%= money(@plan.income_planned_cents) %></strong>
@@ -59,7 +77,7 @@
     <p class="form-hint">The bills that aren't up for debate: rent, power, gas, internet, insurance.</p>
     <%= render "plans/category_list", lines: @plan.must_pay, group: "must", month: @plan.month %>
     <div class="form-actions">
-      <%= link_to icon_label(:plus, "Add a must-pay"), new_category_path(essential: 1), class: "btn" %>
+      <%= link_to icon_label(:plus, "Add a must-pay"), new_category_path(essential: 1, month: key), class: "btn" %>
       <span class="plan-total">After these: <strong class="<%= 'is-negative' if @plan.after_must_pay_cents.negative? %>"><%= money(@plan.after_must_pay_cents) %></strong> to plan</span>
     </div>
   </section>
@@ -70,7 +88,7 @@
     <p class="form-hint">Saving, giving, fun money: a share of whatever comes in.</p>
     <%= render "plans/category_list", lines: @plan.percentages, group: "percent", month: @plan.month %>
     <div class="form-actions">
-      <%= link_to icon_label(:plus, "Add a percentage"), new_category_path(percent: 1), class: "btn" %>
+      <%= link_to icon_label(:plus, "Add a percentage"), new_category_path(percent: 1, month: key), class: "btn" %>
     </div>
   </section>
 
@@ -80,7 +98,7 @@
     <p class="form-hint">Groceries, subscriptions, eating out: a set amount each month.</p>
     <%= render "plans/category_list", lines: @plan.everything_else, group: "else", month: @plan.month %>
     <div class="form-actions">
-      <%= link_to icon_label(:plus, "Add a category"), new_category_path, class: "btn" %>
+      <%= link_to icon_label(:plus, "Add a category"), new_category_path(month: key), class: "btn" %>
     </div>
   </section>
 </div>
@@ -89,7 +107,7 @@
   <div class="total"><span class="total-label">Coming in</span><strong><%= money(@plan.income_planned_cents) %></strong></div>
   <div class="total">
     <span class="total-label">Planned</span><strong><%= money(@plan.planned_cents) %></strong>
-    <% if @plan.trimmed_cents.positive? %><small><%= money(@plan.trimmed_cents) %> trimmed this month</small><% end %>
+    <% if @plan.trimmed_cents.positive? %><small><%= money(@plan.trimmed_cents) %> trimmed</small><% end %>
   </div>
   <div class="total">
     <span class="total-label">Left to plan</span>
@@ -98,6 +116,8 @@
   </div>
 </div>
 
+<%= render "plans/changes", plan: @plan %>
+
 <p class="visually-hidden" id="plan-order-status" role="status"></p>
 
-<%= render "shared/add_category" %>
+<%= render "shared/add_category", month: key %>

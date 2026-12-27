@@ -12,8 +12,11 @@
 #
 # Each one is a box on the Month page to drop what comes in on. An amount of
 # $0 (or blank) counts on nothing: what's dropped on it adds to its month.
+#
+# The amount and how often are kept by month (Planned): a raise in March
+# leaves February as it was.
 class IncomeSource < ApplicationRecord
-  include RefreshesBudget
+  include Planned
 
   FREQUENCIES = {
     "weekly" => [ "Every week", 52 ],
@@ -26,8 +29,12 @@ class IncomeSource < ApplicationRecord
   }.freeze
   PLANS_ON = %w[amount last_month].freeze
 
+  plans :amount_cents, :integer, default: 0
+  plans :frequency, :string, default: "monthly"
+  plans :plans_on, :string, default: "amount"
+
   belongs_to :budget
-  has_many :bank_transactions # let_go keeps them
+  has_many :bank_transactions
   has_many :filing_rules, dependent: :delete_all
 
   validates :name, presence: true, length: { maximum: 60 }
@@ -38,7 +45,6 @@ class IncomeSource < ApplicationRecord
 
   normalizes :name, with: ->(name) { name.squish }
 
-  before_destroy :let_go
   before_create { self.position = (budget.income_sources.maximum(:position) || 0) + 1 if position.zero? }
 
   # Blank is $0: nothing to count on.
@@ -67,15 +73,17 @@ class IncomeSource < ApplicationRecord
   # no source in particular is this one's too, less what the others usually
   # bring. With no month to go on yet (no bank history), the amount stands
   # in. `received` (IncomeReceived) is for a plan that has read it already
-  # for all its sources and months; it needs the month before too.
-  def planned_cents_in(month, received: nil)
+  # for all its sources and months; it needs the month before too. `sources`:
+  # the month's, when they've been read.
+  def planned_cents_in(month, received: nil, sources: nil)
+    return 0 unless on_plan?
     return monthly_cents unless follows_last_month?
 
     before = month.to_date.beginning_of_month.prev_month
     received ||= IncomeReceived.new(budget, [ before ])
     return monthly_cents unless received.history?(before)
 
-    others = budget.income_sources.reject { |source| source.id == id || received.from(source, before).positive? }.sum(&:monthly_cents)
+    others = (sources || budget.income_sources_in(month)).reject { |source| source.id == id || received.from(source, before).positive? }.sum(&:monthly_cents)
     [ received.from(self, before) + [ received.unnamed(before) - others, 0 ].max, 0 ].max
   end
 
@@ -83,8 +91,8 @@ class IncomeSource < ApplicationRecord
   # come in from it once that's more. Not for one that follows last month
   # (this month's extra is next month's plan), nor a check that's spread
   # over the year (the third one in a month is in the usual figure already).
-  def brings_cents_in(month, received:)
-    counted_on = planned_cents_in(month, received: received)
+  def brings_cents_in(month, received:, sources: nil)
+    counted_on = planned_cents_in(month, received: received, sources: sources)
     return counted_on if follows_last_month? || (spread_over_the_year? && counted_on.positive?)
 
     [ counted_on, received.from(self, month) ].max
@@ -94,13 +102,11 @@ class IncomeSource < ApplicationRecord
     FREQUENCIES.fetch(frequency).first
   end
 
+  # Something came in from it.
+  def used? = bank_transactions.exists?
+
   private
 
   # Not the same number of checks every month.
   def spread_over_the_year? = (FREQUENCIES.fetch(frequency).last % 12).nonzero?
-
-  # What came in from it still came in: it becomes other income.
-  def let_go
-    bank_transactions.update_all(income_source_id: nil, other_income: true)
-  end
 end

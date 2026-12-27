@@ -4,9 +4,9 @@
     envelopes: not an everyday button there, so it looks like "+ Cash").
     back: a month ("2026-11") to go back to that Month page afterwards. %>
 <% if local_assigns[:inline] %>
-  <%= link_to icon_label(:plus, "Add a category"), new_category_path(back: local_assigns[:back]),
+  <%= link_to icon_label(:plus, "Add a category"), new_category_path(back: local_assigns[:back], month: local_assigns[:month]),
               class: "btn btn-quiet btn-small add-category-inline" %>
 <% else %>
-  <%= link_to icon(:plus), new_category_path(back: local_assigns[:back]), class: "btn btn-primary add-category",
+  <%= link_to icon(:plus), new_category_path(back: local_assigns[:back], month: local_assigns[:month]), class: "btn btn-primary add-category",
                                                                          "aria-label": "Add a category", title: "Add a category" %>
 <% end %>

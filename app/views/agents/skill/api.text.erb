@@ -72,7 +72,6 @@ One month: the plan next to what happened.
   "planned_cents": 598000,
   "left_to_plan_cents": 22000,
   "spent_cents": 241233,
-  "spent_in_removed_categories_cents": 0,
   "trimmed_for_lean_month_cents": 0,
   "unsorted_count": 7,
   "income_sources": [{"id": 2, "name": "Dana's paycheck", "this_month_cents": 520000, "received_cents": 260000}],
@@ -82,6 +81,9 @@ One month: the plan next to what happened.
     {"id": 15, "name": "Car insurance", "must_pay": true, "plan_type": "bill", "plan": "$900 every 6 months",
      "planned_cents": 15000, "carried_in_cents": 45000, "available_cents": 60000, "spent_cents": 0,
      "left_cents": 60000, "over": false, "due_month": "2027-03", "due_this_month": false}
+  ],
+  "changes": [
+    {"id": 31, "name": "Gifts", "month": "2026-12", "applies": "only", "plan": "$400 a month", "was": "$50 a month"}
   ]
 }
 ```
@@ -97,6 +99,11 @@ One month: the plan next to what happened.
   there, and every `percent` category with it. Weekly, biweekly, quarterly and
   yearly checks stay at their usual figure.
 - `extra_cents` is income received beyond what was planned.
+- `in_plan: false` marks a category that was spent from but isn't in that
+  month's plan.
+- `changes` is what that month has of its own (`applies: "only"`), then what
+  changes in the plan from this month on (`"on"`). `plan` is null when it's
+  taken off, and `was` is null when it's new.
 
 ### PUT /months/{month}/income
 
@@ -108,6 +115,30 @@ Returns `message` and `month` (as GET).
 ### DELETE /months/{month}/income
 
 Puts the month back to its usual income. Returns `message` and `month`.
+
+### DELETE /months/{month}/changes
+
+Puts the whole month back to the plan: everything it has of its own goes,
+its income set by hand too. Returns `message` and `month`.
+
+### DELETE /plan_changes/{id}
+
+Undoes one change from a month's `changes`. Returns `message`.
+
+## Which months a change reaches
+
+Every POST, PATCH and DELETE under `/categories` and `/income` takes two
+more fields:
+
+| Field | |
+|---|---|
+| `month` | Where it starts: `YYYY-MM`, up to 24 months either way. This month when left out. |
+| `applies` | `on` (from that month on) or `only` (that month alone) |
+
+Left out, `applies` is `on` for this month (`only` for something this month
+already has of its own) and `only` for any other month. Earlier months never
+change, and a month that's over can only be changed with `only`. A month
+follows the plan except for what it has of its own.
 
 ---
 
@@ -162,7 +193,7 @@ Newest first. All parameters are optional:
 | `from`, `to` | Dates, inclusive. These win over `month`. |
 | `unsorted=true` | Only the ones in the tray |
 | `filed_as` | `category`, `income` or `transfer` |
-| `category_id` | Has a slice under this category, including an unsorted draft (archived ones too) |
+| `category_id` | Has a slice under this category, including an unsorted draft (one taken off the plan too) |
 | `account_id` | From this account |
 | `search` | Payee, bank description, transaction note, slice note or receipt item name contains this text (case ignored) |
 | `include_uncounted=true` | Also cancelled or failed ones, and accounts left out of the budget |
@@ -310,8 +341,8 @@ Category:
 
 ### GET /categories
 
-Returns `{"categories": [...]}` in plan order. Archived categories are
-left out.
+Returns `{"categories": [...]}` in plan order: the ones in the plan this
+month, or in `?month=YYYY-MM`.
 
 ### GET /categories/{id}
 
@@ -321,7 +352,7 @@ Returns one Category.
 
 | Field | |
 |---|---|
-| `name` | Required. Unique in the budget. Up to 60 characters. |
+| `name` | Required. Unique in the budget. Up to 60 characters. The name of one taken off the plan brings that one back. |
 | `plan_type` | `amount` (default), `percent` or `bill` |
 | `amount` / `amount_cents` | For `amount`, what it gets a month. For `bill`, the whole bill. |
 | `percent` | For `percent`: `10`, `12.5` |
@@ -342,8 +373,9 @@ Takes the same fields. Only the fields you send change. When you switch
 
 ### DELETE /categories/{id}
 
-Takes the category off the plan. If money was filed under it, it's
-archived instead, so past months keep its name. Its rules go too.
+Takes the category off the plan from this month on (or see above). Earlier
+months keep it, and what's filed under it stays there. Its rules wait in
+case it comes back.
 
 ### PUT /categories/order
 
@@ -380,7 +412,8 @@ Only the fields you send change.
 
 ### DELETE /income/{id}
 
-What came in from it stays in its months, as other income. Its rules go.
+Takes it off from this month on. Earlier months keep it, and what came in
+from it stays.
 
 ---
 

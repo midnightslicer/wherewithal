@@ -22,7 +22,9 @@
 
 <% if @category %>
   <div class="category-summary">
-    <% if @line %>
+    <% if @line && !@line.in_plan? %>
+      <p><strong><%= money(@line.spent_cents) %></strong> spent, not in <%= month_name(@month) %>'s plan</p>
+    <% elsif @line %>
       <% carries = @category.bill? || @line.carried? %>
       <p>
         <strong><%= money(@line.spent_cents) %></strong> spent of <%= money(@line.available_cents) %><%= " planned" unless carries %> ·
@@ -32,8 +34,8 @@
       <div class="checklist-progress" style="--progress: <%= @category.bill? && !@line.over? ? @line.saved_progress : @line.progress %>%"></div>
     <% end %>
     <div class="category-summary-actions">
-      <% unless @category.archived_at %>
-        <%= link_to icon_label(:pencil, "Change #{@category.name}"), edit_category_path(@category, activity: month_param(@month)), class: "btn btn-small" %>
+      <% if @line&.in_plan? %>
+        <%= link_to icon_label(:pencil, "Change #{@category.name}"), edit_category_path(@category, activity: month_param(@month), month: month_key(@month)), class: "btn btn-small" %>
       <% end %>
       <%= link_to icon_label(:x, "All activity"), bank_transactions_path(request.query_parameters.except("category")), class: "btn btn-quiet btn-small" %>
     </div>
@@ -44,7 +46,7 @@
     <p><strong><%= money(@income == :other ? @plan.other_income_cents : @plan.income_received_from(@income)) %></strong> received<%= " of #{money(counted_on)} expected" if counted_on.positive? %></p>
     <div class="category-summary-actions">
       <% unless @income == :other %>
-        <%= link_to icon_label(:pencil, "Change #{@income.name}"), edit_income_source_path(@income), class: "btn btn-small" %>
+        <%= link_to icon_label(:pencil, "Change #{@income.name}"), edit_income_source_path(@income, month: month_key(@month)), class: "btn btn-small" %>
       <% end %>
       <%= link_to icon_label(:x, "All activity"), bank_transactions_path(request.query_parameters.except("income")), class: "btn btn-quiet btn-small" %>
     </div>

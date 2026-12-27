@@ -9,7 +9,7 @@
         <button type="button" class="sort-handle" aria-label="Move <%= category.name %> (arrow keys)"
                 data-action="keydown->sortable#nudge"><%= icon(:grip, shared: true) %></button>
         <div class="item-main">
-          <p class="item-name"><%= link_to category.name, edit_category_path(category), class: "card-link", "aria-label": "Change #{category.name}" %></p>
+          <p class="item-name"><%= link_to category.name, edit_category_path(category, month: month_key(month)), class: "card-link", "aria-label": "Change #{category.name}" %><%= own_plan_chip(category) %></p>
           <% if line.trimmed? %>
             <div class="item-meta is-trimmed"><span><%= trimmed_text(line) %></span></div>
           <% end %>

@@ -23,7 +23,7 @@
     </div>
 
     <%= tag.div class: "income-varies", hidden: !varies, data: { income_form_target: "varies" } do %>
-      <% others = current_budget.income_sources.reject { |source| source.id == income_source.id }.sum(&:monthly_cents) %>
+      <% others = current_budget.income_sources_in(income_source.plan_month).reject { |source| source.id == income_source.id }.sum(&:monthly_cents) %>
       <%= render "shared/income_history", history: current_budget.income_history, picks: [], less: others %>
       <fieldset class="form-field">
         <legend>Plan each month on</legend>
@@ -41,9 +41,10 @@
       <p class="form-hint">Either way, a lean month fills the plan from the top (must-pays first) and trims what doesn't fit, and you can set any one month by hand from the Month page.</p>
     <% end %>
 
+    <%= render "plans/just_this_month", item: income_source, month: income_source.plan_month %>
     <div class="form-actions">
       <%= f.submit income_source.new_record? ? "Add income" : "Save #{income_source.name_was}", class: "btn btn-primary" %>
-      <%= link_to "Never mind", plan_path, class: "btn btn-quiet" %>
+      <%= link_to "Never mind", plan_path(month: month_key(income_source.plan_month)), class: "btn btn-quiet" %>
     </div>
   <% end %>
 </div>

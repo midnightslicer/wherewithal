@@ -28,24 +28,28 @@ namespace :demo do
     card = budget.bank_accounts.create!(mercury_connection: connection, mercury_id: "demo-credit", name: "Mercury credit", account_type: "credit",
                                         current_balance_cents: -84_211)
 
-    pay = budget.income_sources.create!(name: "Dylan's paycheck", amount: "2,850", frequency: "biweekly")
-    budget.income_sources.create!(name: "Sam's paycheck", amount: "1,900", frequency: "semimonthly")
+    # The plan has been going since two months ago.
+    start = Date.current.beginning_of_month << 2
+    pay = budget.income_sources.create!(plan_month: start, name: "Dylan's paycheck", amount: "2,850", frequency: "biweekly")
+    budget.income_sources.create!(plan_month: start, name: "Sam's paycheck", amount: "1,900", frequency: "semimonthly")
 
-    side = budget.income_sources.create!(name: "Side business", amount: "", frequency: "monthly")
+    side = budget.income_sources.create!(plan_month: start, name: "Side business", amount: "", frequency: "monthly")
 
     cats = {}
     [ [ "Rent", true, "1650" ], [ "Electric", true, "140" ], [ "Gas", true, "60" ], [ "Internet", true, "75" ], [ "Car insurance", true, "118" ] ].each do |name, must, amount|
-      cats[name] = budget.categories.create!(name: name, essential: must, plan_type: "amount", amount: amount)
+      cats[name] = budget.categories.create!(plan_month: start, name: name, essential: must, plan_type: "amount", amount: amount)
     end
     # Car insurance every six months, saved for since two months ago.
-    cats["Car insurance"].update!(plan_type: "bill", amount: "708", every_months: 6, due_on: Date.current.beginning_of_month >> 3,
-                                  carries_from: Date.current.beginning_of_month << 2)
+    cats["Car insurance"].update!(plan_type: "bill", amount: "708", every_months: 6, due_on: Date.current.beginning_of_month >> 3)
     [ [ "Tithe", "10" ], [ "Savings", "15" ], [ "Fun money", "5" ] ].each do |name, percent|
-      cats[name] = budget.categories.create!(name: name, plan_type: "percent", percent: percent, carry_over: name == "Fun money")
+      cats[name] = budget.categories.create!(plan_month: start, name: name, plan_type: "percent", percent: percent, carry_over: name == "Fun money")
     end
     [ [ "Groceries", "800" ], [ "Eating out", "250" ], [ "Gas for the car", "200" ], [ "Subscriptions", "45" ], [ "Kids", "150" ] ].each do |name, amount|
-      cats[name] = budget.categories.create!(name: name, plan_type: "amount", amount: amount)
+      cats[name] = budget.categories.create!(plan_month: start, name: name, plan_type: "amount", amount: amount)
     end
+    # Presents, this month alone, and rent going up in a while.
+    budget.categories.create!(name: "Gifts", amount: "400", applies: "only")
+    cats["Rent"].class.find(cats["Rent"].id).update!(plan_month: Date.current >> 4, amount: "1,725")
 
     month = Date.current.beginning_of_month
     n = 0

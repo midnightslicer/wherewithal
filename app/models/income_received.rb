@@ -10,6 +10,7 @@ class IncomeReceived
   def from(source, month) = sum(month) { |id, _other| id == source.id }
   def other(month) = sum(month) { |_id, other| other }
   def unnamed(month) = sum(month) { |id, other| id.nil? && !other }
+  def source_ids(month) = by_month.fetch(month.strftime("%Y-%m"), []).filter_map(&:first).uniq
   def total(month) = sum(month) { true }
 
   # The bank reaches back to that month, so nothing in it means nothing came in.

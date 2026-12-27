@@ -77,7 +77,7 @@ module Api
           scope = scope.where(filed_as: params[:filed_as])
         end
         if params[:category_id].present?
-          category = find!(current_budget.all_categories, params[:category_id], "category")
+          category = find!(current_budget.categories, params[:category_id], "category")
           scope = scope.where(id: TransactionSlice.where(category_id: category.id).select(:bank_transaction_id))
         end
         scope = scope.where(bank_account: find!(current_budget.bank_accounts, params[:account_id], "account")) if params[:account_id].present?

@@ -1,0 +1,24 @@
+<%# What this month has of its own and what changes from this month on, each
+    with an Undo. Folded away: it's for when something looks wrong.
+    Locals: plan. %>
+<% timeline = plan.timeline %>
+<% changes = plan.own_changes + timeline.onward_changes(Date.current.beginning_of_month) %>
+<% if changes.any? %>
+  <details class="panel plan-changes">
+    <summary><%= icon(:refresh) %> <%= pluralize(changes.size, "recent change") %></summary>
+    <ul class="item-list">
+      <% changes.each do |change| %>
+        <li class="item-card">
+          <div class="item-main">
+            <p class="item-name"><%= (timeline.after(change) || timeline.before(change) || change.item).name %></p>
+            <div class="item-meta">
+              <span><%= change.only_month? ? "Just #{month_name(change.month)}" : "From #{month_name(change.month)} on" %></span>
+              <span><%= plan_change_text(timeline, change) %></span>
+            </div>
+          </div>
+          <%= button_to "Undo", plan_change_path(change, month: month_key(plan.month)), method: :delete, class: "btn btn-small" %>
+        </li>
+      <% end %>
+    </ul>
+  </details>
+<% end %>

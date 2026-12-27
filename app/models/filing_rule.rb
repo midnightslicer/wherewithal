@@ -36,9 +36,13 @@ class FilingRule < ApplicationRecord
     mixed = budget.mixed_payees.pluck(:match)
     return 0 if rules.empty? || (rules.keys & mixed).size == rules.size
 
+    timeline = budget.timeline
     transactions.count do |transaction|
       rule = rules[transaction.match_key]
       next false unless rule && !transaction.sorted? && !mixed.include?(transaction.match_key)
+      # Taken off the plan: the rule waits in case it comes back.
+      place = rule.category || rule.income_source
+      next false if place && !timeline.on?(place, transaction.occurred_on)
 
       BankTransaction.transaction do
         next false if transaction.reload.sorted? # someone just filed it: theirs stands

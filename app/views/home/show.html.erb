@@ -9,8 +9,8 @@
       <%= link_to icon_label(:chevron_left, @plan.previous.strftime("%B")), root_path(month: month_param(@plan.previous)), class: "btn btn-quiet btn-small" %>
       <% unless @plan.current? %>
         <%= link_to "This month", root_path, class: "btn btn-quiet btn-small" %>
-        <%= link_to icon_label(:chevron_right, @plan.following.strftime("%B")), root_path(month: month_param(@plan.following)), class: "btn btn-quiet btn-small" %>
       <% end %>
+      <%= link_to icon_label(:chevron_right, @plan.following.strftime("%B")), @plan.following > Date.current ? plan_path(month: month_param(@plan.following)) : root_path(month: month_param(@plan.following)), class: "btn btn-quiet btn-small" %>
     </p>
   </div>
 </div>
@@ -71,13 +71,13 @@
       </div>
       <div class="total">
         <span class="total-label">Spent</span>
-        <strong><%= money(@plan.spent_cents + @plan.spent_elsewhere_cents) %></strong>
+        <strong><%= money(@plan.spent_cents) %></strong>
         <small>of <%= money(@plan.planned_cents) %> planned</small>
       </div>
       <div class="total">
         <span class="total-label">Left to plan</span>
         <strong class="<%= 'is-negative' if @plan.left_to_plan_cents.negative? %>"><%= money(@plan.left_to_plan_cents) %></strong>
-        <small><%= link_to "Plan", plan_path %></small>
+        <small><%= link_to "Plan", plan_path(month: month_key(@plan.month)) %></small>
       </div>
     </div>
 
@@ -99,7 +99,7 @@
     <%# One box for each income, and one for the rest (a gift). What comes in
         beyond what the month counted on makes the month bigger. %>
     <div class="plain-zones">
-    <% current_budget.income_sources.each do |source| %>
+    <% @plan.income_sources.each do |source| %>
       <div class="drop-zone drop-zone-plain" data-filing-target="zone" data-as="income" data-income-from="<%= source.id %>" data-label="<%= source.name %>">
         <span><%= icon(:download) %> <%= link_to source.name, bank_transactions_path(month: month_param(@plan.month), income: source.id), class: "envelope-name card-link" %></span>
         <span class="zone-figures"><strong><%= money(@plan.income_received_from(source)) %></strong>
@@ -115,7 +115,7 @@
       <small>Counts nowhere</small>
     </div>
     </div>
-    <% if @plan.unnamed_income_cents.positive? && current_budget.income_sources.any? %>
+    <% if @plan.unnamed_income_cents.positive? && @plan.income_sources.any? %>
       <p class="form-hint"><%= money(@plan.unnamed_income_cents) %> was filed as Income before there was a box for each. It counts as part of the usual pay.</p>
     <% end %>
 
@@ -127,7 +127,7 @@
       </div>
     <% end %>
 
-    <% [ [ "Must pay", @plan.must_pay ], [ "Percentages", @plan.percentages ], [ "Everything else", @plan.everything_else ] ].each do |title, lines| %>
+    <% [ [ "Must pay", @plan.must_pay ], [ "Percentages", @plan.percentages ], [ "Everything else", @plan.everything_else ], [ "Not in the plan", @plan.unplanned ] ].each do |title, lines| %>
       <% next if lines.empty? %>
       <h3 class="section-title"><%= title %></h3>
       <div class="envelope-grid">
@@ -135,7 +135,7 @@
       </div>
     <% end %>
     <% if @plan.lines.any? %>
-      <%= render "shared/add_category", back: month_param(@plan.month), inline: true %>
+      <%= render "shared/add_category", back: month_param(@plan.month), month: month_key(@plan.month), inline: true %>
     <% end %>
     <%# Syncing with the bank is an occasional thing (it happens by itself
         every two hours): a small button at the bottom of the
@@ -175,7 +175,7 @@
     <%= turbo_frame_tag "split_editor", hidden: true, data: { filing_target: "splitEditor", action: "turbo:submit-end->filing#splitSaved" } %>
     <button type="button" class="btn btn-quiet btn-small tray-split" data-action="filing#editSplit"><%= icon(:split) %> <span data-split-label>Split across categories</span></button>
     <div class="file-sheet-zones">
-      <% current_budget.income_sources.each do |source| %>
+      <% @plan.income_sources.each do |source| %>
         <div class="sheet-zone is-plain" data-filing-target="zone" data-as="income" data-income-from="<%= source.id %>" data-label="<%= source.name %>"><%= icon(:download, shared: true) %> <span><%= source.name %></span></div>
       <% end %>
       <div class="sheet-zone is-plain" data-filing-target="zone" data-as="income" data-income-from="other" data-label="Other income"><%= icon(:download, shared: true) %> <span>Other income</span></div>

@@ -7,10 +7,10 @@ import { Controller } from "@hotwired/stimulus"
 //
 // Values: base (cents left to plan if this category took nothing this
 // month), income (the month's planned income), saved (a saved bill's money
-// set aside so far), month (e.g. "December").
+// set aside so far), month (e.g. "December"), start (the same, as "2026-12").
 export default class extends Controller {
   static targets = ["amount", "percent", "roundUp", "due", "setAside", "summary", "output", "note"]
-  static values = { base: Number, income: Number, saved: Number, month: String }
+  static values = { base: Number, income: Number, saved: Number, month: String, start: String }
 
   connect() { this.update() }
 
@@ -38,12 +38,12 @@ export default class extends Controller {
     return Math.min(Math.ceil(needed / monthsLeft / 100) * 100, needed)
   }
 
-  // "2027-03" chosen in Next due: months from now to then, this one included.
+  // "2027-03" chosen in Next due: months from this plan's to then, both included.
   monthsUntilDue() {
     const [year, month] = (this.dueTarget.value || "").split("-").map(Number)
     if (!year) return 0
-    const now = new Date()
-    return (year - now.getFullYear()) * 12 + (month - 1 - now.getMonth()) + 1
+    const [fromYear, fromMonth] = this.startValue.split("-").map(Number)
+    return (year - fromYear) * 12 + (month - fromMonth) + 1
   }
 
   number(text) {

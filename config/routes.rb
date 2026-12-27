@@ -38,6 +38,9 @@ Rails.application.routes.draw do
 
   # The plan: income first, then must-pays, then the rest around them.
   resource :plan, only: :show
+  # Undoing changes to it: one, or all a month has of its own.
+  delete "plan/changes", to: "plan_changes#clear", as: :plan_changes
+  resources :plan_changes, only: :destroy, path: "plan/changes"
   resources :categories, except: [ :index, :show ] do
     patch :order, on: :collection
   end
@@ -77,6 +80,8 @@ Rails.application.routes.draw do
       get "months/:month", to: "months#show", as: :month, constraints: { month: /\d{4}-\d{2}|current/ }
       put "months/:month/income", to: "months#set_income", as: :month_income, constraints: { month: /\d{4}-\d{2}|current/ }
       delete "months/:month/income", to: "months#clear_income", constraints: { month: /\d{4}-\d{2}|current/ }
+      delete "months/:month/changes", to: "months#clear_changes", as: :month_changes, constraints: { month: /\d{4}-\d{2}|current/ }
+      resources :plan_changes, only: :destroy
       resources :transactions, only: [ :index, :show, :create, :update, :destroy ] do
         resource :filing, only: [ :update, :destroy ]
         resource :splits, only: :update

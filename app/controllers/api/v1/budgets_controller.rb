@@ -9,6 +9,7 @@ module Api
       def show
         budget = current_budget
         refresh = budget.refresh
+        timeline = budget.timeline
         render json: {
           budget: { id: budget.id, name: budget.name, time_zone: (budget.zone || Time.zone).tzinfo.name,
                     today: Date.current.iso8601, this_month: Date.current.strftime("%Y-%m") },
@@ -18,8 +19,8 @@ module Api
           unsorted_count: budget.unsorted_transactions.count,
           bank_refresh: { last_refreshed_at: budget.synced_at&.iso8601, running: refresh.running?,
                           next_automatic_at: refresh.next_automatic_at&.iso8601, early_refresh_available: refresh.early_available? },
-          categories: budget.categories.map { category_json(_1) },
-          income_sources: income_sources_json,
+          categories: timeline.categories(Date.current.beginning_of_month).map { category_json(_1) },
+          income_sources: income_sources_json(timeline),
           accounts: budget.bank_accounts.includes(:mercury_connection).in_display_order.map { account_json(_1) }
         }
       end

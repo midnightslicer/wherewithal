@@ -158,6 +158,29 @@ module Api
                                       title: "#{agent_name} #{what}")
       end
 
+      # Where a change to the plan starts (`month`, this month unless it's
+      # sent) and how far it reaches (`applies`: "on" or "only"), as on the
+      # pages: a month to come changes alone unless they say, and one that's
+      # over always does.
+      def set_plan_month(item)
+        month = month_param(params[:month])
+        raise Refused, "#{params[:month]} is too far from today: two years either way." unless (Date.current << 24..Date.current >> 24).cover?(month)
+        if params.key?(:applies) && Planned::APPLIES.exclude?(params[:applies])
+          raise Refused, "applies must be on (from that month on) or only (that month alone)."
+        end
+        raise Refused, "#{month.strftime('%B %Y')} is over, so only that month can change. Send applies: only." if month < Date.current.beginning_of_month && params[:applies] == "on"
+
+        item.plan_month = month
+        item.applies = params[:applies] || ("only" unless month == Date.current.beginning_of_month)
+        item
+      end
+
+      def applies_text(item)
+        if item.applies == "only" then ", just for #{item.plan_month.strftime('%B %Y')}"
+        elsif item.plan_month > Date.current then ", from #{item.plan_month.strftime('%B %Y')} on"
+        end
+      end
+
       # ----- What's sent back -----
 
       def money(cents) = Money.format(cents)
@@ -238,8 +261,8 @@ module Api
         }.compact
       end
 
-      # `received`: what came in lately, read once for a list of them.
-      def income_source_json(source, received: nil)
+      # `received` and `sources`: read once for a list of them.
+      def income_source_json(source, received: nil, sources: nil)
         {
           id: source.id,
           name: source.name,
@@ -248,13 +271,14 @@ module Api
           frequency_label: source.frequency_label,
           plans_on: (source.plans_on if source.varies?),
           monthly_cents: source.monthly_cents,
-          this_month_cents: source.brings_cents_in(Date.current.beginning_of_month, received: received || received_lately)
+          this_month_cents: source.brings_cents_in(Date.current.beginning_of_month, received: received || received_lately, sources: sources)
         }.compact
       end
 
-      def income_sources_json
+      def income_sources_json(timeline = current_budget.timeline)
         received = received_lately
-        current_budget.income_sources.map { income_source_json(_1, received: received) }
+        sources = timeline.income_sources(Date.current.beginning_of_month)
+        sources.map { income_source_json(_1, received: received, sources: sources) }
       end
 
       # This month and the one before.

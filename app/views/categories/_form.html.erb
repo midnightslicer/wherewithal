@@ -1,16 +1,16 @@
 <%= render "shared/form_errors", object: category %>
-<% this_month = Date.current.beginning_of_month %>
+<% month = category.plan_month %>
 <% saved_bill = category.persisted? && category.plan_type_was == "bill" %>
-<%# This month's plan, for "Left to plan": what's left if this category took
+<%# The month's plan, for "Left to plan": what's left if this category took
     nothing, then less its share (worked out again as it's typed). %>
-<% plan = current_budget.plan %>
+<% plan = current_budget.plan(month) %>
 <% line = (plan.lines.find { _1.category.id == category.id } if category.persisted?) %>
 <% base = plan.left_to_plan_cents + line&.planned_cents.to_i %>
 <% left = line ? plan.left_to_plan_cents : base %>
 <div class="form-card">
   <%= form_with model: category, data: { controller: "left-to-plan", action: "input->left-to-plan#update change->left-to-plan#update",
                                          left_to_plan_base_value: base, left_to_plan_income_value: plan.income_planned_cents,
-                                         left_to_plan_saved_value: line&.carried_cents.to_i, left_to_plan_month_value: plan.month.strftime("%B") } do |f| %>
+                                         left_to_plan_saved_value: line&.carried_cents.to_i, left_to_plan_month_value: month.strftime("%B"), left_to_plan_start_value: month_param(month) } do |f| %>
     <%= hidden_field_tag :back, params[:back] if category.new_record? && back_path %>
     <%= hidden_field_tag :activity, params[:activity] if category.persisted? && activity_path %>
     <div class="form-field">
@@ -42,8 +42,8 @@
       </div>
       <div class="form-field">
         <%= f.label :due_month, "Next due" %>
-        <%= f.select :due_month, (0..12).map { |ahead| month = this_month >> ahead; [ month.strftime("%B %Y"), month_param(month) ] },
-                     { selected: (category.next_due(this_month).strftime("%Y-%m") if category.due_on && category.every_months),
+        <%= f.select :due_month, (0..12).map { |ahead| due = month >> ahead; [ due.strftime("%B %Y"), month_param(due) ] },
+                     { selected: (category.next_due(month).strftime("%Y-%m") if category.due_on && category.every_months),
                        prompt: ("Choose a month" unless category.due_on && category.every_months) },
                      { data: { left_to_plan_target: "due" } } %>
       </div>
@@ -76,9 +76,10 @@
       <span><strong>Must pay</strong>
         <small>A bill that isn't up for debate. Planned first.</small></span>
     </label>
+    <%= render "plans/just_this_month", item: category, month: month %>
     <div class="form-actions">
       <%= f.submit category.new_record? ? "Add #{category.essential? ? 'must-pay' : 'category'}" : "Save #{category.name_was}", class: "btn btn-primary" %>
-      <%= link_to "Never mind", (category.new_record? ? back_path : activity_path) || plan_path, class: "btn btn-quiet" %>
+      <%= link_to "Never mind", (category.new_record? ? back_path : activity_path) || plan_path(month: month_key(month)), class: "btn btn-quiet" %>
     </div>
   <% end %>
 </div>

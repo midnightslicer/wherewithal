@@ -317,11 +317,6 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_equal original, @kroger.reload.slices.pluck(:category_id, :amount_cents, :note, :items)
 
-    categories(:savings).update!(archived_at: Time.current)
-    api :put, api_v1_transaction_splits_path(@kroger), split_body(@kroger)
-    assert_response :not_found
-    assert_equal original, @kroger.reload.slices.pluck(:category_id, :amount_cents, :note, :items)
-
     api :put, api_v1_transaction_splits_path(@kroger), { slices: [ split_body(@kroger)[:slices].first ] }
     assert_response :unprocessable_content
     assert_match "at least 2", json["error"]
@@ -520,8 +515,12 @@ class ApiTest < ActionDispatch::IntegrationTest
     api :delete, api_v1_category_path(haircuts)
     assert_response :success
     assert_not Category.exists?(haircuts.id)
-    api :delete, api_v1_category_path(categories(:rent)) # money was filed under it: archived
-    assert categories(:rent).reload.archived_at
+    api :delete, api_v1_category_path(categories(:rent)) # money was filed under it
+    api_get api_v1_categories_path
+    assert_not_includes json["categories"].map { _1["name"] }, "Rent"
+    api_get api_v1_month_path("current")
+    rent = json["categories"].find { _1["name"] == "Rent" }
+    assert_equal [ false, 0, 165_000 ], rent.values_at("in_plan", "planned_cents", "spent_cents")
   end
 
   test "income is added, changed and removed" do

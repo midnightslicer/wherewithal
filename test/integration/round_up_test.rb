@@ -30,7 +30,8 @@ class RoundUpTest < ActionDispatch::IntegrationTest
 
   test "earlier months that carry over use the rounded share too" do
     month = Date.new(2030, 3, 1)
-    @savings.update!(percent: "10.01", round_up: true, carry_over: true, carries_from: month)
+    @savings.update!(plan_month: month, percent: "10.01", round_up: true, carry_over: true)
+    travel_to Time.zone.local(2030, 4, 5, 12)
     line = Budget.find(@budget.id).plan(month.next_month).lines.find { _1.category == @savings }
     assert_equal [ 30_500, 30_500 ], [ line.carried_cents, line.planned_cents ]
   end

@@ -4,22 +4,23 @@ require "test_helper"
 # saved each month, drawn down when the bill is paid) and categories that
 # carry over what's left. (Smiths: Rent $1,650 must-pay, Savings 10%,
 # Groceries $800; a $3,000 monthly paycheck. Months in 2030, so nothing
-# from the fixtures lands in them.)
+# from the fixtures lands in them, seen from 2031, when they're over.)
 class CarriedBalancesTest < ActiveSupport::TestCase
   setup do
     @budget = budgets(:smiths)
+    travel_to Time.zone.local(2031, 6, 15, 12)
   end
 
   def month(name) = Date.parse("#{name} 2030")
 
   def insurance(bill: "900", every: 6, due: "Jun", from: "Jan", set_aside: nil, **extra)
     @budget.categories.create!(name: "Car insurance", plan_type: "bill", amount: bill, every_months: every,
-                               due_on: month(due), carries_from: month(from), set_aside: set_aside, **extra)
+                               due_on: month(due), carries_from: month(from), plan_month: month(from), set_aside: set_aside, **extra)
   end
 
   def fun_money(from: "Jan", **extra)
     @budget.categories.create!(name: "Dylan's Fun Money", plan_type: "amount", amount: "100", carry_over: true,
-                               carries_from: month(from), **extra)
+                               carries_from: month(from), plan_month: month(from), **extra)
   end
 
   def spend(category, on, cents)
@@ -65,14 +66,14 @@ class CarriedBalancesTest < ActiveSupport::TestCase
     assert_equal [ 300, 200, "Jun" ], bill_month(car, "Apr")
 
     yearly = @budget.categories.create!(name: "Domain", plan_type: "bill", amount: "100", every_months: 12,
-                                        due_on: month("Dec"), carries_from: month("Jan"))
+                                        due_on: month("Dec"), plan_month: month("Jan"))
     assert_equal 900, line(yearly, "Jan").planned_cents # $8.33 rounds up to $9
     assert_equal 10_000, line(yearly, "Dec").left_cents # exactly the bill by the due month
   end
 
-  test "a month before the bill was added carries nothing" do
+  test "a month before the bill was added doesn't have it" do
     car = insurance(from: "Apr")
-    assert_equal [ 0, 150, "Jun" ], bill_month(car, "Feb")
+    assert_nil line(car, "Feb")
   end
 
   test "paid a month early: the savings dip below nothing and the next six months make it up" do
@@ -122,10 +123,21 @@ class CarriedBalancesTest < ActiveSupport::TestCase
     assert_equal [ -50, 159, "Dec" ], bill_month(other, "Jul")
   end
 
-  test "changing the bill works out its history again as if it had always been so" do
+  test "a dearer bill asks more from then on; what earlier months put away stands" do
     car = insurance
-    car.update!(amount: "1200")
-    assert_equal [ 800, 200, "Jun" ], bill_month(car, "May")
+    car.update!(plan_month: month("Apr"), amount: "1200")
+    assert_equal [ 300, 150, "Jun" ], bill_month(car, "Mar")
+    assert_equal [ 450, 250, "Jun" ], bill_month(car, "Apr") # $750 to go over three months
+    assert_equal [ 700, 250, "Jun" ], bill_month(car, "May")
+  end
+
+  test "a month a bill is left out of puts nothing away, and the rest make it up" do
+    car = insurance
+    car.plan_month = month("Mar")
+    car.applies = "only"
+    car.take_off!
+    assert_nil line(car, "Mar")
+    assert_equal [ 300, 200, "Jun" ], bill_month(car, "Apr")
   end
 
   test "due months recur from any one of them" do
@@ -158,7 +170,7 @@ class CarriedBalancesTest < ActiveSupport::TestCase
 
   test "a percentage carries each month's share of that month's income" do
     savings = categories(:savings)
-    savings.update!(carry_over: true, carries_from: month("Jan"))
+    savings.update!(plan_month: month("Jan"), carry_over: true)
     @budget.month_incomes.create!(month: month("Jan"), amount: "2000")
     @budget.month_incomes.create!(month: month("Feb"), amount: "4000")
     spend(savings, "Feb", 10_000)
@@ -172,7 +184,14 @@ class CarriedBalancesTest < ActiveSupport::TestCase
     groceries.update!(carry_over: true)
     assert_equal Date.current.beginning_of_month, groceries.carries_from
     assert_equal 0, @budget.plan.lines.find { _1.category == groceries }.carried_cents # last month doesn't count
-    assert_equal 80_000, @budget.plan(Date.current.next_month).lines.find { _1.category == groceries }.carried_cents
+    next_month = -> { @budget.plan(Date.new(2031, 7)).lines.find { _1.category == groceries }.carried_cents }
+    assert_equal 0, next_month.() # this month isn't over: it's expected to be spent
+    spend(groceries, Date.current, 90_000)
+    assert_equal(-10_000, next_month.())
+    travel_to Time.zone.local(2031, 7, 2, 12)
+    spend(groceries, Date.new(2031, 6, 20), -30_000)
+    assert_equal 20_000, next_month.()
+    travel_to Time.zone.local(2031, 6, 15, 12)
 
     groceries.update!(carry_over: false)
     assert_nil groceries.carries_from
@@ -181,13 +200,22 @@ class CarriedBalancesTest < ActiveSupport::TestCase
   end
 
   test "turned on mid-year, only the months since count" do
-    fun = @budget.categories.create!(name: "Jackie's Fun Money", plan_type: "amount", amount: "100")
+    fun = @budget.categories.create!(name: "Jackie's Fun Money", plan_type: "amount", amount: "100", plan_month: month("Jan"))
     spend(fun, "Jan", 10_000)
     fun.update!(carry_over: true, carries_from: month("Mar"))
     spend(fun, "Mar", 2_500)
     assert_equal 0, line(fun, "Mar").carried_cents
     assert_equal 7_500, line(fun, "Apr").carried_cents
     assert_equal 0, line(fun, "Feb").carried_cents
+  end
+
+  test "looking ahead, each month is expected to go to plan: its bill paid, its money spent" do
+    travel_to Time.zone.local(2030, 2, 10, 12)
+    car, fun = insurance, fun_money
+    spend(fun, "Jan", 4_000)
+    assert_equal [ 750, 150, "Jun" ], bill_month(car, "Jun")
+    assert_equal [ 0, 150, "Dec" ], bill_month(car, "Jul")
+    assert_equal [ 6_000, 6_000 ], [ line(fun, "Feb"), line(fun, "May") ].map(&:carried_cents)
   end
 
   # ----- With the rest of the plan -----
@@ -201,7 +229,7 @@ class CarriedBalancesTest < ActiveSupport::TestCase
   end
 
   test "a lean month trims a bill's share like any other, but never a must-pay's" do
-    income_sources(:paycheck).update!(frequency: "varies", amount: "1950")
+    income_sources(:paycheck).update!(plan_month: month("Jan"), frequency: "varies", amount: "1950")
     categories(:groceries).destroy!
     car = insurance(from: "Jan")
     plan = @budget.plan(month("Mar"))

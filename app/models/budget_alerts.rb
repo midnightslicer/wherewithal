@@ -39,7 +39,7 @@ class BudgetAlerts
 
   def tell_over_plan
     plan = @budget.plan
-    plan.lines.select(&:over?).each do |line|
+    plan.lines.select { _1.in_plan? && _1.over? }.each do |line|
       next unless line.planned_cents.positive? || line.spent_cents.positive?
       next unless AlertSent.claim(@budget, "over:#{line.category.id}:#{plan.month.strftime('%Y-%m')}")
 

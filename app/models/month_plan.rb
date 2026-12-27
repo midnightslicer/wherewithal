@@ -16,6 +16,10 @@
 # Bills every few months, and categories that carry over what's left, bring
 # a balance in from earlier months (CarriedBalances). It was planned in
 # those months, so it isn't counted against this month's income.
+#
+# Everything is as this month has it (PlanTimeline). Money spent from a
+# category, or received from an income, that isn't in this month's plan is
+# still a line, planned at nothing: the month always adds up.
 class MonthPlan
   # `wanted_cents` is what the category asks for; `planned_cents` what it
   # gets this month (less only when a lean month trims it); `carried_cents`
@@ -26,6 +30,8 @@ class MonthPlan
       super
     end
 
+    # In this month's plan, not just spent from.
+    def in_plan? = category.on_plan?
     def trimmed? = planned_cents < wanted_cents
     # What there is to spend this month: its share and what carried in.
     def available_cents = carried_cents + planned_cents
@@ -42,35 +48,47 @@ class MonthPlan
     end
   end
 
-  attr_reader :budget, :month
+  attr_reader :budget, :month, :timeline
 
   def initialize(budget, month)
     @budget = budget
+    @timeline = budget.timeline
     @month = month.to_date.beginning_of_month
+  end
+
+  # The month's income sources, and any other that something came in from.
+  def income_sources
+    @income_sources ||= self.class.sources_in(timeline, month, received)
+  end
+
+  def self.sources_in(timeline, month, received)
+    planned = timeline.income_sources(month)
+    planned + (received.source_ids(month) - planned.map(&:id)).filter_map { |id| timeline.income_source(id, month) }
   end
 
   # What the income sources usually bring, before anything arrives.
   def income_usual_cents
-    @income_usual_cents ||= budget.income_sources.sum { |source| income_counted_on(source) }
+    @income_usual_cents ||= income_sources.sum { |source| income_counted_on(source) }
   end
 
   # What the month plans on unless it's set by hand.
   def income_unset_cents
-    @income_unset_cents ||= self.class.income_in(budget, month, received)
+    @income_unset_cents ||= self.class.income_in(timeline, month, received)
   end
 
   # One month's income from the sources and everything else that came in.
-  def self.income_in(budget, month, received)
-    budget.income_sources.sum { |source| source.brings_cents_in(month, received: received) } + received.other(month)
+  def self.income_in(timeline, month, received)
+    sources = sources_in(timeline, month, received)
+    sources.sum { |source| source.brings_cents_in(month, received: received, sources: sources) } + received.other(month)
   end
 
   # What one source brings to this month.
   def income_from(source)
-    source.brings_cents_in(month, received: received)
+    source.brings_cents_in(month, received: received, sources: income_sources)
   end
 
   # What the month counts on from it, and what has come in from it so far.
-  def income_counted_on(source) = source.planned_cents_in(month, received: received)
+  def income_counted_on(source) = source.planned_cents_in(month, received: received, sources: income_sources)
   def income_received_from(source) = received.from(source, month)
   def other_income_cents = received.other(month)
   # Filed as income under no source: part of the usual pay (AddIncomeBoxes).
@@ -78,10 +96,11 @@ class MonthPlan
 
   # Month => what it plans on for income, for many months at once (set by
   # hand, or from what comes in); CarriedBalances' percentages use it.
-  def self.planned_incomes(budget, months)
+  def self.planned_incomes(timeline, months)
+    budget = timeline.budget
     by_hand = budget.month_incomes.where(month: months).pluck(:month, :amount_cents).to_h
     received = IncomeReceived.new(budget, months.flat_map { |month| [ month.prev_month, month ] })
-    months.to_h { |month| [ month, by_hand[month] || income_in(budget, month, received) ] }
+    months.to_h { |month| [ month, by_hand[month] || income_in(timeline, month, received) ] }
   end
 
   # What this month plans on.
@@ -96,7 +115,9 @@ class MonthPlan
     @set_by_hand = budget.month_incomes.find_by(month: month)
   end
 
-  def varies? = budget.income_varies?
+  # Some income varies (contract work), so there's no usual month to plan
+  # on. One that counts on nothing can't fall short.
+  def varies? = income_sources.any? { |source| source.on_plan? && source.varies? && !source.counts_on_nothing? }
 
   # The plan bends to the month (see the top): income varies or was set.
   def fits_to_income? = varies? || set_by_hand.present?
@@ -111,9 +132,10 @@ class MonthPlan
   def lines
     @lines ||= begin
       spent = slices_by_category
-      categories = budget.categories.select(&:persisted?) # not one being built in a form
+      planned = timeline.categories(month)
+      categories = planned + (spent.keys - planned.map(&:id)).filter_map { |id| timeline.category(id, month) }
       carried = CarriedBalances.new(self, categories).to_h
-      wanted = categories.to_h { |category| [ category.id, carried[category.id]&.wanted_cents || category.planned_cents(income_planned_cents) ] }
+      wanted = categories.to_h { |category| [ category.id, category.on_plan? ? carried[category.id]&.wanted_cents || category.planned_cents(income_planned_cents) : 0 ] }
       fitted = fit(categories, wanted, spent)
       categories.map do |category|
         balance = carried[category.id]
@@ -123,9 +145,11 @@ class MonthPlan
     end
   end
 
-  def must_pay = lines.select { |line| line.category.essential? }
-  def percentages = lines.select { |line| !line.category.essential? && line.category.percent? }
-  def everything_else = lines.select { |line| !line.category.essential? && !line.category.percent? }
+  def must_pay = planned_lines.select { |line| line.category.essential? }
+  def percentages = planned_lines.select { |line| !line.category.essential? && line.category.percent? }
+  def everything_else = planned_lines.select { |line| !line.category.essential? && !line.category.percent? }
+  # Spent from this month without being in its plan.
+  def unplanned = lines.reject(&:in_plan?)
 
   def planned_cents = lines.sum(&:planned_cents)
 
@@ -141,23 +165,25 @@ class MonthPlan
 
   def spent_cents = lines.sum(&:spent_cents)
 
-  # Money spent from categories that have since been removed, so the month
-  # still adds up.
-  def spent_elsewhere_cents
-    @spent_elsewhere_cents ||= -slices_by_category.except(*budget.categories.map(&:id)).values.sum
-  end
-
   def unsorted_count
     @unsorted_count ||= budget.bank_transactions.counted.unsorted.in_month(month).count
   end
 
+  # What this month has of its own, apart from the plan (its income set by
+  # hand is one too: `set_by_hand`).
+  def own_changes = @own_changes ||= timeline.own_changes(month)
+  def own? = own_changes.any? || set_by_hand.present?
+
   def current? = month == Date.current.beginning_of_month
+  def future? = month > Date.current
   def previous = month.prev_month
   def following = month.next_month
 
   def label = month.strftime("%B %Y")
 
   private
+
+  def planned_lines = lines.select(&:in_plan?)
 
   # This month's income by where it came from (and last month's, for a
   # source that follows it).

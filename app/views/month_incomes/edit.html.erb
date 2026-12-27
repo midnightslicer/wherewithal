@@ -28,7 +28,7 @@
                                                  [ "The usual", @plan.income_unset_cents ] ].compact %>
     <div class="form-actions">
       <%= f.submit "Plan #{name} on this", class: "btn btn-primary" %>
-      <%= link_to "Never mind", root_path(month: month_param(@month)), class: "btn btn-quiet" %>
+      <%= link_to "Never mind", month_page_path(@month), class: "btn btn-quiet" %>
     </div>
   <% end %>
 </div>

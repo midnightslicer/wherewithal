@@ -1,0 +1,33 @@
+# What the fixtures' categories and income are planned at, since long ago.
+DEFAULTS: &since
+  month: 2020-01-01
+
+rent:
+  <<: *since
+  budget: smiths
+  item: rent (Category)
+  settings: { essential: true, plan_type: amount, amount_cents: 165000 }
+
+groceries:
+  <<: *since
+  budget: smiths
+  item: groceries (Category)
+  settings: { plan_type: amount, amount_cents: 80000 }
+
+savings:
+  <<: *since
+  budget: smiths
+  item: savings (Category)
+  settings: { plan_type: percent, percent_bps: 1000 }
+
+joneses_payroll:
+  <<: *since
+  budget: joneses
+  item: joneses_payroll (Category)
+  settings: { plan_type: amount, amount_cents: 1000000 }
+
+paycheck:
+  <<: *since
+  budget: smiths
+  item: paycheck (IncomeSource)
+  settings: { amount_cents: 300000, frequency: monthly }

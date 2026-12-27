@@ -16,10 +16,10 @@ class Budget < ApplicationRecord
   has_many :mercury_connections, dependent: :destroy
   has_many :income_sources, -> { order(:position, :id) }, dependent: :delete_all, inverse_of: :budget
   has_many :month_incomes, dependent: :delete_all
-  # `categories` are the ones in use; removing one with transactions
-  # archives it so they keep their name. `all_categories` include those.
-  has_many :all_categories, class_name: "Category", dependent: :delete_all
-  has_many :categories, -> { where(archived_at: nil).order(:position, :id) }, inverse_of: :budget
+  # Every one there's been, in the plan or not; `categories_in(month)` and
+  # `income_sources_in(month)` are a month's.
+  has_many :categories, -> { order(:position, :id) }, dependent: :delete_all, inverse_of: :budget
+  has_many :plan_changes, dependent: :delete_all
 
   # Its name or time zone changed: open pages show it.
   after_update_commit :broadcast_refresh
@@ -73,11 +73,19 @@ class Budget < ApplicationRecord
     MonthPlan.new(self, month)
   end
 
-  # Some income varies (contract work): the plan then fits itself to each
-  # month's income instead of assuming the same paycheck (MonthPlan). One
-  # that counts on nothing can't fall short.
-  def income_varies?
-    income_sources.any? { |source| source.varies? && !source.counts_on_nothing? }
+  # Everything planned, in every month, as it is right now.
+  def timeline = PlanTimeline.new(self)
+
+  def categories_in(month = Date.current) = timeline.categories(month.beginning_of_month)
+  def income_sources_in(month = Date.current) = timeline.income_sources(month.beginning_of_month)
+
+  # A new category called that, or the one that was once called that and
+  # isn't in the plan that month: Gifts each December is one category.
+  def category_to_add(name, month)
+    old = categories.named(name.to_s).first
+    return old.start_over(month) if old && !old.plan_history.on?(month)
+
+    categories.new(plan_month: month)
   end
 
   # The months before `month` (up to `count`, oldest first) that the bank

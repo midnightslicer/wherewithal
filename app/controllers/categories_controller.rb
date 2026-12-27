@@ -1,13 +1,13 @@
 # Adding, changing, reordering and removing the budget's categories.
-# Removing one money was filed under keeps it out of sight (archived) so
-# past months still add up (Category#retire!).
+# Each is for a month on, or for one month alone (PlanMonth).
 class CategoriesController < ApplicationController
   include BudgetScoped
+  include PlanMonth
 
   before_action :set_category, only: [ :edit, :update, :destroy ]
 
   def new
-    @category = current_budget.categories.new(essential: params[:essential] == "1",
+    @category = current_budget.categories.new(plan_month: @month, applies: applies_param, essential: params[:essential] == "1",
                                               plan_type: if params[:percent] == "1" then "percent"
                                                          elsif params[:bill] == "1" then "bill"
                                                          else "amount"
@@ -15,31 +15,34 @@ class CategoriesController < ApplicationController
   end
 
   def create
-    @category = current_budget.categories.new(category_params)
+    @category = current_budget.category_to_add(category_params[:name], @month)
+    @category.assign_attributes(category_params.merge(applies: applies_param))
     if @category.save
       tell_others("added #{@category.name} to the plan")
-      redirect_to back_path || plan_path(anchor: helpers.dom_id(@category)), notice: "Added #{@category.name}: #{plan_text(@category)}."
+      redirect_to back_path || back_to_plan(anchor: helpers.dom_id(@category)), notice: "Added #{@category.name}: #{plan_text(@category)}#{applies_text(@category)}."
     else
       render :new, status: :unprocessable_content
     end
   end
 
   def edit
+    @category.applies = applies_param
   end
 
   def update
-    if @category.update(category_params)
+    if @category.update(category_params.merge(applies: applies_param))
       tell_others("changed #{@category.name} in the plan")
-      redirect_to activity_path || plan_path(anchor: helpers.dom_id(@category)), notice: "Saved #{@category.name}: #{plan_text(@category)}."
+      redirect_to activity_path || back_to_plan(anchor: helpers.dom_id(@category)), notice: "Saved #{@category.name}: #{plan_text(@category)}#{applies_text(@category)}."
     else
       render :edit, status: :unprocessable_content
     end
   end
 
   def destroy
-    @category.retire!
+    @category.applies = applies_param || "on"
+    @category.take_off!
     tell_others("took #{@category.name} off the plan")
-    redirect_to plan_path, notice: "Took #{@category.name} off the plan.", status: :see_other
+    redirect_to back_to_plan, notice: "Took #{@category.name} off the plan#{applies_text(@category)}.", status: :see_other
   end
 
   # PATCH /categories/order (ids[]): the Plan page's drag to reorder.
@@ -56,7 +59,8 @@ class CategoriesController < ApplicationController
   private
 
   def set_category
-    @category = current_budget.categories.find_by(id: params[:id]) or not_found
+    @category = current_budget.categories.find_by(id: params[:id]) or return not_found
+    @category.plan_month = @month
   end
 
   # The Month page's plus sends back=2026-11, to return there after adding.

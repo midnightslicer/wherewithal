@@ -117,21 +117,51 @@ module BudgetHelper
   # Month links keep whatever else is in the query (account filter, say).
   def month_param(month) = month.strftime("%Y-%m")
 
-  # A part's categories: the plan's, and the part's own if it has since been
-  # removed, so changing something else doesn't move old spending.
+  # The month for a plan link, or nil for this month (what they mean without one).
+  def month_key(month) = (month_param(month) unless month == Date.current.beginning_of_month)
+
+  # "April", or "April 2027" in another year.
+  def month_name(month) = month.strftime(month.year == Date.current.year ? "%B" : "%B %Y")
+
+  # On something a month has of its own.
+  def own_plan_chip(item)
+    tag.span("Just #{item.plan_month.strftime('%B')}", class: "status-chip status-planned") if item.own_plan?
+  end
+
+  # ["Gifts", "no Kids", "its income"]: what a month has of its own.
+  def plan_own_names(plan)
+    names = plan.own_changes.map { |change| change.off? ? "no #{change.item.name}" : change.item.name }
+    plan.set_by_hand ? names + [ "its income" ] : names
+  end
+
+  # What a change to the plan did: "$900 a month, was $800 a month".
+  def plan_change_text(timeline, change)
+    now, was = [ timeline.after(change), timeline.before(change) ].map { |item| item && plan_item_text(item) }
+    return "Not in the plan" if now.nil?
+
+    was ? "#{now}, was #{was}" : "Added: #{now}"
+  end
+
+  def plan_item_text(item)
+    item.is_a?(Category) ? "#{plan_text(item)}#{', must pay' if item.essential?}" : income_source_text(item)
+  end
+
+  # A part's categories: the plan's, and the part's own if it isn't in the
+  # plan now, so changing something else doesn't move old spending.
   def split_category_options(selected)
-    removed = @removed_categories[selected.to_i]
+    other = @other_categories[selected.to_i]
     choices = @categories.map { [ _1.name, _1.id ] }
-    choices << [ "#{removed.name} (removed)", removed.id ] if removed
+    choices << [ "#{other.name} (not in the plan)", other.id ] if other
     options_for_select(choices, selected.to_i)
   end
 
-  # The choices in a transaction's "File under" menu: [label, value].
-  # `selected` keeps plain Income on the list for something filed there
-  # before income had boxes.
-  def filing_choices(categories, selected = nil)
-    choices = categories.map { |category| [ category.name, "category-#{category.id}" ] }
-    choices += current_budget.income_sources.map { |source| [ "Income: #{source.name}", "income-#{source.id}" ] }
+  # The choices in a "File under" menu for something from `date`: [label,
+  # value]. `selected` stays on the list whatever it is.
+  def filing_choices(date, selected = nil)
+    timeline = current_budget.timeline
+    keep = [ selected.to_s[/\d+\z/].to_i ]
+    choices = timeline.categories_for(date, keep: selected.to_s.start_with?("category") ? keep : []).map { |category| [ category.name, "category-#{category.id}" ] }
+    choices += timeline.income_sources_for(date, keep: selected.to_s.start_with?("income") ? keep : []).map { |source| [ "Income: #{source.name}", "income-#{source.id}" ] }
     choices << [ "Income", "income" ] if selected == "income"
     choices + [ [ "Other income (a gift, say)", "income-other" ], [ "Transfer between accounts", "transfer" ] ]
   end

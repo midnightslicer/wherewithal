@@ -76,7 +76,8 @@ class IncomeBoxesTest < ActiveSupport::TestCase
   end
 
   test "what a carrying percentage saved in an earlier month follows what came in, and what's unfiled" do
-    categories(:savings).update!(carry_over: true, carries_from: month("Mar"))
+    categories(:savings).update!(plan_month: month("Mar"), carry_over: true)
+    travel_to Time.zone.local(2030, 4, 5, 12)
     carried = -> { plan("Apr").lines.find { _1.category.name == "Savings" }.carried_cents }
     check = income("Mar", 300_000, @side)
     assert_equal 60_000, carried.()
@@ -86,16 +87,17 @@ class IncomeBoxesTest < ActiveSupport::TestCase
 
   test "one with no amount never makes a lean month" do
     @side.update!(frequency: "varies")
-    assert_not Budget.find(@budget.id).income_varies?
+    assert_not Budget.find(@budget.id).plan.varies?
   end
 
-  test "taking a source off keeps what came in, as other income, and drops its rules" do
+  test "taking a source off keeps what came in from it, and its rule waits" do
     check = income("Mar", 300_000, @side)
     FilingRule.learn(check, by: users(:member))
-    @side.destroy!
-    assert_equal "Other income", check.reload.filing_label
+    @side.take_off!
+    assert_equal "Side business", check.reload.filing_label
     assert_equal 600_000, plan("Mar").income_planned_cents
-    assert_not FilingRule.exists?(match: check.match_key)
+    later = income("Apr", 90_000, nil).tap(&:unfile!)
+    assert_equal 0, FilingRule.apply(@budget, [ later ])
   end
 
   test "a rule sends later ones to the same box" do

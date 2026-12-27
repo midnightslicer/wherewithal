@@ -16,11 +16,12 @@ module Api
       end
 
       def create
-        source = current_budget.income_sources.new(frequency: "monthly", amount_cents: 0)
+        source = current_budget.income_sources.new
+        set_plan_month(source)
         assign(source)
         source.save!
         tell_others("added #{source.name} to the income")
-        render_done("Added #{source.name}: #{saved_text(source)}.", status: :created, income_source: income_source_json(source))
+        render_done("Added #{source.name}: #{saved_text(source)}#{applies_text(source)}.", status: :created, income_source: income_source_json(source))
       end
 
       # Only what's sent changes.
@@ -28,19 +29,19 @@ module Api
         assign(@source)
         @source.save!
         tell_others("changed #{@source.name} in the income")
-        render_done("Saved #{@source.name}: #{saved_text(@source)}.", income_source: income_source_json(@source))
+        render_done("Saved #{@source.name}: #{saved_text(@source)}#{applies_text(@source)}.", income_source: income_source_json(@source))
       end
 
       def destroy
-        @source.destroy!
+        @source.take_off!
         tell_others("took #{@source.name} off the income")
-        render_done("Took #{@source.name} off the income.")
+        render_done("Took #{@source.name} off the income#{applies_text(@source)}.")
       end
 
       private
 
       def set_source
-        @source = find!(current_budget.income_sources, params[:id], "income source")
+        @source = set_plan_month(find!(current_budget.income_sources, params[:id], "income source"))
       end
 
       # name, amount, frequency, plans_on.

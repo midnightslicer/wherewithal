@@ -17,7 +17,7 @@ class BankTransactionsController < ApplicationController
       scope = scope.where(bank_account: account)
     end
     if params[:category].present?
-      @category = current_budget.all_categories.find_by(id: params[:category]) or return not_found
+      @category = current_budget.categories.find_by(id: params[:category]) or return not_found
       scope = scope.with_category(@category.id)
       @line = current_budget.plan(@month).lines.find { _1.category == @category }
     elsif params[:income].present?
@@ -26,6 +26,7 @@ class BankTransactionsController < ApplicationController
 
       scope = scope.income_from(@income)
       @plan = current_budget.plan(@month)
+      @income = @plan.timeline.income_source(@income.id, @month) unless @income == :other
     end
     @filter = params[:show].presence_in(%w[unsorted rule agent]) || "all"
     scope = case @filter
@@ -46,7 +47,6 @@ class BankTransactionsController < ApplicationController
 
   def show
     @transaction = current_budget.bank_transactions.includes(:bank_account, :filed_by, slices: :category).find_by(id: params[:id]) or return not_found
-    @categories = current_budget.categories.to_a
     @rule = current_budget.filing_rules.find_by(match: @transaction.match_key)
     @mixed_payee = @transaction.mixed_payee
     @return_to = bank_transaction_path(@transaction)

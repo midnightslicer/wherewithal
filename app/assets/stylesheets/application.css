@@ -426,6 +426,11 @@ form + .spreadsheet-notes { margin-top: 1rem; }
 .form-field > .field_with_errors > label:not([hidden]) { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 0.375rem; }
 
 /* ---------- Plan page ---------- */
+.plan-ahead { margin: 0 0 1rem; }
+.plan-steps .item-name .status-chip { margin-inline-start: 0.5rem; vertical-align: middle; }
+.plan-changes { margin-top: 1.5rem; }
+.plan-changes summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+.plan-changes .item-list { margin-top: 0.75rem; }
 .plan-steps { display: grid; gap: 1.25rem; margin-bottom: 1.5rem; }
 .plan-steps .form-actions { align-items: center; flex-wrap: wrap; }
 .plan-total { color: var(--text-muted); font-size: 0.9375rem; }
@@ -674,6 +679,7 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 
 /* On the Month page: more came in than planned, or a lean month trimmed. */
 .income-extra,
+.plan-own,
 .income-lean {
   display: flex;
   flex-wrap: wrap;
@@ -686,9 +692,9 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
   border: 1px solid var(--status-completed-border);
   background: var(--status-completed-bg);
 }
-.income-extra p { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0; }
+:is(.income-extra, .plan-own) p { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0; }
 .income-lean { justify-content: flex-start; align-items: flex-start; flex-wrap: nowrap; }
-.income-extra .icon { color: var(--status-completed); flex: none; margin-top: 0.15rem; }
+:is(.income-extra, .plan-own) p .icon { color: var(--status-completed); flex: none; margin-top: 0.15rem; }
 .income-lean { border-color: var(--status-in_progress-border); background: var(--status-in_progress-bg); }
 .income-lean .icon { color: var(--status-in_progress); flex: none; margin-top: 0.15rem; }
 .item-meta.is-trimmed { color: var(--status-in_progress); }
