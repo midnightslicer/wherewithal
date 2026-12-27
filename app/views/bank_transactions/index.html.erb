@@ -9,7 +9,7 @@
       <%= link_to icon_label(:chevron_left, @month.prev_month.strftime("%B")), bank_transactions_path(request.query_parameters.merge(month: month_param(@month.prev_month))), class: "btn btn-quiet btn-small" %>
       <strong><%= @month.strftime("%B %Y") %></strong>
       <% if @month < Date.current.beginning_of_month %>
-        <%= link_to icon_label(:chevron_right, @month.next_month.strftime("%B")), bank_transactions_path(request.query_parameters.merge(month: month_param(@month.next_month))), class: "btn btn-quiet btn-small" %>
+        <%= link_to forward_label(@month.next_month.strftime("%B")), bank_transactions_path(request.query_parameters.merge(month: month_param(@month.next_month))), class: "btn btn-quiet btn-small" %>
       <% end %>
     </p>
   </div>

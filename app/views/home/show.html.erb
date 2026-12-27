@@ -10,7 +10,7 @@
       <% unless @plan.current? %>
         <%= link_to "This month", root_path, class: "btn btn-quiet btn-small" %>
       <% end %>
-      <%= link_to icon_label(:chevron_right, @plan.following.strftime("%B")), @plan.following > Date.current ? plan_path(month: month_param(@plan.following)) : root_path(month: month_param(@plan.following)), class: "btn btn-quiet btn-small" %>
+      <%= link_to forward_label(@plan.following.strftime("%B")), @plan.following > Date.current ? plan_path(month: month_param(@plan.following)) : root_path(month: month_param(@plan.following)), class: "btn btn-quiet btn-small" %>
     </p>
   </div>
 </div>

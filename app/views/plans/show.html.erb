@@ -10,7 +10,7 @@
     <p class="month-nav">
       <%= link_to icon_label(:chevron_left, @plan.previous.strftime("%B")), plan_path(month: month_key(@plan.previous)), class: "btn btn-quiet btn-small" %>
       <strong><%= @plan.label %></strong>
-      <%= link_to icon_label(:chevron_right, @plan.following.strftime("%B")), plan_path(month: month_key(@plan.following)), class: "btn btn-quiet btn-small" %>
+      <%= link_to forward_label(@plan.following.strftime("%B")), plan_path(month: month_key(@plan.following)), class: "btn btn-quiet btn-small" %>
       <% unless @plan.current? %><%= link_to "This month", plan_path, class: "btn btn-quiet btn-small" %><% end %>
     </p>
   </div>

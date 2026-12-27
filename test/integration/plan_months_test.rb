@@ -30,6 +30,7 @@ class PlanMonthsTest < ActionDispatch::IntegrationTest
   test "a month to come starts as the plan and changes by itself, and goes back" do
     get root_path
     assert_select ".month-nav a[href=?]", plan_path(month: "2031-01")
+    assert_select ".month-nav a[href=?] > span + svg", plan_path(month: "2031-01") # January >
     get plan_path(month: "2031-04")
     assert_select ".plan-ahead", /April 2031 follows the plan/
     assert_select "a[href=?]", edit_category_path(@groceries, month: "2031-04")
