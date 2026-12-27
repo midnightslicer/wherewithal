@@ -6,7 +6,7 @@ module Api
       before_action :require_change!, only: :destroy
 
       def index
-        rules = current_budget.filing_rules.includes(:category, :created_by).order(:match)
+        rules = current_budget.filing_rules.includes(:category, :income_source, :created_by).order(:match)
         mixed_payees = current_budget.mixed_payees.includes(:created_by).order(:match)
         render json: { rules: rules.map { rule_json(_1) },
                        mixed_payees: mixed_payees.map { mixed_payee_json(_1) } }

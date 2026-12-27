@@ -59,7 +59,13 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   (weekly … yearly), turned into a monthly figure. Income that varies
   (contract work: frequency `varies`) plans on a month they can count on,
   or on what came in the month before (`plans_on`). Any one month's income
-  can be set by hand (`MonthIncome`, the Month page's "Change"). `Category`
+  can be set by hand (`MonthIncome`, the Month page's "Change"). Each source
+  is a box to drop income on, and there's one for other income (a gift):
+  `income_source_id` / `other_income` on the transaction and the rule,
+  read by `IncomeReceived`. A source at $0, or one that brings more than the
+  month counted on, makes that month's income bigger, and so does other
+  income (`IncomeSource#brings_cents_in`); that's worked out, never stored.
+  Income with neither (from before the boxes) is part of the usual pay. `Category`
   is a fixed monthly amount, a percent of income, or a bill every few
   months (plan_type `bill`: the bill, every 2–12 months, a due month that
   anchors the rest); must-pays (`essential`) are planned first. A bill
@@ -76,7 +82,7 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   top and trims the rest (never must-pays, never below what's spent); a
   steady budget isn't trimmed, so over-planning shows as a shortfall.
 - **Sorting.** New transactions land in the tray on the Month page and are
-  dragged onto a category, Income or Transfer (`FilingsController`,
+  dragged onto a category, an income box or Transfer (`FilingsController`,
   `filing_controller.js`). Clicking a card opens the
   places to tap: a panel beside the card on a wide screen, a bottom sheet
   on a phone. "Remember for next time" makes a `FilingRule` (on the

@@ -1,9 +1,16 @@
+<%# What stopped a form from saving: one plain sentence, or a list of them. %>
 <% if object.errors.any? %>
-  <div class="flash-alert" role="alert">
-    <ul>
-      <% object.errors.full_messages.each do |message| %>
-        <li><%= message %></li>
-      <% end %>
-    </ul>
+  <% messages = object.errors.full_messages %>
+  <div class="flash-alert form-errors" role="alert">
+    <%= icon(:alert_circle) %>
+    <% if messages.one? %>
+      <p><%= messages.first %></p>
+    <% else %>
+      <ul>
+        <% messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    <% end %>
   </div>
 <% end %>

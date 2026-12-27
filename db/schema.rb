@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_000300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_26_000200) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -105,12 +105,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000300) do
     t.string "filed_by_agent"
     t.string "entered_by_agent"
     t.integer "refund_of_id"
+    t.integer "income_source_id"
+    t.boolean "other_income", default: false, null: false
     t.index ["bank_account_id"], name: "index_bank_transactions_on_bank_account_id"
     t.index ["budget_id", "filed_as", "occurred_on"], name: "idx_on_budget_id_filed_as_occurred_on_2cba989810"
     t.index ["budget_id", "mercury_id"], name: "index_bank_transactions_on_budget_id_and_mercury_id", unique: true
     t.index ["budget_id", "occurred_on"], name: "index_bank_transactions_on_budget_id_and_occurred_on"
     t.index ["entered_by_id"], name: "index_bank_transactions_on_entered_by_id"
     t.index ["filed_by_id"], name: "index_bank_transactions_on_filed_by_id"
+    t.index ["income_source_id"], name: "index_bank_transactions_on_income_source_id"
     t.index ["refund_of_id"], name: "index_bank_transactions_on_refund_of_id"
   end
 
@@ -165,9 +168,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000300) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "created_by_agent"
+    t.integer "income_source_id"
+    t.boolean "other_income", default: false, null: false
     t.index ["budget_id", "match"], name: "index_filing_rules_on_budget_id_and_match", unique: true
     t.index ["category_id"], name: "index_filing_rules_on_category_id"
     t.index ["created_by_id"], name: "index_filing_rules_on_created_by_id"
+    t.index ["income_source_id"], name: "index_filing_rules_on_income_source_id"
   end
 
   create_table "income_sources", force: :cascade do |t|

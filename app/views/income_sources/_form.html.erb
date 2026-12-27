@@ -16,9 +16,9 @@
         <%= f.label :amount, "One check", hidden: varies, data: { income_form_target: "steady" } %>
         <%= f.label :amount, "A month you can count on", hidden: !varies, data: { income_form_target: "varies" } %>
         <%= f.text_field :amount, value: income_source.amount_cents.to_i.positive? ? income_source.amount : nil,
-                                  inputmode: "decimal", required: true, placeholder: "$0", data: { amount_pick_target: "field" } %>
-        <%= tag.small "What lands in the account, after taxes.", hidden: varies, data: { income_form_target: "steady" } %>
-        <%= tag.small "After taxes, in a lean month. Too low is safer than too high.", hidden: !varies, data: { income_form_target: "varies" } %>
+                                  inputmode: "decimal", placeholder: "$0", autocomplete: "off", data: { amount_pick_target: "field" } %>
+        <%= tag.small "What lands in the account, after taxes. Leave it blank if you can't count on any: it adds to the month when it comes in.", hidden: varies, data: { income_form_target: "steady" } %>
+        <%= tag.small "After taxes, in a lean month. Too low is safer than too high, and blank counts on nothing.", hidden: !varies, data: { income_form_target: "varies" } %>
       </div>
     </div>
 
@@ -30,7 +30,7 @@
         <label class="inline-check choice">
           <%= f.radio_button :plans_on, "amount" %>
           <span><strong>That amount</strong>
-            <small>The same every month. When more comes in, it shows as extra, ready to give a job.</small></span>
+            <small>The same every month. When more comes in, the month grows with it.</small></span>
         </label>
         <label class="inline-check choice">
           <%= f.radio_button :plans_on, "last_month" %>

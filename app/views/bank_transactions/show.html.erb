@@ -73,8 +73,8 @@
   <%= form_with url: transaction_filing_path(@transaction), method: :post do |f| %>
     <div class="form-field">
       <%= f.label :to, "Under" %>
-      <%= f.select :to, filing_choices(@categories),
-                   { selected: (@transaction.filed_as == "category" ? ("category-#{@transaction.single_category.id}" if @transaction.single_category) : @transaction.filed_as),
+      <%= f.select :to, filing_choices(@categories, @transaction.filed_to),
+                   { selected: @transaction.filed_to,
                      prompt: ("Choose…" unless @transaction.sorted? && !@transaction.split?) }, required: true %>
     </div>
     <label class="inline-check"><%= f.check_box :remember, { checked: false, disabled: @mixed_payee }, "1", "0" %> Do this every time for <%= @transaction.payee %></label>

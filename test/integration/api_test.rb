@@ -536,7 +536,7 @@ class ApiTest < ActionDispatch::IntegrationTest
 
     api :patch, api_v1_income_source_path(gig), { frequency: "fortnightly" }
     assert_response :unprocessable_content
-    api :post, api_v1_income_sources_path, { name: "Mystery" }
+    api :post, api_v1_income_sources_path, { name: "Mystery", amount: "lots" }
     assert_response :unprocessable_content
 
     api :delete, api_v1_income_source_path(gig)
@@ -546,7 +546,7 @@ class ApiTest < ActionDispatch::IntegrationTest
   test "rules are listed and forgotten" do
     rule = @budget.filing_rules.create!(match: "kroger", filed_as: "category", category: @groceries, created_by: @member)
     api_get api_v1_rules_path
-    assert_equal [ { "id" => rule.id, "payee" => "kroger", "filed_as" => "category", "category_id" => @groceries.id,
+    assert_equal [ { "id" => rule.id, "payee" => "kroger", "filed_as" => "category", "category_id" => @groceries.id, "income_from" => nil,
                      "files_under" => "Groceries", "made_by" => "Member" } ], json["rules"] # a rule a person made
     api :delete, api_v1_rule_path(rule)
     assert_not FilingRule.exists?(rule.id)

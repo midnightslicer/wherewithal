@@ -20,7 +20,7 @@
               <p class="item-name"><%= link_to source.name, edit_income_source_path(source), class: "card-link", "aria-label": "Change #{source.name}" %></p>
               <div class="item-meta"><span><%= income_source_text(source) %></span></div>
             </div>
-            <% if source.varies? %>
+            <% if source.varies? || @plan.income_from(source) != source.monthly_cents %>
               <strong class="amount"><%= money(@plan.income_from(source)) %> <small>this month</small></strong>
             <% else %>
               <strong class="amount">≈ <%= money(source.monthly_cents) %>/mo</strong>
@@ -29,7 +29,7 @@
         <% end %>
       </ul>
     <% else %>
-      <p class="empty-hint">Put in each paycheck: one check, and how often it comes. Contract or commission work? Choose “It varies” and plan on a month you can count on.</p>
+      <p class="empty-hint">Put in each paycheck: one check, and how often it comes. Something that comes and goes? Leave its amount blank and it adds to the month when it lands. Contract or commission work? Choose “It varies” and plan on a month you can count on.</p>
     <% end %>
     <% if @plan.varies? %>
       <%= render "shared/income_history", history: current_budget.income_history, pickable: false %>
@@ -42,7 +42,7 @@
           <%= @plan.month.strftime("%B") %>: <strong><%= money(@plan.income_planned_cents) %></strong>
           <%= link_to "set by hand", edit_month_income_path(month_param(@plan.month)) %>
         <% else %>
-          <% if @plan.varies? %>
+          <% if @plan.varies? || @plan.income_planned_cents != @plan.income_usual_cents %>
             <%= @plan.month.strftime("%B") %>: <strong><%= money(@plan.income_planned_cents) %></strong>
           <% else %>
             About <strong><%= money(@plan.income_planned_cents) %></strong> a month

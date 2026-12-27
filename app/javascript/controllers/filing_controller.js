@@ -3,7 +3,7 @@ import { Turbo } from "@hotwired/turbo-rails"
 import { markEntered, clearEntered } from "../lib/entered"
 
 // The Month page: pick a transaction up from the tray and drop it on a
-// category (or Income, or Transfer) to file it. With a mouse or pen, press
+// category (or an income box, or Transfer) to file it. With a mouse or pen, press
 // and move to drag it (near the top or bottom edge the page scrolls). On
 // touch there's no dragging at all, since it fights with scrolling: a tap
 // opens the sheet of places (below) and a second tap files it.
@@ -450,6 +450,7 @@ export default class extends Controller {
     const body = new FormData()
     body.append("as", zone.dataset.as)
     if (zone.dataset.categoryId) body.append("category_id", zone.dataset.categoryId)
+    if (zone.dataset.incomeFrom) body.append("income_from", zone.dataset.incomeFrom)
     body.append("remember", this.hasRememberTarget && this.rememberTarget.checked ? "1" : "0")
 
     // Out of the tray at once (on a phone it folds away, so what's below

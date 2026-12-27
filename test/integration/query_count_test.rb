@@ -6,7 +6,7 @@ require "test_helper"
 # everything on it, which mustn't cost a single query more.
 class QueryCountTest < ActionDispatch::IntegrationTest
   LIMITS = {
-    "/" => 15, "/plan" => 9, "/activity" => 10, "/rules" => 8, "/banks" => 8,
+    "/" => 15, "/plan" => 10, "/activity" => 10, "/rules" => 8, "/banks" => 8,
     "/budget" => 11, "/agents" => 7, "/account" => 5, "/account/notifications" => 6
   }.freeze
   API_LIMITS = {

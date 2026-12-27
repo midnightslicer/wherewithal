@@ -3,8 +3,11 @@
 # month). Loads everything in a few queries; the pages and the API
 # both read it.
 #
-# The month's income is the usual figure from the income sources, unless
-# someone set this month by hand (MonthIncome). When income varies, or the
+# The month's income is what the income sources usually bring, or what has
+# come in from one once that's more (IncomeSource#brings_cents_in), plus any
+# other income (a gift): dropping $3,000 on a source that counts on nothing
+# makes the month $3,000 bigger, the percentages with it. Unless someone set
+# this month by hand (MonthIncome), which stands as it is. When income varies, or the
 # month was set by hand, the plan fits itself to it: it fills from the top
 # (must-pays, then percentages, then everything else, in Plan order) and
 # whatever doesn't fit is trimmed for this month only. A steady budget
@@ -46,36 +49,44 @@ class MonthPlan
     @month = month.to_date.beginning_of_month
   end
 
-  # From the income sources, as every month is unless set by hand.
+  # What the income sources usually bring, before anything arrives.
   def income_usual_cents
-    @income_usual_cents ||= budget.income_sources.sum { |source| income_from(source) }
+    @income_usual_cents ||= budget.income_sources.sum { |source| income_counted_on(source) }
+  end
+
+  # What the month plans on unless it's set by hand.
+  def income_unset_cents
+    @income_unset_cents ||= self.class.income_in(budget, month, received)
+  end
+
+  # One month's income from the sources and everything else that came in.
+  def self.income_in(budget, month, received)
+    budget.income_sources.sum { |source| source.brings_cents_in(month, received: received) } + received.other(month)
   end
 
   # What one source brings to this month.
   def income_from(source)
-    @received ||= self.class.received_before(budget, [ month ])
-    source.planned_cents_in(month, received: @received)
+    source.brings_cents_in(month, received: received)
   end
+
+  # What the month counts on from it, and what has come in from it so far.
+  def income_counted_on(source) = source.planned_cents_in(month, received: received)
+  def income_received_from(source) = received.from(source, month)
+  def other_income_cents = received.other(month)
+  # Filed as income under no source: part of the usual pay (AddIncomeBoxes).
+  def unnamed_income_cents = received.unnamed(month)
 
   # Month => what it plans on for income, for many months at once (set by
-  # hand, or the usual figure); CarriedBalances' percentages use it.
+  # hand, or from what comes in); CarriedBalances' percentages use it.
   def self.planned_incomes(budget, months)
     by_hand = budget.month_incomes.where(month: months).pluck(:month, :amount_cents).to_h
-    received = received_before(budget, months)
-    months.to_h { |month| [ month, by_hand[month] || budget.income_sources.sum { |source| source.planned_cents_in(month, received: received) } ] }
-  end
-
-  # What came in the month before each of `months`, read together, if any
-  # source plans on it (IncomeSource#planned_cents_in).
-  def self.received_before(budget, months)
-    return {} unless budget.income_sources.any?(&:follows_last_month?)
-
-    budget.income_received_by_month(months.map(&:prev_month))
+    received = IncomeReceived.new(budget, months.flat_map { |month| [ month.prev_month, month ] })
+    months.to_h { |month| [ month, by_hand[month] || income_in(budget, month, received) ] }
   end
 
   # What this month plans on.
   def income_planned_cents
-    @income_planned_cents ||= set_by_hand ? set_by_hand.amount_cents : income_usual_cents
+    @income_planned_cents ||= set_by_hand ? set_by_hand.amount_cents : income_unset_cents
   end
 
   # This month's income was set by hand (MonthIncome).
@@ -93,9 +104,7 @@ class MonthPlan
   # More came in than the month plans on.
   def extra_cents = [ income_received_cents - income_planned_cents, 0 ].max
 
-  def income_received_cents
-    @income_received_cents ||= filed.where(filed_as: "income").sum(:amount_cents)
-  end
+  def income_received_cents = received.total(month)
 
   # The categories in Plan page order: must pay first, then percentages,
   # then everything else.
@@ -149,6 +158,10 @@ class MonthPlan
   def label = month.strftime("%B %Y")
 
   private
+
+  # This month's income by where it came from (and last month's, for a
+  # source that follows it).
+  def received = @received ||= IncomeReceived.new(budget, [ month.prev_month, month ])
 
   # Category id => cents it gets, filling from the top while income lasts.
   # Must-pays are never trimmed: if they don't fit, it shows as a shortfall.

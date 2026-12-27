@@ -74,24 +74,10 @@ class Budget < ApplicationRecord
   end
 
   # Some income varies (contract work): the plan then fits itself to each
-  # month's income instead of assuming the same paycheck (MonthPlan).
+  # month's income instead of assuming the same paycheck (MonthPlan). One
+  # that counts on nothing can't fall short.
   def income_varies?
-    income_sources.any?(&:varies?)
-  end
-
-  # What was filed as income in `month`, or nil when the bank has nothing
-  # from that far back (so there's no month to go on).
-  def income_received_in(month)
-    month = month.to_date.beginning_of_month
-    income_received_by_month([ month ])[month]
-  end
-
-  # The same for several months in one go: { month => cents }, without the
-  # months the bank has nothing for.
-  def income_received_by_month(months)
-    first = first_transaction_on or return {}
-    months = months.select { |month| first <= month.end_of_month }
-    months.empty? ? {} : received_in(months)
+    income_sources.any? { |source| source.varies? && !source.counts_on_nothing? }
   end
 
   # The months before `month` (up to `count`, oldest first) that the bank

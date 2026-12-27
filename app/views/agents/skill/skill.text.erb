@@ -80,7 +80,9 @@ curl -s -X PUT -H "Authorization: Bearer $WHEREWITHAL_API_KEY" -H "Content-Type:
   `biweekly`, `semimonthly`, `monthly`, `quarterly`, `yearly`). These
   become a monthly figure. Income that `varies` (contract work) plans on
   a month they can count on, or on what came in last month. Any single
-  month's income can be set by hand.
+  month's income can be set by hand. One at $0 (a side business) counts on
+  nothing, and what comes in from it makes its month bigger. So does
+  **other income** (gifts). The percentages grow with it.
 - **Categories** come in three plan types:
   - `amount`: a set amount each month.
   - `percent`: a share of the month's income.
@@ -160,7 +162,8 @@ because unsorted spending doesn't count yet.
    how this family has filed payees before.
 2. Call `GET /api/v1/transactions?unsorted=true&limit=200`.
 3. Decide on each transaction:
-   - Paychecks are `income`. A merchant refund normally keeps the purchase's
+   - Paychecks are `income`, with `income_from` the income source they're
+     from. Gifts and one-off money are `income` with `income_from: "other"`. A merchant refund normally keeps the purchase's
      categories and links to it with `refund_of_id` (see the refund job below).
    - Moves between their own accounts are `transfer`. That includes card
      autopay, "Mercury Credit" or "Mercury Checking ••1234" lines, and

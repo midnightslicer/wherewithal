@@ -14,7 +14,7 @@ class HomeTest < ActionDispatch::IntegrationTest
     assert_select ".envelope[data-as=category]", 3
     assert_select ".drop-zone[data-as=income]"
     assert_select ".drop-zone[data-as=transfer]"
-    assert_select ".file-sheet .sheet-zone", 5 # the phone's sheet: income, transfer and the three categories
+    assert_select ".file-sheet .sheet-zone", 6 # the phone's sheet: the paycheck, other income, transfer and the three categories
   end
 
   test "a bank that stopped working is shown until it's reconnected, and no longer" do

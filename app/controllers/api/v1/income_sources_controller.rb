@@ -16,12 +16,8 @@ module Api
       end
 
       def create
-        source = current_budget.income_sources.new(frequency: "monthly")
+        source = current_budget.income_sources.new(frequency: "monthly", amount_cents: 0)
         assign(source)
-        unless params.key?(:amount) || params.key?(:amount_cents)
-          raise Refused, "Send amount (or amount_cents): one check, or for income that varies, a month they can count on."
-        end
-
         source.save!
         tell_others("added #{source.name} to the income")
         render_done("Added #{source.name}: #{saved_text(source)}.", status: :created, income_source: income_source_json(source))
@@ -66,7 +62,9 @@ module Api
       end
 
       def saved_text(source)
-        if source.follows_last_month?
+        if source.counts_on_nothing?
+          "nothing to count on, so what comes in adds to its month"
+        elsif source.follows_last_month?
           "it varies, planning on what came in the month before (#{money(source.planned_cents_in(Date.current))} this month)"
         elsif source.varies?
           "it varies, counting on #{money(source.monthly_cents)} a month"

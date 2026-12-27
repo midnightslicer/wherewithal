@@ -28,8 +28,10 @@ namespace :demo do
     card = budget.bank_accounts.create!(mercury_connection: connection, mercury_id: "demo-credit", name: "Mercury credit", account_type: "credit",
                                         current_balance_cents: -84_211)
 
-    budget.income_sources.create!(name: "Dylan's paycheck", amount: "2,850", frequency: "biweekly")
+    pay = budget.income_sources.create!(name: "Dylan's paycheck", amount: "2,850", frequency: "biweekly")
     budget.income_sources.create!(name: "Sam's paycheck", amount: "1,900", frequency: "semimonthly")
+
+    side = budget.income_sources.create!(name: "Side business", amount: "", frequency: "monthly")
 
     cats = {}
     [ [ "Rent", true, "1650" ], [ "Electric", true, "140" ], [ "Gas", true, "60" ], [ "Internet", true, "75" ], [ "Car insurance", true, "118" ] ].each do |name, must, amount|
@@ -54,7 +56,8 @@ namespace :demo do
                                            kind: "debitCardTransaction", counterparty_name: payee, occurred_at: date.noon, occurred_on: date,
                                            posted_at: date.noon)
       case filed
-      when "income" then t.file!(as: "income", by: user)
+      when "income" then t.file!(as: "income", income_from: pay, by: user)
+      when IncomeSource then t.file!(as: "income", income_from: filed, by: user)
       when "transfer" then t.file!(as: "transfer", by: user)
       when String then t.file!(as: "category", category: cats.fetch(filed), by: [ user, partner ].sample)
       end
@@ -76,6 +79,7 @@ namespace :demo do
     add.(7, "Riverside Gas Co", -5_810)
     add.(8, "Amazon", -3_399, account: card, status: "pending")
     add.(8, "Venmo from Grandma", 5_000)
+    add.(8, "Website client", 60_000, filed: side)
     add.(9, "Sonic Fiber", -7_500)
     add.(9, "Little Gym", -8_900, account: card)
 

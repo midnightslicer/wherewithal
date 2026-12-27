@@ -238,7 +238,7 @@ class CarriedBalancesTest < ActiveSupport::TestCase
     spend(car, "Feb", 1_000)
     spend(fun, "Mar", 1_000)
     queries = 0
-    counter = ->(*, payload) { queries += 1 if payload[:sql].include?("strftime") }
+    counter = ->(*, payload) { queries += 1 if payload[:sql].include?("transaction_slices") && payload[:sql].include?("strftime") }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { @budget.plan(month("Dec")).lines }
     assert_equal 1, queries
   end

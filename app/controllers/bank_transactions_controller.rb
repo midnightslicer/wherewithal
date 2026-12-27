@@ -9,7 +9,7 @@ class BankTransactionsController < ApplicationController
   def index
     @month = month_param
     scope = current_budget.bank_transactions.where(bank_account_id: current_budget.bank_accounts.select(:id))
-                          .in_month(@month).includes(:filed_by, slices: :category).newest_first
+                          .in_month(@month).includes(:filed_by, :income_source, slices: :category).newest_first
     @accounts = current_budget.bank_accounts.in_display_order.to_a
     if (account = @accounts.find { _1.id.to_s == params[:account].to_s })
       @account = account

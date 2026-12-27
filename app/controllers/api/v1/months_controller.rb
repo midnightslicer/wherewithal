@@ -47,6 +47,7 @@ module Api
             usual_cents: plan.income_usual_cents,
             set_by_hand: plan.set_by_hand.present?,
             received_cents: plan.income_received_cents,
+            other_cents: plan.other_income_cents,
             extra_cents: plan.extra_cents,
             varies: plan.varies?
           },
@@ -57,7 +58,8 @@ module Api
           trimmed_for_lean_month_cents: plan.trimmed_cents,
           unsorted_count: plan.unsorted_count,
           income_sources: current_budget.income_sources.map { |source|
-            { id: source.id, name: source.name, this_month_cents: plan.income_from(source) }
+            { id: source.id, name: source.name, this_month_cents: plan.income_from(source),
+              received_cents: plan.income_received_from(source) }
           },
           categories: plan.lines.map { |line| line_json(line, plan.month) }
         }

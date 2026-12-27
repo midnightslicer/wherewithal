@@ -94,7 +94,9 @@ module BudgetHelper
 
   # "$2,850 every two weeks", or for income that varies, what it plans on.
   def income_source_text(source)
-    if source.follows_last_month?
+    if source.counts_on_nothing?
+      "Nothing to count on · adds to the month when it comes in"
+    elsif source.follows_last_month?
       "It varies · plans on what came in the month before"
     elsif source.varies?
       "It varies · counts on #{money(source.amount_cents)} a month"
@@ -125,9 +127,13 @@ module BudgetHelper
   end
 
   # The choices in a transaction's "File under" menu: [label, value].
-  def filing_choices(categories)
+  # `selected` keeps plain Income on the list for something filed there
+  # before income had boxes.
+  def filing_choices(categories, selected = nil)
     choices = categories.map { |category| [ category.name, "category-#{category.id}" ] }
-    choices + [ [ "Income", "income" ], [ "Transfer between our accounts", "transfer" ] ]
+    choices += current_budget.income_sources.map { |source| [ "Income: #{source.name}", "income-#{source.id}" ] }
+    choices << [ "Income", "income" ] if selected == "income"
+    choices + [ [ "Other income (a gift, say)", "income-other" ], [ "Transfer between accounts", "transfer" ] ]
   end
 
   # The time zone menu: US zones first, then the rest, as time_zone_select

@@ -58,7 +58,7 @@ class CarriedCategoriesTest < ActionDispatch::IntegrationTest
     post categories_path, params: { category: { name: "Car insurance", plan_type: "bill", amount: "900", every_months: "6",
                                                 due_month: @month.strftime("%Y-%m"), set_aside: "lots" } }
     assert_response :unprocessable_content
-    assert_select ".flash-alert li", /Already set aside isn't an amount we can read/
+    assert_select ".form-errors p", /Already set aside isn't an amount we can read/
   end
 
   test "changing a bill shows what's set aside so far and preselects its next due month" do

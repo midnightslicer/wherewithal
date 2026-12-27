@@ -18,6 +18,9 @@ class BankTransaction < ApplicationRecord
   belongs_to :bank_account
   belongs_to :entered_by, class_name: "User", optional: true # who typed it in (cash)
   belongs_to :filed_by, class_name: "User", optional: true
+  # Which income it is (only when filed as income); `other_income` is a gift
+  # and the like, and neither is income from before there was a choice.
+  belongs_to :income_source, optional: true
   belongs_to :refund_of, class_name: "BankTransaction", optional: true
 
   has_many :slices, -> { order(:position, :id) }, class_name: "TransactionSlice", dependent: :delete_all,
@@ -112,7 +115,8 @@ class BankTransaction < ApplicationRecord
 
   # Files it: into a category, as income or as a transfer. A category filing
   # is one slice. Income, transfer and unfiling collapse any old slices.
-  def file!(as:, category: nil, by: nil, via: "person", agent: nil)
+  # `income_from`: for income, an IncomeSource or :other.
+  def file!(as:, category: nil, income_from: nil, by: nil, via: "person", agent: nil)
     transaction do
       read_again
       self.filed_as = as
@@ -121,6 +125,7 @@ class BankTransaction < ApplicationRecord
       self.filed_by_agent = (agent if via == "agent")
       self.filed_at = Time.current
       self.refund_of = nil
+      settle_income(as, income_from)
       if as == "category"
         if category.nil? || category.budget_id != budget_id
           errors.add(:base, "Choose a category on this budget")
@@ -150,6 +155,7 @@ class BankTransaction < ApplicationRecord
         raise ActiveRecord::RecordInvalid.new(self.tap { _1.errors.add(:refund_of, "must be a charge on this budget") })
       end
       self.filed_as = "category"
+      settle_income("category", nil)
       self.filed_by = by
       self.filed_via = via
       self.filed_by_agent = (agent if via == "agent")
@@ -172,6 +178,7 @@ class BankTransaction < ApplicationRecord
       read_again
       self.slices = [] unless split?
       self.filed_as = nil
+      settle_income(nil, nil)
       self.filed_by = nil
       self.filed_via = nil
       self.filed_by_agent = nil
@@ -201,8 +208,21 @@ class BankTransaction < ApplicationRecord
     case filed_as
     when "category"
       split? ? "Split across #{slices.size} categories" : (single_category&.name || "A removed category")
-    when "income" then "Income"
+    when "income" then income_name || "Income"
     when "transfer" then "Transfer"
+    end
+  end
+
+  # "Dylan's paycheck", "Other income", or nil.
+  def income_name = other_income? ? "Other income" : income_source&.name
+
+  # Where it's filed as the menus say it: "category-12", "income-5",
+  # "income-other", "income", "transfer", or nil.
+  def filed_to
+    case filed_as
+    when "category" then ("category-#{single_category.id}" if single_category)
+    when "income" then [ "income", other_income? ? "other" : income_source_id ].compact.join("-")
+    else filed_as
     end
   end
 
@@ -216,6 +236,16 @@ class BankTransaction < ApplicationRecord
   # transaction writes at a time, so what's read here is what's replaced.
   def read_again
     reload unless new_record? || @just_read
+  end
+
+  def settle_income(as, from)
+    from = nil unless as == "income"
+    if from.is_a?(IncomeSource) && from.budget_id != budget_id
+      errors.add(:base, "Choose income on this budget")
+      raise ActiveRecord::RecordInvalid.new(self)
+    end
+    self.income_source = (from if from.is_a?(IncomeSource))
+    self.other_income = from == :other
   end
 
   def slices_match_filing

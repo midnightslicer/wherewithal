@@ -133,16 +133,22 @@ module Api
         raise Refused, "#{name} isn't a date like 2026-11-24."
       end
 
-      # Where to file something, from file_as (+ category_id): [as, category].
+      # Where to file something, from file_as (+ category_id, or income_from: an
+      # income source's id or "other"): [as, category, income_from].
       # Callers deal with "unsorted" first.
-      def filing_target(file_as = params[:file_as], category_id = params[:category_id])
+      def filing_target(file_as = params[:file_as], category_id = params[:category_id], income_from = params[:income_from])
         file_as = file_as.to_s
         unless BankTransaction::FILED_AS.include?(file_as)
           raise Refused, "file_as must be category (with category_id), income or transfer, or unsorted to put it back in the tray."
         end
 
         category = find!(current_budget.categories, category_id, "category") if file_as == "category"
-        [ file_as, category ]
+        if file_as == "income" && income_from.present?
+          income_from = income_from.to_s == "other" ? :other : find!(current_budget.income_sources, income_from, "income source")
+        else
+          income_from = nil
+        end
+        [ file_as, category, income_from ]
       end
 
       # Tells the others on the budget, as the Plan page does ("Hermes added
@@ -184,6 +190,7 @@ module Api
           mercury_category: transaction.mercury_category.presence,
           filed_as: transaction.filed_as,
           category_id: transaction.single_category&.id,
+          income_from: (transaction.other_income? ? "other" : transaction.income_source_id),
           slices: transaction.slices.sort_by { [ _1.position, _1.id ] }.map { slice_json(_1) },
           split: transaction.split?,
           refund_of_id: transaction.refund_of_id,
@@ -230,7 +237,7 @@ module Api
         }.compact
       end
 
-      # `received`: what came in the month before, read once for a list of them.
+      # `received`: what came in lately, read once for a list of them.
       def income_source_json(source, received: nil)
         {
           id: source.id,
@@ -240,14 +247,17 @@ module Api
           frequency_label: source.frequency_label,
           plans_on: (source.plans_on if source.varies?),
           monthly_cents: source.monthly_cents,
-          this_month_cents: source.planned_cents_in(Date.current.beginning_of_month, received: received)
+          this_month_cents: source.brings_cents_in(Date.current.beginning_of_month, received: received || received_lately)
         }.compact
       end
 
       def income_sources_json
-        received = MonthPlan.received_before(current_budget, [ Date.current.beginning_of_month ])
+        received = received_lately
         current_budget.income_sources.map { income_source_json(_1, received: received) }
       end
+
+      # This month and the one before.
+      def received_lately = IncomeReceived.new(current_budget, [ Date.current.prev_month, Date.current ])
 
       def account_json(account)
         {
@@ -271,6 +281,7 @@ module Api
 
       def rule_json(rule)
         { id: rule.id, payee: rule.match, filed_as: rule.filed_as, category_id: rule.category_id,
+          income_from: (rule.other_income? ? "other" : rule.income_source_id),
           files_under: rule.label, made_by: rule.made_by_name }
       end
     end

@@ -83,7 +83,7 @@
 
     <%# Income that varies: when a month brings more than it planned on,
         one tap plans on what came in (the percentages grow with it). %>
-    <% if @plan.varies? && @plan.extra_cents.positive? %>
+    <% if (@plan.varies? || @plan.set_by_hand) && @plan.extra_cents.positive? %>
       <div class="income-extra">
         <p><%= icon(:download) %> <span><strong><%= money(@plan.extra_cents) %> more</strong> came in than <%= @plan.month.strftime("%B") %> planned on.</span></p>
         <%= button_to "Plan #{@plan.month.strftime('%B')} on #{money(@plan.income_received_cents)}", month_income_path(month_param(@plan.month)),
@@ -96,16 +96,28 @@
       </p>
     <% end %>
 
+    <%# One box for each income, and one for the rest (a gift). What comes in
+        beyond what the month counted on makes the month bigger. %>
     <div class="plain-zones">
-    <div class="drop-zone drop-zone-plain" data-filing-target="zone" data-as="income" data-label="Income">
-      <span><%= icon(:download) %> Income</span>
-      <strong><%= money(@plan.income_received_cents) %></strong>
+    <% current_budget.income_sources.each do |source| %>
+      <div class="drop-zone drop-zone-plain" data-filing-target="zone" data-as="income" data-income-from="<%= source.id %>" data-label="<%= source.name %>">
+        <span><%= icon(:download) %> <%= source.name %></span>
+        <span class="zone-figures"><strong><%= money(@plan.income_received_from(source)) %></strong>
+          <% if (counted_on = @plan.income_counted_on(source)).positive? %><small>of <%= money(counted_on) %></small><% end %></span>
+      </div>
+    <% end %>
+    <div class="drop-zone drop-zone-plain" data-filing-target="zone" data-as="income" data-income-from="other" data-label="Other income">
+      <span><%= icon(:download) %> Other income</span>
+      <span class="zone-figures"><strong><%= money(@plan.other_income_cents) %></strong></span>
     </div>
     <div class="drop-zone drop-zone-plain" data-filing-target="zone" data-as="transfer" data-label="Transfer">
-      <span><%= icon(:transfer) %> Transfer between our accounts</span>
+      <span><%= icon(:transfer) %> Transfer between accounts</span>
       <small>Counts nowhere</small>
     </div>
     </div>
+    <% if @plan.unnamed_income_cents.positive? && current_budget.income_sources.any? %>
+      <p class="form-hint"><%= money(@plan.unnamed_income_cents) %> was filed as Income before there was a box for each. It counts as part of the usual pay.</p>
+    <% end %>
 
     <% if @plan.lines.empty? %>
       <div class="empty-state">
@@ -163,8 +175,11 @@
     <%= turbo_frame_tag "split_editor", hidden: true, data: { filing_target: "splitEditor", action: "turbo:submit-end->filing#splitSaved" } %>
     <button type="button" class="btn btn-quiet btn-small tray-split" data-action="filing#editSplit"><%= icon(:split) %> <span data-split-label>Split across categories</span></button>
     <div class="file-sheet-zones">
-      <div class="sheet-zone is-income" data-filing-target="zone" data-as="income" data-label="Income"><%= icon(:download) %> Income</div>
-      <div class="sheet-zone" data-filing-target="zone" data-as="transfer" data-label="Transfer"><%= icon(:transfer) %> Transfer</div>
+      <% current_budget.income_sources.each do |source| %>
+        <div class="sheet-zone is-plain" data-filing-target="zone" data-as="income" data-income-from="<%= source.id %>" data-label="<%= source.name %>"><%= icon(:download, shared: true) %> <span><%= source.name %></span></div>
+      <% end %>
+      <div class="sheet-zone is-plain" data-filing-target="zone" data-as="income" data-income-from="other" data-label="Other income"><%= icon(:download, shared: true) %> <span>Other income</span></div>
+      <div class="sheet-zone is-plain" data-filing-target="zone" data-as="transfer" data-label="Transfer"><%= icon(:transfer) %> Transfer</div>
       <% @plan.lines.each do |line| %>
         <div class="sheet-zone<%= ' is-must-pay' if line.category.essential? %><%= ' is-over-plan' if line.over? %>" data-filing-target="zone" data-as="category"
              data-category-id="<%= line.category.id %>" data-label="<%= line.category.name %>">

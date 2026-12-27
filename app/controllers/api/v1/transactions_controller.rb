@@ -16,7 +16,7 @@ module Api
       # text, transaction note, slice notes and receipt items);
       # include_uncounted=true; limit; page.
       def index
-        scope = current_budget.bank_transactions.includes(:bank_account, :filed_by, :entered_by, slices: :category).newest_first
+        scope = current_budget.bank_transactions.includes(:bank_account, :income_source, :filed_by, :entered_by, slices: :category).newest_first
         scope = scope.counted unless boolean_param(:include_uncounted)
         scope = filter(scope)
         limit = (params[:limit].presence || PER_PAGE).to_i.clamp(1, MAX_PER_PAGE)
@@ -114,8 +114,9 @@ module Api
         amount = money_param(:amount)
         attributes[:amount] = amount if amount
         if params.key?(:file_as)
-          as, category = params[:file_as] == "unsorted" ? [ nil, nil ] : filing_target
-          attributes[:to] = category ? "category-#{category.id}" : as.to_s
+          as, category, income_from = params[:file_as] == "unsorted" ? [] : filing_target
+          target = category&.id || (income_from == :other ? "other" : income_from&.id)
+          attributes[:to] = [ as, target ].compact.join("-")
         end
         attributes
       end

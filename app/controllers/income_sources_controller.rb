@@ -45,7 +45,9 @@ class IncomeSourcesController < ApplicationController
 
   # What the source now brings to the plan, for the notice.
   def saved_text
-    if @income_source.follows_last_month?
+    if @income_source.counts_on_nothing?
+      "nothing to count on, so what comes in adds to its month"
+    elsif @income_source.follows_last_month?
       "#{helpers.money(@income_source.planned_cents_in(Date.current))} this month, from what came in last month"
     elsif @income_source.varies?
       "counting on #{helpers.money(@income_source.monthly_cents)} a month"

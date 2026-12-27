@@ -6,7 +6,8 @@ require "csv"
 # for tax software, a printout, or editing in a spreadsheet. A split
 # transaction has one row per slice, all sharing its Transaction ID: Amount
 # is that slice's part, so the column adds up, and Bank total is the whole
-# charge. (Cash has no Bank total.)
+# charge. (Cash has no Bank total.) For income, Category says which: the
+# income source's name, or "Other income".
 # Cancelled and failed ones are left out: they never moved money.
 #
 # In (Import): the same columns, or an older download's, where Amount was
@@ -36,7 +37,7 @@ module TransactionsCsv
 
   def generate(budget, from:, to:, account: nil)
     scope = budget.bank_transactions.where(occurred_on: from..to).where.not(status: BankTransaction::VOID)
-                  .includes(:bank_account, slices: :category).order(:occurred_on, :occurred_at, :id)
+                  .includes(:bank_account, :income_source, slices: :category).order(:occurred_on, :occurred_at, :id)
     scope = scope.where(bank_account: account) if account
     # A byte-order mark, so Excel reads names like "Café" as UTF-8.
     "﻿" + CSV.generate(headers: HEADERS, write_headers: true) do |csv|
@@ -58,7 +59,7 @@ module TransactionsCsv
       text(transaction.counterparty_name.presence || transaction.bank_description),
       signed_amount(slice ? slice.amount_cents : transaction.amount_cents),
       FILED_AS_LABELS[transaction.filed_as],
-      text((category.name if transaction.filed_as == "category")),
+      text((transaction.filed_as == "income" ? transaction.income_name : (category.name if transaction.filed_as == "category"))),
       text(transaction.bank_account&.label),
       text(transaction.note),
       text(transaction.bank_description),
@@ -148,7 +149,8 @@ module TransactionsCsv
             if as.nil?
               transaction.unfile! if transaction.sorted?
             elsif filing_differs?(transaction, change.filing)
-              transaction.file!(as: as, category: (categories.fetch(name.downcase) if as == "category"), by: @by)
+              transaction.file!(as: as, category: (categories.fetch(name.downcase) if as == "category"),
+                                income_from: (income_named(name) if as == "income"), by: @by)
             end
           end
         end
@@ -183,7 +185,7 @@ module TransactionsCsv
       elsif headers.key?("bank total") then "Amount"
       end
       ids = rows.map { cell(_1, "Transaction ID") }.compact_blank
-      @known = @budget.bank_transactions.includes(:bank_account, slices: :category).where(mercury_id: ids).index_by(&:mercury_id)
+      @known = @budget.bank_transactions.includes(:bank_account, :income_source, slices: :category).where(mercury_id: ids).index_by(&:mercury_id)
       @accounts = @budget.bank_accounts.where.not(account_type: "cash").index_by(&:mercury_id)
       @categories = @budget.categories.index_by { _1.name.downcase }
 
@@ -237,7 +239,7 @@ module TransactionsCsv
       end
 
       filing = filings.first
-      filing = [ existing.filed_as, (existing.single_category&.name if existing.filed_as == "category") ] if filing == :keep && existing
+      filing = [ existing.filed_as, existing.filed_as == "category" ? existing.single_category&.name : existing.income_name ] if filing == :keep && existing
 
       if existing
         previous_changes = changes.size
@@ -413,6 +415,8 @@ module TransactionsCsv
           return :unreadable
         end
       return nil if as.nil?
+      # An income it doesn't name (or a leftover category) leaves which one alone.
+      return [ as, income_label(name) || (existing.income_name if existing&.filed_as == "income") ] if as == "income"
       return [ as, nil ] unless as == "category"
       if name.blank? || name.length > 60
         problem(line, name.blank? ? "is filed under Category but names no category" : "names a category longer than 60 characters")
@@ -508,7 +512,20 @@ module TransactionsCsv
       return transaction.filed_as.present? if as.nil?
       return true unless transaction.filed_as == as
       return false if as == "category" && transaction.split?
+      return name.present? && !transaction.income_name.to_s.casecmp?(name) if as == "income"
       as == "category" && !transaction.single_category&.name.to_s.casecmp?(name)
+    end
+
+    # The income called that, as BankTransaction#file! takes it, or nil.
+    def income_named(name)
+      return if name.blank?
+
+      @budget.income_sources.find { _1.name.casecmp?(name) } || (:other if name.casecmp?("Other income"))
+    end
+
+    def income_label(name)
+      found = income_named(name)
+      found == :other ? "Other income" : found&.name
     end
 
     def bank_details_differ?(row, transaction)

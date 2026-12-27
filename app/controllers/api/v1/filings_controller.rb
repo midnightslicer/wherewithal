@@ -3,7 +3,7 @@
 # or back to unsorted. `remember` makes a FilingRule, which files the rest
 # of the tray from that payee and every later one on arrival.
 #
-#   PUT    /transactions/:id/filing  {file_as, category_id, remember}
+#   PUT    /transactions/:id/filing  {file_as, category_id, income_from, remember}
 #   DELETE /transactions/:id/filing  back to the tray
 #   POST   /filings                  {filings: [{transaction_id, file_as, category_id, remember}, …]}
 #
@@ -21,8 +21,8 @@ module Api
           return destroy
         end
 
-        as, category = filing_target
-        also, remembered = file(transaction, as, category, remember: boolean_param(:remember))
+        as, category, income_from = filing_target
+        also, remembered = file(transaction, as, category, income_from, remember: boolean_param(:remember))
         after_filing
         message = "Filed #{transaction.payee} (#{money(transaction.amount_cents)}) under #{transaction.filing_label}."
         message += " #{also} other#{'s' unless also == 1} from them went there too." if also.positive?
@@ -51,11 +51,11 @@ module Api
           # Read in here, so nobody can file one in between (BankTransaction#read_again).
           preload(items)
           planned = items.each_with_index.map { |item, index| plan_one(item, index) }
-          planned.each do |transaction, as, category, remember|
+          planned.each do |transaction, as, category, income_from, remember|
             if as == "unsorted"
               transaction.unfile!
             else
-              count, made_rule, mixed = file(transaction, as, category, remember: remember)
+              count, made_rule, mixed = file(transaction, as, category, income_from, remember: remember)
               also += count
               ignored += 1 if mixed
             end
@@ -76,6 +76,7 @@ module Api
       # What a batch refers to, read together rather than item by item.
       def preload(items)
         current_budget.categories.load
+        current_budget.income_sources.load
         @transactions = load_transactions(items.filter_map { |item| item[:transaction_id].to_s.to_i if item.respond_to?(:permit) })
         @transactions.each_value { _1.just_read = true }
       end
@@ -84,28 +85,28 @@ module Api
       # changes which payees are mixed.
       def load_transactions(ids)
         @mixed_payees ||= current_budget.mixed_payees.pluck(:match).to_set
-        current_budget.bank_transactions.includes(:bank_account, :filed_by, :entered_by, slices: :category)
+        current_budget.bank_transactions.includes(:bank_account, :income_source, :filed_by, :entered_by, slices: :category)
                       .where(id: ids).each { _1.mixed_payee_matches = @mixed_payees }.index_by(&:id)
       end
 
-      # [transaction, as, category, remember] for one item, or Refused
+      # [transaction, as, category, income_from, remember] for one item, or Refused
       # naming which one is wrong.
       def plan_one(item, index)
-        item = item.respond_to?(:permit) ? item.permit(:transaction_id, :file_as, :category_id, :remember) : {}
+        item = item.respond_to?(:permit) ? item.permit(:transaction_id, :file_as, :category_id, :income_from, :remember) : {}
         transaction = @transactions[item[:transaction_id].to_s.to_i] or
           raise Refused.new("No transaction #{item[:transaction_id]} in this budget.", status: :not_found)
-        return [ transaction, "unsorted", nil, false ] if item[:file_as].to_s == "unsorted"
+        return [ transaction, "unsorted", nil, nil, false ] if item[:file_as].to_s == "unsorted"
 
-        as, category = filing_target(item[:file_as], item[:category_id])
-        [ transaction, as, category, ActiveModel::Type::Boolean.new.cast(item[:remember]) || false ]
+        as, category, income_from = filing_target(item[:file_as], item[:category_id], item[:income_from])
+        [ transaction, as, category, income_from, ActiveModel::Type::Boolean.new.cast(item[:remember]) || false ]
       rescue Refused => error
         raise Refused.new("Nothing was filed. Filing #{index + 1} (transaction #{item[:transaction_id].inspect}): #{error.message}", status: error.status)
       end
 
       # Returns [how many more a new rule filed, whether a rule was made,
       # whether a mixed payee kept us from making one].
-      def file(transaction, as, category, remember:)
-        transaction.file!(as: as, category: category, by: current_user, via: "agent", agent: agent_name)
+      def file(transaction, as, category, income_from, remember:)
+        transaction.file!(as: as, category: category, income_from: income_from, by: current_user, via: "agent", agent: agent_name)
         if remember && transaction.mixed_payee
           return [ 0, false, true ]
         end
