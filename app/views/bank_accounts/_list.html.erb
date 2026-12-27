@@ -9,7 +9,6 @@
           <div class="item-meta">
             <span><%= account.credit? ? "Credit card" : (account.kind.presence || "Account").to_s.humanize %></span>
             <% if account.current_balance_cents %><span><%= balance_text(account) %></span><% end %>
-            <% unless account.included? %><span>Not counted in the budget</span><% end %>
           </div>
         </div>
         <div class="item-actions">
