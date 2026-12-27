@@ -397,6 +397,8 @@ export default class extends Controller {
       this.onResize ||= () => this.drop()
       window.addEventListener("scroll", this.onReflow, { capture: true, passive: true })
       window.addEventListener("resize", this.onResize)
+      this.sheetSize ||= new ResizeObserver(() => { if (this.sheetItem) this.placeBeside() }) // the split editor is taller
+      this.sheetSize.observe(this.sheetTarget)
     } else {
       this.keepClear(item)
     }
@@ -407,8 +409,9 @@ export default class extends Controller {
   placeBeside() {
     const sheet = this.sheetTarget
     const card = this.sheetItem.getBoundingClientRect()
-    const { width, height } = sheet.getBoundingClientRect()
-    const margin = 16
+    // Not getBoundingClientRect: it's smaller while the sheet grows in.
+    const { offsetWidth: width, offsetHeight: height } = sheet
+    const margin = 24 // as in .file-sheet.is-beside's max-height
     let left = card.right + 12
     if (left + width > window.innerWidth - margin) left = Math.max(margin, card.left - width - 12)
     const top = Math.min(Math.max(margin, card.top - 8), window.innerHeight - height - margin)
@@ -429,6 +432,7 @@ export default class extends Controller {
     this.sheetOpen = false
     window.removeEventListener("scroll", this.onReflow, { capture: true })
     window.removeEventListener("resize", this.onResize)
+    this.sheetSize?.disconnect()
     this.sheetItem = null
     this.sheetTarget.hidden = true
     if (this.hasBackdropTarget) this.backdropTarget.hidden = true

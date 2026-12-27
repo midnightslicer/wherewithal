@@ -765,7 +765,7 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 .file-sheet.is-beside {
   inset: auto;
   width: min(30rem, calc(100vw - 2rem));
-  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 48px); /* 24px clear above and below (placeBeside) */
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -909,7 +909,7 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
 .tray-split { width: 100%; margin-bottom: 0.5rem; } /* the same step as the zones below */
 .file-sheet.is-editing-split :is(.file-sheet-zones, .file-sheet-remember, .tray-split) { display: none; }
 .file-sheet.is-loading-split .tray-split { cursor: progress; }
-.file-sheet.is-editing-split { max-height: 82vh; }
+.file-sheet.is-editing-split:not(.is-beside) { max-height: 82vh; }
 @media (max-width: 479px) {
   .split-row { padding: 0.75rem; }
   .split-amount-row { grid-template-columns: minmax(0, 1fr) 7rem; }
