@@ -5,17 +5,33 @@
 # pay" ones (`essential`) are the non-negotiable bills: the Plan page fills
 # those in first and plans everything else around what's left.
 #
+# All of that is kept by month (Planned): the row is only the name and where
+# it sits in the list, which are the same in every month.
+#
 # Bills always carry their balance from month to month; the others do when
-# `carry_over` is ticked. `carries_from` is the month the balance starts
+# `carry_over` is ticked. A percent's share can be rounded up to the next
+# $5 (`round_up`). `carries_from` is the month the balance starts
 # (when the bill was added, or carrying was turned on); CarriedBalances does
 # the arithmetic.
 class Category < ApplicationRecord
-  include RefreshesBudget
+  include Planned
 
   PLAN_TYPES = %w[amount percent bill].freeze
   # How often a bill comes: months => what the form says.
   BILL_EVERY = { 2 => "Every 2 months", 3 => "Every 3 months", 4 => "Every 4 months",
                  6 => "Every 6 months", 12 => "Once a year" }.freeze
+  ROUND_UP_TO_CENTS = 5_00
+
+  plans :essential, :boolean, default: false
+  plans :plan_type, :string, default: "amount"
+  plans :amount_cents, :integer, default: 0
+  plans :percent_bps, :integer, default: 0
+  plans :round_up, :boolean, default: false
+  plans :every_months, :integer
+  plans :due_on, :date
+  plans :set_aside_cents, :integer, default: 0
+  plans :carry_over, :boolean, default: false
+  plans :carries_from, :date
 
   belongs_to :budget
   has_many :transaction_slices, dependent: :restrict_with_exception
@@ -26,12 +42,14 @@ class Category < ApplicationRecord
   validates :amount_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than: 100_000_000_00 }
   validates :percent_bps, numericality: { only_integer: true, in: 0..10_000 }
   validates :set_aside_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than: 100_000_000_00 }
-  validate :name_unused, if: -> { name.present? && archived_at.nil? }
+  validate :name_unused, if: -> { name.present? }
   validate :bill_complete, if: :bill?
+
+  scope :named, ->(name) { where("LOWER(name) = ?", name.squish.downcase) }
 
   normalizes :name, with: ->(name) { name.squish }
 
-  before_create { self.position = (budget.all_categories.maximum(:position) || 0) + 1 if position.zero? }
+  before_create { self.position = (budget.categories.maximum(:position) || 0) + 1 if position.zero? }
   before_save :settle_carrying
 
   attr_reader :amount_error
@@ -97,7 +115,9 @@ class Category < ApplicationRecord
   # leaving any carried balance aside. A bill's share really depends on
   # what's set aside (CarriedBalances works it out); this is its even share.
   def planned_cents(income_cents)
-    if percent? then (income_cents * percent_bps / 10_000.0).round
+    if percent?
+      share = (income_cents * percent_bps / 10_000.0).round
+      round_up? ? share.ceildiv(ROUND_UP_TO_CENTS) * ROUND_UP_TO_CENTS : share
     elsif bill? then Category.whole_dollars_up(amount_cents.to_f / every_months)
     else amount_cents
     end
@@ -129,18 +149,8 @@ class Category < ApplicationRecord
 
   def every_label = BILL_EVERY.fetch(every_months, "Every #{every_months} months")
 
-  # Removing one that transactions were filed under keeps it (archived), so
-  # past months still say where the money went, including receipt slices.
-  def retire!
-    if transaction_slices.exists?
-      transaction do
-        filing_rules.delete_all
-        update!(archived_at: Time.current)
-      end
-    else
-      destroy!
-    end
-  end
+  # Something is filed under it.
+  def used? = transaction_slices.exists?
 
   validate do
     # Only the one that matches the plan type counts: the form sends both.
@@ -152,8 +162,7 @@ class Category < ApplicationRecord
   private
 
   def name_unused
-    taken = budget.categories.where("LOWER(name) = ?", name.downcase).where.not(id: id).exists?
-    errors.add(:name, "is already a category") if taken
+    errors.add(:name, "is already a category") if budget.categories.named(name).where.not(id: id).exists?
   end
 
   def bill_complete
@@ -170,19 +179,19 @@ class Category < ApplicationRecord
   # from the month carrying is turned on, until it's turned off. Tests (and
   # anything else that knows better) may set `carries_from` themselves.
   def settle_carrying
-    this_month = Date.current.beginning_of_month
+    self.round_up = false unless percent?
     if bill?
       self.due_on = due_on.beginning_of_month
-      starting = new_record? || plan_type_changed?
-      self.carries_from = this_month if starting && !carries_from_changed?
+      starting = new_record? || starting_over? || plan_type_changed?
+      self.carries_from = plan_month if starting && !carries_from_changed?
       self.carry_over = false
     else
       self.every_months = nil
       self.due_on = nil
       self.set_aside_cents = 0
       if carry_over?
-        starting = new_record? || carry_over_changed? || plan_type_was == "bill"
-        self.carries_from = this_month if starting && !carries_from_changed?
+        starting = new_record? || starting_over? || carry_over_changed? || plan_type_was == "bill"
+        self.carries_from = plan_month if starting && !carries_from_changed?
       else
         self.carries_from = nil
       end

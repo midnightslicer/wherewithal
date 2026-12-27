@@ -1,16 +1,26 @@
 <%= render "shared/form_errors", object: category %>
-<% this_month = Date.current.beginning_of_month %>
+<% month = category.plan_month %>
 <% saved_bill = category.persisted? && category.plan_type_was == "bill" %>
-<%# This month's plan, for "Left to plan": what's left if this category took
-    nothing, then less its share (worked out again as it's typed). %>
-<% plan = current_budget.plan %>
+<%# The month's plan, for "Left to plan": what's left if this category took
+    nothing, then less its share (worked out again as it's typed). Income
+    that can be counted on and what only this month has are kept apart; a
+    change for this month alone may use both. %>
+<% plan = current_budget.plan(month) %>
 <% line = (plan.lines.find { _1.category.id == category.id } if category.persisted?) %>
-<% base = plan.left_to_plan_cents + line&.planned_cents.to_i %>
-<% left = line ? plan.left_to_plan_cents : base %>
+<% month_name = month.strftime("%B") %>
+<% share = line ? plan.share_of_planned_income(line) : 0 %>
+<% left, extra = plan.left_of_planned_income_cents, plan.left_of_unplanned_income_cents %>
+<% base, extra_base = left + share, extra + line&.planned_cents.to_i - share %>
+<% just_this_month = category.applies == "only" || month < Date.current.beginning_of_month %>
+<% if just_this_month %>
+  <% from_extra = [ -left, extra ].min.clamp(0..) %>
+  <% left, extra = left + from_extra, extra - from_extra %>
+<% end %>
 <div class="form-card">
   <%= form_with model: category, data: { controller: "left-to-plan", action: "input->left-to-plan#update change->left-to-plan#update",
-                                         left_to_plan_base_value: base, left_to_plan_income_value: plan.income_planned_cents,
-                                         left_to_plan_saved_value: line&.carried_cents.to_i, left_to_plan_month_value: plan.month.strftime("%B") } do |f| %>
+                                         left_to_plan_base_value: base, left_to_plan_income_value: plan.planned_income_cents,
+                                         left_to_plan_extra_base_value: extra_base, left_to_plan_extra_income_value: plan.unplanned_income_cents,
+                                         left_to_plan_saved_value: line&.carried_cents.to_i, left_to_plan_month_value: month_name, left_to_plan_start_value: month_param(month) } do |f| %>
     <%= hidden_field_tag :back, params[:back] if category.new_record? && back_path %>
     <%= hidden_field_tag :activity, params[:activity] if category.persisted? && activity_path %>
     <div class="form-field">
@@ -42,8 +52,8 @@
       </div>
       <div class="form-field">
         <%= f.label :due_month, "Next due" %>
-        <%= f.select :due_month, (0..12).map { |ahead| month = this_month >> ahead; [ month.strftime("%B %Y"), month_param(month) ] },
-                     { selected: (category.next_due(this_month).strftime("%Y-%m") if category.due_on && category.every_months),
+        <%= f.select :due_month, (0..12).map { |ahead| due = month >> ahead; [ due.strftime("%B %Y"), month_param(due) ] },
+                     { selected: (category.next_due(month).strftime("%Y-%m") if category.due_on && category.every_months),
                        prompt: ("Choose a month" unless category.due_on && category.every_months) },
                      { data: { left_to_plan_target: "due" } } %>
       </div>
@@ -57,23 +67,45 @@
         </div>
       <% end %>
     </div>
-    <p class="plan-left<%= ' is-short' if left.negative? %>" data-left-to-plan-target="summary" aria-live="polite">
-      <strong data-left-to-plan-target="output"><%= money(left.abs) %></strong>
-      <span data-left-to-plan-target="note"><%= left.negative? ? "more than comes in, in #{plan.month.strftime('%B')}" : "left to plan in #{plan.month.strftime('%B')}" %></span>
-    </p>
-    <label class="inline-check choice plan-carry">
-      <%= f.check_box :carry_over %>
-      <span><strong>Carry over what's left</strong>
-        <small>What isn't spent stays for next month; spending more comes out of next month.</small></span>
-    </label>
-    <label class="inline-check choice">
-      <%= f.check_box :essential %>
-      <span><strong>Must pay</strong>
-        <small>A bill that isn't up for debate. Planned first.</small></span>
-    </label>
+    <div class="plan-left" aria-live="polite">
+      <p class="<%= 'is-short' if left.negative? %>" data-left-to-plan-target="summary">
+        <strong data-left-to-plan-target="output"><%= money(left.abs) %></strong>
+        <span data-left-to-plan-target="note"><%= if left.negative?
+                                                    plan.unplanned_income_cents.positive? && !just_this_month ? "more than your planned income" : "more than comes in, in #{month_name}"
+                                                  else
+                                                    plan.unplanned_income_cents.positive? ? "left of your planned income" : "left to plan in #{month_name}"
+                                                  end %></span>
+      </p>
+      <% if plan.unplanned_income_cents.positive? %>
+        <p>
+          <strong data-left-to-plan-target="extra"><%= money(extra) %></strong>
+          <span>unplanned, just in <%= month_name %></span>
+        </p>
+      <% end %>
+    </div>
+    <%= render "plans/just_this_month", item: category, month: month %>
+    <%# Open when one is on, so nothing that's set is out of sight. %>
+    <%= tag.details class: "more-choices", open: category.round_up? || category.carry_over? || category.essential? do %>
+      <summary>More choices</summary>
+      <label class="inline-check choice plan-round">
+        <%= f.check_box :round_up, data: { left_to_plan_target: "roundUp" } %>
+        <span><strong>Round up to the nearest $5</strong>
+          <small>$1,012.40 becomes $1,015.</small></span>
+      </label>
+      <label class="inline-check choice plan-carry">
+        <%= f.check_box :carry_over %>
+        <span><strong>Carry over what's left</strong>
+          <small>What isn't spent stays for next month; spending more comes out of next month.</small></span>
+      </label>
+      <label class="inline-check choice">
+        <%= f.check_box :essential %>
+        <span><strong>Must pay</strong>
+          <small>A bill that isn't up for debate. Planned first.</small></span>
+      </label>
+    <% end %>
     <div class="form-actions">
       <%= f.submit category.new_record? ? "Add #{category.essential? ? 'must-pay' : 'category'}" : "Save #{category.name_was}", class: "btn btn-primary" %>
-      <%= link_to "Never mind", (category.new_record? ? back_path : activity_path) || plan_path, class: "btn btn-quiet" %>
+      <%= link_to "Never mind", (category.new_record? ? back_path : activity_path) || plan_path(month: month_key(month)), class: "btn btn-quiet" %>
     </div>
   <% end %>
 </div>

@@ -427,13 +427,13 @@ class SplitsTest < ActionDispatch::IntegrationTest
     assert_select "##{dom_id(cash)} .status-chip", 0
   end
 
-  test "a part under a removed category keeps it when something else changes" do
+  test "a part under a category off the plan keeps it when something else changes" do
     transaction = bank_transactions(:kroger)
     transaction.split!(slices: split_params, by: users(:member))
     groceries = categories(:groceries)
-    groceries.retire!
+    groceries.plan_changes.destroy_all # in no month's plan
     get edit_transaction_split_path(transaction)
-    assert_select "select[name='slices[0][category_id]'] option[selected][value=?]", groceries.id.to_s, text: "Groceries (removed)"
+    assert_select "select[name='slices[0][category_id]'] option[selected][value=?]", groceries.id.to_s, text: "Groceries (not in the plan)"
     assert_select "select[name='slices[1][category_id]'] option[value=?]", groceries.id.to_s, count: 0
     patch transaction_splits_path(transaction), params: editor_fields.merge("slices[0][note]" => "Dinner")
     assert_equal [ groceries, "Dinner" ], transaction.reload.slices.first.then { [ _1.category, _1.note ] }

@@ -1,0 +1,15 @@
+<%# How far a change reaches, as one checkbox: off, it's from this month on;
+    on, it's this month alone. On to start with in a month to come.
+    Locals: item (a Category or IncomeSource), month. %>
+<%= hidden_field_tag :month, month_param(month), id: nil %>
+<% name = month_name(month) %>
+<% if month < Date.current.beginning_of_month %>
+  <p class="form-hint"><%= name %> is over, so this changes <%= name %> only.</p>
+<% else %>
+  <%= hidden_field_tag :applies, "on", id: nil %>
+  <label class="inline-check choice">
+    <%= check_box_tag :applies, "only", item.applies == "only" %>
+    <span><strong>Just for <%= name %></strong>
+      <small>Otherwise it's from <%= name %> on. Earlier months never change.</small></span>
+  </label>
+<% end %>

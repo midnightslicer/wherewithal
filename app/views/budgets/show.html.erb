@@ -74,7 +74,8 @@
   <section class="panel">
     <h2><%= icon(:repeat) %> More</h2>
     <p><%= link_to "Rules", filing_rules_path %>: <%= pluralize(@rules_count, "payee") %> filed automatically.</p>
-    <p><%= link_to "Agents", agents_path %>: <%= pluralize(@budget.api_keys.count, "key") %> for people's own AI agents.</p>
     <p><%= link_to "Banks", bank_accounts_path %>: the accounts it reads.</p>
+    <p><%= link_to "Spreadsheet", spreadsheet_path %>: download transactions, or import them.</p>
+    <p><%= link_to "Agents", agents_path %>: <%= pluralize(@budget.api_keys.count, "key") %> for people's own AI agents. <%= link_to "What they filed this month", bank_transactions_path(show: "agent") %></p>
   </section>
 </div>

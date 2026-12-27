@@ -71,7 +71,16 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   (weekly … yearly), turned into a monthly figure. Income that varies
   (contract work: frequency `varies`) plans on a month they can count on,
   or on what came in the month before (`plans_on`). Any one month's income
-  can be set by hand (`MonthIncome`, the Month page's "Change"). `Category`
+  can be set by hand (`MonthIncome`, the Month page's "Change"). Each source
+  is a box to drop income on, and there's one for other income (a gift):
+  `income_source_id` / `other_income` on the transaction and the rule,
+  read by `IncomeReceived`. A source at $0, or one that brings more than the
+  month counted on, makes that month's income bigger, and so does other
+  income (`IncomeSource#brings_cents_in`); that's worked out, never stored.
+  `MonthPlan` keeps the two apart: planned income is what can be counted on,
+  unplanned is what only this month has. The category form shows what's left
+  of each, since a category from this month on has to fit the planned part.
+  Income with neither (from before the boxes) is part of the usual pay. `Category`
   is a fixed monthly amount, a percent of income, or a bill every few
   months (plan_type `bill`: the bill, every 2–12 months, a due month that
   anchors the rest); must-pays (`essential`) are planned first. A bill
@@ -79,7 +88,7 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   whole dollars) and is paid from what's set aside; a set amount or
   percent can carry over what's left (`carry_over`, from the month it was
   ticked). `CarriedBalances` works out what carries into a month from
-  `carries_from` on, with today's settings (one grouped spending query);
+  `carries_from` on, each month as it was planned (one grouped spending query);
   spending counts toward the nearest due month, so a bill paid a month
   early or late is still that bill. Lines carry it (`carried_cents`):
   left = carried + planned − spent; left to plan counts this month's
@@ -87,8 +96,24 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   income varies or the month was set by hand, a lean month fills from the
   top and trims the rest (never must-pays, never below what's spent); a
   steady budget isn't trimmed, so over-planning shows as a shortfall.
+- **Keep it simple.** The everyday path is sort the tray, glance at the
+  month, change a number. A new option has to earn a place on it: prefer a
+  good default, then something folded away or on the budget's page, over
+  another control. Content never animates in.
+- **The plan by month.** A category's or income's row is only its name and
+  place in the list. What it's planned at is dated `PlanChange`s (the
+  `Planned` concern makes them read like columns for `plan_month`): from a
+  month on, or that month alone (`only_month`); `off` is out of the plan.
+  Months are worked out from them (`PlanHistory`, `PlanTimeline`), **never
+  copied**, so a month planned ahead still gets what's added to the plan
+  before it. Nothing changes an earlier month: a month that's over can only
+  be changed by itself. Names are unique in a budget, in the plan or not;
+  adding one by an old name brings it back. Money filed under something
+  that isn't in the month's plan is a line planned at nothing. A new
+  setting is one more `plans` line and its default; no migration. The
+  pages offer one checkbox ("Just for April"); keep it to that.
 - **Sorting.** New transactions land in the tray on the Month page and are
-  dragged onto a category, Income or Transfer (`FilingsController`,
+  dragged onto a category, an income box or Transfer (`FilingsController`,
   `filing_controller.js`). Clicking a card opens the
   places to tap: a panel beside the card on a wide screen, a bottom sheet
   on a phone. "Remember for next time" makes a `FilingRule` (on the
@@ -315,7 +340,7 @@ Behind Cloudflare (or not), rate limits need the visitor's address:
   `mercury_import.rb` (one connection); `plaid/client.rb` and
   `plaid_import.rb`, the same for Plaid; `bank_refresh.rb` (the schedule),
   `budget_alerts.rb` (what people hear afterwards).
-- `month_plan.rb`, `category.rb`, `income_source.rb`, `money.rb` (parsing
+- `month_plan.rb`, `plan_change.rb`, `plan_timeline.rb`, `category.rb`, `income_source.rb`, `money.rb` (parsing
   and formatting cents), `transaction_slice.rb`, `mixed_payee.rb`,
   `bank_transaction.rb` (`file!`, `split!`, `match_key`), `filing_rule.rb`.
 - `app/controllers/api/v1/`: the API. `BaseController` has the key check,

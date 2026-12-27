@@ -5,7 +5,7 @@
 module Api
   module V1
     class MonthsController < BaseController
-      before_action :require_change!, only: [ :set_income, :clear_income ]
+      before_action :require_change!, only: [ :set_income, :clear_income, :clear_changes ]
       before_action :set_month
 
       def show
@@ -28,13 +28,21 @@ module Api
         render_done("#{@month.strftime('%B %Y')} is back to the usual #{money(plan.income_planned_cents)}.", month: month_json(plan))
       end
 
+      # DELETE /months/2027-04/changes: back to the plan, its income too.
+      def clear_changes
+        current_budget.plan_changes.own(@month).to_a.each(&:undo!)
+        current_budget.month_incomes.where(month: @month).delete_all
+        current_budget.broadcast_refresh
+        render_done("#{@month.strftime('%B %Y')} is back to the plan.", month: month_json(current_budget.plan(@month)))
+      end
+
       private
 
       def set_month
         @month = month_param(params[:month])
         return if action_name == "show" || (Date.current << 24..Date.current >> 24).cover?(@month)
 
-        raise Refused, "A month's income can be set up to two years either way of today."
+        raise Refused, "A month can be changed up to two years either way of today."
       end
 
       def month_json(plan)
@@ -47,20 +55,29 @@ module Api
             usual_cents: plan.income_usual_cents,
             set_by_hand: plan.set_by_hand.present?,
             received_cents: plan.income_received_cents,
+            other_cents: plan.other_income_cents,
             extra_cents: plan.extra_cents,
             varies: plan.varies?
           },
           planned_cents: plan.planned_cents,
           left_to_plan_cents: plan.left_to_plan_cents,
           spent_cents: plan.spent_cents,
-          spent_in_removed_categories_cents: plan.spent_elsewhere_cents,
           trimmed_for_lean_month_cents: plan.trimmed_cents,
           unsorted_count: plan.unsorted_count,
-          income_sources: current_budget.income_sources.map { |source|
-            { id: source.id, name: source.name, this_month_cents: plan.income_from(source) }
+          income_sources: plan.income_sources.map { |source|
+            { id: source.id, name: source.name, this_month_cents: plan.income_from(source),
+              received_cents: plan.income_received_from(source) }
           },
-          categories: plan.lines.map { |line| line_json(line, plan.month) }
+          categories: plan.lines.map { |line| line_json(line, plan.month) },
+          changes: (plan.own_changes + plan.timeline.onward_changes(Date.current.beginning_of_month)).map { |change| change_json(change, plan.timeline) }
         }
+      end
+
+      # What this month has of its own, and what changes from this month on.
+      def change_json(change, timeline)
+        now, was = [ timeline.after(change), timeline.before(change) ].map { |item| ApplicationController.helpers.plan_item_text(item) if item }
+        { id: change.id, name: change.item.name, month: change.month.strftime("%Y-%m"), applies: change.only_month? ? "only" : "on",
+          plan: now, was: was }
       end
 
       def line_json(line, month)
@@ -68,6 +85,7 @@ module Api
         {
           id: category.id,
           name: category.name,
+          in_plan: (false unless line.in_plan?),
           must_pay: category.essential?,
           plan_type: category.plan_type,
           plan: plan_text(category),

@@ -7,6 +7,7 @@ class FilingRule < ApplicationRecord
 
   belongs_to :budget
   belongs_to :category, optional: true
+  belongs_to :income_source, optional: true
   belongs_to :created_by, class_name: "User", optional: true
 
   validates :match, presence: true, uniqueness: { scope: :budget_id }
@@ -19,7 +20,8 @@ class FilingRule < ApplicationRecord
     return if transaction.mixed_payee?
 
     rule = transaction.budget.filing_rules.find_or_initialize_by(match: transaction.match_key)
-    rule.update!(filed_as: transaction.filed_as, category: transaction.single_category, created_by: by, created_by_agent: agent)
+    rule.update!(filed_as: transaction.filed_as, category: transaction.single_category,
+                 income_source: transaction.income_source, other_income: transaction.other_income, created_by: by, created_by_agent: agent)
     rule
   end
 
@@ -30,24 +32,35 @@ class FilingRule < ApplicationRecord
 
   # Files whichever unsorted transactions a rule matches. Returns how many.
   def self.apply(budget, transactions)
-    rules = budget.filing_rules.includes(:category).index_by(&:match)
+    rules = budget.filing_rules.includes(:category, :income_source).index_by(&:match)
     mixed = budget.mixed_payees.pluck(:match)
     return 0 if rules.empty? || (rules.keys & mixed).size == rules.size
 
+    timeline = budget.timeline
     transactions.count do |transaction|
       rule = rules[transaction.match_key]
       next false unless rule && !transaction.sorted? && !mixed.include?(transaction.match_key)
+      # Taken off the plan: the rule waits in case it comes back.
+      place = rule.category || rule.income_source
+      next false if place && !timeline.on?(place, transaction.occurred_on)
 
       BankTransaction.transaction do
         next false if transaction.reload.sorted? # someone just filed it: theirs stands
 
-        transaction.file!(as: rule.filed_as, category: rule.category, by: nil, via: "rule")
+        transaction.file!(as: rule.filed_as, category: rule.category, income_from: rule.income_from, by: nil, via: "rule")
         true
       end
     end
   end
 
   def label
-    filed_as == "category" ? category&.name : filed_as.capitalize
+    case filed_as
+    when "category" then category&.name
+    when "income" then other_income? ? "Other income" : income_source&.name || "Income"
+    else filed_as.capitalize
+    end
   end
+
+  # As BankTransaction#file! takes it.
+  def income_from = other_income? ? :other : income_source
 end

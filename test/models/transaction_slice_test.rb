@@ -131,15 +131,15 @@ class TransactionSliceTest < ActiveSupport::TestCase
       mercury_id: "carry-refund-#{SecureRandom.hex(4)}", amount_cents: 500, status: "sent", counterparty_name: "Shop",
       occurred_at: day.to_time, occurred_on: day)
     refund.split!(slices: [ { category: category, amount_cents: 500 } ])
-    assert_equal 19_500, @budget.plan(Date.current.next_month).lines.find { _1.category == category }.carried_cents
+    assert_equal 9_500, @budget.plan(Date.current.next_month).lines.find { _1.category == category }.carried_cents
   end
 
-  test "archived categories keep their slices and spent elsewhere" do
+  test "a category taken off keeps its slices, and the month still counts them" do
     category = @budget.categories.create!(name: "Old shop", amount: "20")
     split([ { category: category, amount_cents: -14_219 } ])
-    category.retire!
-    assert category.reload.archived_at
-    assert_equal 14_219, @budget.plan.spent_elsewhere_cents
+    category.take_off!
+    plan = @budget.plan
+    assert_equal [ [ category, 0, 14_219 ] ], plan.unplanned.map { [ _1.category, _1.planned_cents, _1.spent_cents ] }
     assert_equal 1, category.transaction_slices.count
   end
 

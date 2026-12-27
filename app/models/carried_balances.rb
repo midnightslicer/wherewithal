@@ -23,10 +23,14 @@
 # - paid twice, or paid before it was all saved: the balance goes below
 #   nothing and the next months make it up, over the next cycle.
 #
-# History is worked out from the month saving started with today's
-# settings: changing a bill works it out again as if it had always been so.
-# A lean month's trim isn't remembered either: later months assume each
-# earlier month got its share.
+# Each earlier month counts as it was planned then (PlanTimeline), so making
+# a bill dearer in December doesn't change what November put away. A lean
+# month's trim isn't remembered: later months assume each earlier month got
+# its share.
+#
+# Looking ahead, a month that isn't over is expected to go to plan: its
+# spending money spent and its bill paid, so April isn't promised money
+# that January will use.
 class CarriedBalances
   # `due_on` is the month a bill is saving toward (or the past month whose
   # bill is still waiting to be paid); nil for everything else.
@@ -35,7 +39,7 @@ class CarriedBalances
   def initialize(plan, categories)
     @plan = plan
     @month = plan.month
-    @categories = categories.select { |category| category.carries? && category.carries_from }
+    @categories = categories.select { |category| category.on_plan? && category.carries? && category.carries_from }
   end
 
   # Category id => Balance, for the carrying ones.
@@ -55,8 +59,8 @@ class CarriedBalances
       bill(category, start)
     else
       carried = months(start).sum do |month|
-        planned = category.percent? ? category.planned_cents(incomes.fetch(month)) : category.amount_cents
-        planned - spent(category, month)
+        left = planned(category, month) - spent(category, month)
+        over?(month) ? left : [ left, 0 ].min
       end
       Balance.new(carried_cents: carried, wanted_cents: category.planned_cents(@plan.income_planned_cents), due_on: nil)
     end
@@ -68,26 +72,32 @@ class CarriedBalances
     paid = Hash.new(0) # due month => spent toward it in the months so far
     month = start
     loop do
-      share, due = bill_share(category, month, saved, paid)
+      was = as_planned(category, month)
+      share, due = was.bill? ? bill_share(was, month, saved, paid, start) : [ planned(category, month), nil ]
       return Balance.new(carried_cents: saved, wanted_cents: share, due_on: due) if month == @month
 
+      share = 0 if was.plan_change&.off?
       spent = spent(category, month)
+      if was.bill?
+        toward = was.nearest_due(month)
+        spent = [ spent, was.amount_cents - paid[toward] ].max if was.due_in?(month) && !over?(month)
+        paid[toward] += spent
+      end
       saved += share - spent
-      paid[category.nearest_due(month)] += spent
       month = month.next_month
     end
   end
 
   # [this month's share, the due month it's for] given what's set aside
   # before the month and what's been paid toward each due month before it.
-  def bill_share(category, month, saved, paid)
+  def bill_share(category, month, saved, paid, start)
     bill = category.amount_cents
     paid_enough = ->(due) { paid[due] * 2 >= bill }
 
     # A bill that came due (since saving started) and hasn't been paid yet
     # keeps its money.
     nearest = category.nearest_due(month)
-    waiting = nearest < month && nearest >= category.carries_from && !paid_enough.(nearest) ? [ bill - paid[nearest], 0 ].max : 0
+    waiting = nearest < month && nearest >= start && !paid_enough.(nearest) ? [ bill - paid[nearest], 0 ].max : 0
 
     target = category.next_due(month)
     target = target >> category.every_months if paid_enough.(target)
@@ -103,6 +113,19 @@ class CarriedBalances
     share = now + Category.whole_dollars_up(needed.to_f / months_left).clamp(0, [ needed, 0 ].max)
     [ share, waiting.positive? ? nearest : target ]
   end
+
+  # The category as an earlier month had it; before it was in the plan at
+  # all, as it started.
+  def as_planned(category, month) = month == @month ? category : @plan.timeline.version(category, month)
+
+  def planned(category, month)
+    was = as_planned(category, month)
+    return 0 if was.plan_change&.off?
+
+    was.percent? ? was.planned_cents(incomes.fetch(month) { @plan.income_planned_cents }) : was.planned_cents(0)
+  end
+
+  def over?(month) = month < Date.current.beginning_of_month
 
   # Earlier months since `start`, oldest first.
   def months(start)
@@ -136,12 +159,12 @@ class CarriedBalances
     end
   end
 
-  # What each earlier month planned on for income, for percentages.
+  # What each earlier month planned on for income, for percentages (read
+  # only if there's one).
   def incomes
     @incomes ||= begin
-      percent = @categories.reject(&:bill?).select(&:percent?)
-      from = percent.map(&:carries_from).min
-      from && from < @month ? MonthPlan.planned_incomes(@plan.budget, months(from)) : {}
+      from = @categories.map(&:carries_from).min
+      from && from < @month ? MonthPlan.planned_incomes(@plan.timeline, months(from)) : {}
     end
   end
 end

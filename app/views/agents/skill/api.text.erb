@@ -68,20 +68,22 @@ One month: the plan next to what happened.
 {
   "month": "2026-12", "label": "December 2026", "current": true,
   "income": {"planned_cents": 620000, "usual_cents": 620000, "set_by_hand": false,
-             "received_cents": 310000, "extra_cents": 0, "varies": false},
+             "received_cents": 310000, "other_cents": 0, "extra_cents": 0, "varies": false},
   "planned_cents": 598000,
   "left_to_plan_cents": 22000,
   "spent_cents": 241233,
-  "spent_in_removed_categories_cents": 0,
   "trimmed_for_lean_month_cents": 0,
   "unsorted_count": 7,
-  "income_sources": [{"id": 2, "name": "Dana's paycheck", "this_month_cents": 520000}],
+  "income_sources": [{"id": 2, "name": "Dana's paycheck", "this_month_cents": 520000, "received_cents": 260000}],
   "categories": [
     {"id": 12, "name": "Groceries", "must_pay": false, "plan_type": "amount", "plan": "$900 a month",
      "planned_cents": 90000, "available_cents": 90000, "spent_cents": 61210, "left_cents": 28790, "over": false},
     {"id": 15, "name": "Car insurance", "must_pay": true, "plan_type": "bill", "plan": "$900 every 6 months",
      "planned_cents": 15000, "carried_in_cents": 45000, "available_cents": 60000, "spent_cents": 0,
      "left_cents": 60000, "over": false, "due_month": "2027-03", "due_this_month": false}
+  ],
+  "changes": [
+    {"id": 31, "name": "Gifts", "month": "2026-12", "applies": "only", "plan": "$400 a month", "was": "$50 a month"}
   ]
 }
 ```
@@ -91,7 +93,17 @@ One month: the plan next to what happened.
   category is over.
 - `wanted_cents` only appears when a lean month trimmed the category below
   its plan.
+- `income.planned_cents` is what each income source brings (what the month
+  counts on, or what has come in from it once that's more) plus `other_cents`,
+  income filed as `other`. Unless it's set by hand, it grows as money is filed
+  there, and every `percent` category with it. Weekly, biweekly, quarterly and
+  yearly checks stay at their usual figure.
 - `extra_cents` is income received beyond what was planned.
+- `in_plan: false` marks a category that was spent from but isn't in that
+  month's plan.
+- `changes` is what that month has of its own (`applies: "only"`), then what
+  changes in the plan from this month on (`"on"`). `plan` is null when it's
+  taken off, and `was` is null when it's new.
 
 ### PUT /months/{month}/income
 
@@ -103,6 +115,30 @@ Returns `message` and `month` (as GET).
 ### DELETE /months/{month}/income
 
 Puts the month back to its usual income. Returns `message` and `month`.
+
+### DELETE /months/{month}/changes
+
+Puts the whole month back to the plan: everything it has of its own goes,
+its income set by hand too. Returns `message` and `month`.
+
+### DELETE /plan_changes/{id}
+
+Undoes one change from a month's `changes`. Returns `message`.
+
+## Which months a change reaches
+
+Every POST, PATCH and DELETE under `/categories` and `/income` takes two
+more fields:
+
+| Field | |
+|---|---|
+| `month` | Where it starts: `YYYY-MM`, up to 24 months either way. This month when left out. |
+| `applies` | `on` (from that month on) or `only` (that month alone) |
+
+Left out, `applies` is `on` for this month (`only` for something this month
+already has of its own) and `only` for any other month. Earlier months never
+change, and a month that's over can only be changed with `only`. A month
+follows the plan except for what it has of its own.
 
 ---
 
@@ -116,7 +152,7 @@ Transaction:
   "note": null, "amount_cents": -8412, "amount": "-$84.12", "status": "sent", "pending": false,
   "counts": true, "account_id": 3, "account": "Checking ••4821", "cash": false,
   "mercury_category": "Groceries",
-  "filed_as": "category", "category_id": 12,
+  "filed_as": "category", "category_id": 12, "income_from": null,
   "slices": [{"id": 91, "category_id": 12, "category": "Groceries", "amount_cents": -8412,
               "amount": "-$84.12", "note": null, "items": []}],
   "split": false, "refund_of_id": null, "mixed_payee": false,
@@ -130,6 +166,8 @@ Transaction:
 - A `pending` charge can change its amount, or become `cancelled`, when it
   posts. It keeps its `id` and its filing.
 - `filed_as` is `category`, `income`, `transfer`, or `null` (in the tray).
+- `income_from`, for income, is an income source's id or `"other"`. `null` is
+  income filed under neither: it counts as part of the usual pay.
 - `category_id` is the category when there is exactly one slice, otherwise
   `null`. It does not by itself tell you whether the transaction is filed:
   unsorting a split keeps its slices as a draft.
@@ -159,7 +197,7 @@ Newest first. All parameters are optional:
 | `from`, `to` | Dates, inclusive. These win over `month`. |
 | `unsorted=true` | Only the ones in the tray |
 | `filed_as` | `category`, `income` or `transfer` |
-| `category_id` | Has a slice under this category, including an unsorted draft (archived ones too) |
+| `category_id` | Has a slice under this category, including an unsorted draft (one taken off the plan too) |
 | `account_id` | From this account |
 | `search` | Payee, bank description, transaction note, slice note or receipt item name contains this text (case ignored) |
 | `include_uncounted=true` | Also cancelled or failed ones, and accounts left out of the budget |
@@ -183,7 +221,7 @@ Adds cash spent or received.
 | `amount` / `amount_cents` | Required. More than 0. Send it positive and use `direction` for the sign. |
 | `direction` | `out` (spent, the default) or `in` (received) |
 | `date` | Defaults to today. Not in the future, and no more than 24 months back. |
-| `file_as` | `category` (plus `category_id`), `income`, `transfer`, or `unsorted`. Defaults to the tray. |
+| `file_as` | `category` (plus `category_id`), `income` (plus `income_from`: a source's id or `"other"`), `transfer`, or `unsorted`. Defaults to the tray. |
 | `note` | Optional |
 
 Returns 201 with `message` and `transaction`.
@@ -209,6 +247,9 @@ because they come from the bank. You can only change their filing.
 
 - `file_as`: `category` (with `category_id`), `income`, `transfer`, or
   `unsorted` (back to the tray).
+- `income_from`: for `income`, which: an income source's id, or `"other"` for a
+  gift or anything else that isn't from one. Always send it: without it, the
+  money counts as part of the usual pay and the month doesn't grow.
 - `remember: true` also makes a rule for this payee. The rule files the
   payee's other waiting transactions now, and later ones as they arrive.
   It is ignored for a `mixed_payee` (the message says so): split that
@@ -276,7 +317,7 @@ item.
 {"filings": [
   {"transaction_id": 345, "file_as": "category", "category_id": 12},
   {"transaction_id": 346, "file_as": "transfer"},
-  {"transaction_id": 350, "file_as": "income", "remember": true}
+  {"transaction_id": 350, "file_as": "income", "income_from": 2, "remember": true}
 ]}
 ```
 
@@ -297,15 +338,15 @@ Category:
  "amount_cents": 90000, "carry_over": false, "position": 3}
 ```
 
-- A `percent` category has `percent` (for example `10.0`) and no
-  `amount_cents`.
+- A `percent` category has `percent` (for example `10.0`) and
+  `round_up`, and no `amount_cents`.
 - A `bill` has `amount_cents` (the whole bill), `every_months` and
   `due_month`. Its `carry_over` is always true.
 
 ### GET /categories
 
-Returns `{"categories": [...]}` in plan order. Archived categories are
-left out.
+Returns `{"categories": [...]}` in plan order: the ones in the plan this
+month, or in `?month=YYYY-MM`.
 
 ### GET /categories/{id}
 
@@ -315,10 +356,11 @@ Returns one Category.
 
 | Field | |
 |---|---|
-| `name` | Required. Unique in the budget. Up to 60 characters. |
+| `name` | Required. Unique in the budget. Up to 60 characters. The name of one taken off the plan brings that one back. |
 | `plan_type` | `amount` (default), `percent` or `bill` |
 | `amount` / `amount_cents` | For `amount`, what it gets a month. For `bill`, the whole bill. |
 | `percent` | For `percent`: `10`, `12.5` |
+| `round_up` | For `percent`: `true` rounds its share up to the next $5 |
 | `every_months` | For `bill`: 2, 3, 4, 6 or 12 |
 | `due_month` | For `bill`: `YYYY-MM`, a month it's due (that anchors the others) |
 | `set_aside` / `set_aside_cents` | For a new `bill`: what's already saved toward it |
@@ -335,8 +377,9 @@ Takes the same fields. Only the fields you send change. When you switch
 
 ### DELETE /categories/{id}
 
-Takes the category off the plan. If money was filed under it, it's
-archived instead, so past months keep its name. Its rules go too.
+Takes the category off the plan from this month on (or see above). Earlier
+months keep it, and what's filed under it stays there. Its rules wait in
+case it comes back.
 
 ### PUT /categories/order
 
@@ -363,7 +406,7 @@ Income that varies also has `plans_on`, which is `amount` or
 | Field | |
 |---|---|
 | `name` | Required |
-| `amount` / `amount_cents` | Required. One check. For `varies`, a month they can count on. |
+| `amount` / `amount_cents` | One check. For `varies`, a month they can count on. Left out or 0, it counts on nothing, and what comes in adds to its month. |
 | `frequency` | `weekly`, `biweekly`, `semimonthly`, `monthly` (default), `quarterly`, `yearly` or `varies` |
 | `plans_on` | `varies` only: `amount` (the same every month) or `last_month` (what came in the month before) |
 
@@ -372,6 +415,9 @@ Income that varies also has `plans_on`, which is `amount` or
 Only the fields you send change.
 
 ### DELETE /income/{id}
+
+Takes it off from this month on. Earlier months keep it, and what came in
+from it stays.
 
 ---
 

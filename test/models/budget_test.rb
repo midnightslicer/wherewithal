@@ -48,12 +48,13 @@ class BudgetTest < ActiveSupport::TestCase
     assert_equal 1250, category.percent_bps
   end
 
-  test "removing a category money was filed under keeps it for past months" do
-    categories(:rent).retire!
-    assert categories(:rent).reload.archived_at
-    assert_not_includes @smiths.categories, categories(:rent)
-    categories(:groceries).retire!
-    assert_not Category.exists?(categories(:groceries).id)
+  test "a category taken off the plan stays in earlier months" do
+    categories(:rent).take_off!
+    assert_not_includes @smiths.categories_in, categories(:rent)
+    assert_includes @smiths.categories_in(Date.current.prev_month), categories(:rent)
+    brand_new = @smiths.categories.create!(name: "Typo", amount: "5")
+    brand_new.take_off!
+    assert_not Category.exists?(brand_new.id)
   end
 
   test "match keys ignore store numbers and case" do

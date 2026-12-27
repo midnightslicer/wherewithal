@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_26_000400) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -107,12 +107,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000100) do
     t.string "filed_by_agent"
     t.string "entered_by_agent"
     t.integer "refund_of_id"
+    t.integer "income_source_id"
+    t.boolean "other_income", default: false, null: false
     t.index ["bank_account_id"], name: "index_bank_transactions_on_bank_account_id"
     t.index ["budget_id", "filed_as", "occurred_on"], name: "idx_on_budget_id_filed_as_occurred_on_2cba989810"
     t.index ["budget_id", "mercury_id"], name: "index_bank_transactions_on_budget_id_and_mercury_id", unique: true
     t.index ["budget_id", "occurred_on"], name: "index_bank_transactions_on_budget_id_and_occurred_on"
     t.index ["entered_by_id"], name: "index_bank_transactions_on_entered_by_id"
     t.index ["filed_by_id"], name: "index_bank_transactions_on_filed_by_id"
+    t.index ["income_source_id"], name: "index_bank_transactions_on_income_source_id"
     t.index ["refund_of_id"], name: "index_bank_transactions_on_refund_of_id"
   end
 
@@ -141,19 +144,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000100) do
   create_table "categories", force: :cascade do |t|
     t.integer "budget_id", null: false
     t.string "name", null: false
-    t.boolean "essential", default: false, null: false
-    t.string "plan_type", default: "amount", null: false
-    t.integer "amount_cents", default: 0, null: false
-    t.integer "percent_bps", default: 0, null: false
     t.integer "position", default: 0, null: false
-    t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.integer "every_months"
-    t.date "due_on"
-    t.integer "set_aside_cents", default: 0, null: false
-    t.boolean "carry_over", default: false, null: false
-    t.date "carries_from"
     t.index ["budget_id", "position"], name: "index_categories_on_budget_id_and_position"
     t.index ["budget_id"], name: "index_categories_on_budget_id"
   end
@@ -167,20 +160,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000100) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "created_by_agent"
+    t.integer "income_source_id"
+    t.boolean "other_income", default: false, null: false
     t.index ["budget_id", "match"], name: "index_filing_rules_on_budget_id_and_match", unique: true
     t.index ["category_id"], name: "index_filing_rules_on_category_id"
     t.index ["created_by_id"], name: "index_filing_rules_on_created_by_id"
+    t.index ["income_source_id"], name: "index_filing_rules_on_income_source_id"
   end
 
   create_table "income_sources", force: :cascade do |t|
     t.integer "budget_id", null: false
     t.string "name", null: false
-    t.integer "amount_cents", null: false
-    t.string "frequency", default: "monthly", null: false
     t.integer "position", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.string "plans_on", default: "amount", null: false
     t.index ["budget_id"], name: "index_income_sources_on_budget_id"
   end
 
@@ -283,6 +276,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000100) do
     t.index ["added_by_id"], name: "index_plaid_connections_on_added_by_id"
     t.index ["budget_id"], name: "index_plaid_connections_on_budget_id"
     t.index ["item_id"], name: "index_plaid_connections_on_item_id", unique: true
+  end
+
+  create_table "plan_changes", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.string "item_type", null: false
+    t.integer "item_id", null: false
+    t.date "month", null: false
+    t.boolean "only_month", default: false, null: false
+    t.boolean "off", default: false, null: false
+    t.json "settings", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["budget_id"], name: "index_plan_changes_on_budget_id"
+    t.index ["item_type", "item_id", "month", "only_month"], name: "index_plan_changes_on_item_and_month", unique: true
   end
 
   create_table "push_subscriptions", force: :cascade do |t|
@@ -396,6 +403,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000100) do
   add_foreign_key "passkeys", "users"
   add_foreign_key "plaid_connections", "budgets"
   add_foreign_key "plaid_connections", "users", column: "added_by_id", on_delete: :nullify
+  add_foreign_key "plan_changes", "budgets", on_delete: :cascade
   add_foreign_key "push_subscriptions", "users"
   add_foreign_key "sign_in_links", "users"
   add_foreign_key "transaction_slices", "bank_transactions", on_delete: :cascade

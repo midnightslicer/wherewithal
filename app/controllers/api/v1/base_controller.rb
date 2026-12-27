@@ -133,16 +133,22 @@ module Api
         raise Refused, "#{name} isn't a date like 2026-11-24."
       end
 
-      # Where to file something, from file_as (+ category_id): [as, category].
+      # Where to file something, from file_as (+ category_id, or income_from: an
+      # income source's id or "other"): [as, category, income_from].
       # Callers deal with "unsorted" first.
-      def filing_target(file_as = params[:file_as], category_id = params[:category_id])
+      def filing_target(file_as = params[:file_as], category_id = params[:category_id], income_from = params[:income_from])
         file_as = file_as.to_s
         unless BankTransaction::FILED_AS.include?(file_as)
           raise Refused, "file_as must be category (with category_id), income or transfer, or unsorted to put it back in the tray."
         end
 
         category = find!(current_budget.categories, category_id, "category") if file_as == "category"
-        [ file_as, category ]
+        if file_as == "income" && income_from.present?
+          income_from = income_from.to_s == "other" ? :other : find!(current_budget.income_sources, income_from, "income source")
+        else
+          income_from = nil
+        end
+        [ file_as, category, income_from ]
       end
 
       # Tells the others on the budget, as the Plan page does ("Hermes added
@@ -152,6 +158,29 @@ module Api
                                       title: "#{agent_name} #{what}")
       end
 
+      # Where a change to the plan starts (`month`, this month unless it's
+      # sent) and how far it reaches (`applies`: "on" or "only"), as on the
+      # pages: a month to come changes alone unless they say, and one that's
+      # over always does.
+      def set_plan_month(item)
+        month = month_param(params[:month])
+        raise Refused, "#{params[:month]} is too far from today: two years either way." unless (Date.current << 24..Date.current >> 24).cover?(month)
+        if params.key?(:applies) && Planned::APPLIES.exclude?(params[:applies])
+          raise Refused, "applies must be on (from that month on) or only (that month alone)."
+        end
+        raise Refused, "#{month.strftime('%B %Y')} is over, so only that month can change. Send applies: only." if month < Date.current.beginning_of_month && params[:applies] == "on"
+
+        item.plan_month = month
+        item.applies = params[:applies] || ("only" unless month == Date.current.beginning_of_month)
+        item
+      end
+
+      def applies_text(item)
+        if item.applies == "only" then ", just for #{item.plan_month.strftime('%B %Y')}"
+        elsif item.plan_month > Date.current then ", from #{item.plan_month.strftime('%B %Y')} on"
+        end
+      end
+
       # ----- What's sent back -----
 
       def money(cents) = Money.format(cents)
@@ -159,7 +188,7 @@ module Api
       # "$40 a month", "10% of income", "$900 every 6 months".
       def plan_text(category)
         text =
-          if category.percent? then "#{category.percent.to_s.delete_suffix('.0')}% of income"
+          if category.percent? then "#{category.percent.to_s.delete_suffix('.0')}% of income#{', rounded up to $5' if category.round_up?}"
           elsif category.bill? then "#{money(category.amount_cents)} #{category.every_label.downcase}"
           else "#{money(category.amount_cents)} a month"
           end
@@ -184,6 +213,7 @@ module Api
           mercury_category: transaction.bank_category,
           filed_as: transaction.filed_as,
           category_id: transaction.single_category&.id,
+          income_from: (transaction.other_income? ? "other" : transaction.income_source_id),
           slices: transaction.slices.sort_by { [ _1.position, _1.id ] }.map { slice_json(_1) },
           split: transaction.split?,
           refund_of_id: transaction.refund_of_id,
@@ -223,6 +253,7 @@ module Api
           plan: plan_text(category),
           amount_cents: (category.amount_cents unless category.percent?),
           percent: (category.percent if category.percent?),
+          round_up: (category.round_up? if category.percent?),
           every_months: category.every_months,
           due_month: category.due_month,
           carry_over: category.carries?,
@@ -230,8 +261,8 @@ module Api
         }.compact
       end
 
-      # `received`: what came in the month before, read once for a list of them.
-      def income_source_json(source, received: nil)
+      # `received` and `sources`: read once for a list of them.
+      def income_source_json(source, received: nil, sources: nil)
         {
           id: source.id,
           name: source.name,
@@ -240,14 +271,18 @@ module Api
           frequency_label: source.frequency_label,
           plans_on: (source.plans_on if source.varies?),
           monthly_cents: source.monthly_cents,
-          this_month_cents: source.planned_cents_in(Date.current.beginning_of_month, received: received)
+          this_month_cents: source.brings_cents_in(Date.current.beginning_of_month, received: received || received_lately, sources: sources)
         }.compact
       end
 
-      def income_sources_json
-        received = MonthPlan.received_before(current_budget, [ Date.current.beginning_of_month ])
-        current_budget.income_sources.map { income_source_json(_1, received: received) }
+      def income_sources_json(timeline = current_budget.timeline)
+        received = received_lately
+        sources = timeline.income_sources(Date.current.beginning_of_month)
+        sources.map { income_source_json(_1, received: received, sources: sources) }
       end
+
+      # This month and the one before.
+      def received_lately = IncomeReceived.new(current_budget, [ Date.current.prev_month, Date.current ])
 
       def account_json(account)
         {
@@ -271,6 +306,7 @@ module Api
 
       def rule_json(rule)
         { id: rule.id, payee: rule.match, filed_as: rule.filed_as, category_id: rule.category_id,
+          income_from: (rule.other_income? ? "other" : rule.income_source_id),
           files_under: rule.label, made_by: rule.made_by_name }
       end
     end

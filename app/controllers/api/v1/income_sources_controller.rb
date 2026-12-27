@@ -16,15 +16,12 @@ module Api
       end
 
       def create
-        source = current_budget.income_sources.new(frequency: "monthly")
+        source = current_budget.income_sources.new
+        set_plan_month(source)
         assign(source)
-        unless params.key?(:amount) || params.key?(:amount_cents)
-          raise Refused, "Send amount (or amount_cents): one check, or for income that varies, a month they can count on."
-        end
-
         source.save!
         tell_others("added #{source.name} to the income")
-        render_done("Added #{source.name}: #{saved_text(source)}.", status: :created, income_source: income_source_json(source))
+        render_done("Added #{source.name}: #{saved_text(source)}#{applies_text(source)}.", status: :created, income_source: income_source_json(source))
       end
 
       # Only what's sent changes.
@@ -32,19 +29,19 @@ module Api
         assign(@source)
         @source.save!
         tell_others("changed #{@source.name} in the income")
-        render_done("Saved #{@source.name}: #{saved_text(@source)}.", income_source: income_source_json(@source))
+        render_done("Saved #{@source.name}: #{saved_text(@source)}#{applies_text(@source)}.", income_source: income_source_json(@source))
       end
 
       def destroy
-        @source.destroy!
+        @source.take_off!
         tell_others("took #{@source.name} off the income")
-        render_done("Took #{@source.name} off the income.")
+        render_done("Took #{@source.name} off the income#{applies_text(@source)}.")
       end
 
       private
 
       def set_source
-        @source = find!(current_budget.income_sources, params[:id], "income source")
+        @source = set_plan_month(find!(current_budget.income_sources, params[:id], "income source"))
       end
 
       # name, amount, frequency, plans_on.
@@ -66,7 +63,9 @@ module Api
       end
 
       def saved_text(source)
-        if source.follows_last_month?
+        if source.counts_on_nothing?
+          "nothing to count on, so what comes in adds to its month"
+        elsif source.follows_last_month?
           "it varies, planning on what came in the month before (#{money(source.planned_cents_in(Date.current))} this month)"
         elsif source.varies?
           "it varies, counting on #{money(source.monthly_cents)} a month"

@@ -126,6 +126,11 @@ module IconsHelper
     safe_join([ icon(name), tag.span(text) ])
   end
 
+  # "January >": the arrow on the side it points to.
+  def forward_label(text)
+    safe_join([ tag.span(text), icon(:chevron_right) ])
+  end
+
   private
 
   def shared_icon(name, css)

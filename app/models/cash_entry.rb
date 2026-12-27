@@ -11,7 +11,7 @@ class CashEntry
   attribute :amount, :string
   attribute :direction, :string, default: "out" # "out" (spent) or "in" (received)
   attribute :occurred_on, :date
-  attribute :to, :string                        # "category-12", "income", "transfer" or "" (the tray)
+  attribute :to, :string                        # BankTransaction#filed_to, or "" (the tray)
   attribute :note, :string
 
   validates :payee, presence: { message: "can't be blank (what was it for?)" }, length: { maximum: 200 }
@@ -26,7 +26,7 @@ class CashEntry
     new(budget: transaction.budget, transaction: transaction, payee: transaction.counterparty_name,
         amount: Money.format_plain(transaction.amount_cents.abs), direction: transaction.amount_cents.negative? ? "out" : "in",
         occurred_on: transaction.occurred_on, note: transaction.note,
-        to: transaction.filed_as == "category" ? "category-#{transaction.single_category&.id}" : transaction.filed_as.to_s)
+        to: transaction.filed_to.to_s)
   end
 
   def initialize(budget:, transaction: nil, **attributes)
@@ -50,8 +50,8 @@ class CashEntry
       @transaction.unfile! if @transaction.persisted? && @transaction.filed_as.present?
       @transaction.update!(counterparty_name: payee.squish, amount_cents: direction == "out" ? -cents : cents,
                            occurred_on: occurred_on, occurred_at: noon, posted_at: noon, note: note.to_s.strip.presence)
-      as, category = place
-      as ? @transaction.file!(as: as, category: category, by: by, via: via, agent: agent) : @transaction.unfile!
+      as, target = place
+      as ? @transaction.file!(as: as, category: (target if as == "category"), income_from: (target if as == "income"), by: by, via: via, agent: agent) : @transaction.unfile!
     end
     true
   end
@@ -60,12 +60,13 @@ class CashEntry
 
   def cents = Money.parse(amount)
 
-  # [filed_as, category], or [nil, nil] for the tray.
+  # [filed_as, category or income source or :other], or [nil, nil] for the tray.
   def place
     kind, id = to.to_s.split("-", 2)
     case kind
     when "category" then [ "category", @budget.categories.find_by(id: id) ]
-    when "income", "transfer" then [ kind, nil ]
+    when "income" then [ "income", id == "other" ? :other : (@budget.income_sources.find_by(id: id) if id) ]
+    when "transfer" then [ kind, nil ]
     else [ nil, nil ]
     end
   end
@@ -85,7 +86,8 @@ class CashEntry
   end
 
   def place_known
-    kind, _ = to.to_s.split("-", 2)
+    kind, id = to.to_s.split("-", 2)
     errors.add(:to, "isn't a category on this budget") if kind == "category" && place.last.nil?
+    errors.add(:to, "isn't income on this budget") if kind == "income" && id && place.last.nil?
   end
 end

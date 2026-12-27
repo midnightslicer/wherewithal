@@ -25,7 +25,7 @@
     </div>
     <div class="form-field">
       <%= f.label :to, "Where it goes" %>
-      <%= f.select :to, filing_choices(current_budget.categories.to_a) + [ [ "Sort it later (the tray)", "" ] ] %>
+      <%= f.select :to, filing_choices(entry.occurred_on || Date.current, entry.to) + [ [ "Sort it later (the tray)", "" ] ] %>
     </div>
     <div class="form-field">
       <%= f.label :note, "Note (optional)" %>

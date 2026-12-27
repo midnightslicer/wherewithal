@@ -45,23 +45,12 @@ code {
 
 /* ---------- Flash ---------- */
 
-/* The round plus (shared/_add_category). On the Plan page it floats in
-   the bottom corner above the phone's tab bar: add a category without
-   scrolling to a section. Toasts float above it for the moment they're
-   shown. The page ends with room for it, so it never sits on the last
-   thing on the page. The Month page has a quiet .add-category-inline
-   under the envelopes instead. */
-.add-category {
-  position: fixed;
-  z-index: 40;
-  right: var(--gutter-end);
-  bottom: calc(max(1rem, env(safe-area-inset-bottom, 0px)) + var(--tab-bar-h, 0px));
-  width: 3.5rem;
-  animation: fade-in var(--medium) var(--ease-out) backwards;
-}
-.add-category .icon { width: 1.5rem; height: 1.5rem; }
+/* A page's content is there at once. Hearth's cards and panels rise in one
+   after another, which made a page that takes 20ms feel like half a second. */
+:is(.item-list, .dashboard-grid, .tray-list) > *, .panel, .checklist-progress::after { animation: none; }
+
 .add-category-inline { justify-self: start; margin-top: 0.25rem; }
-.container:has(.add-category) { padding-bottom: calc(6rem + var(--tab-bar-h, 0px) + env(safe-area-inset-bottom, 0px)); }
+
 
 /* ---------- Forms ---------- */
 
@@ -253,10 +242,6 @@ form + .spreadsheet-notes { margin-top: 1rem; }
 .sort-handle:hover { color: var(--text); background: var(--surface-sunken); }
 .sort-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sort-handle .icon { width: 1.125rem; height: 1.125rem; }
-/* Moved cards mustn't rise in again, nor the rest when the drag ends
-   (lib/entered.js keeps the entrance off once it has played). */
-.item-list.is-sorting > *, .is-filing .tray-list > *,
-.tray-entered .tray-list > *, .sortables-entered .item-list.category-list > * { animation: none; }
 .item-card.is-sortable, .tray-item { cursor: grab; }
 @media (pointer: coarse) {
   .item-card.is-sortable, .tray-item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -390,6 +375,8 @@ form + .spreadsheet-notes { margin-top: 1rem; }
 }
 .drop-zone-plain { grid-template-columns: 1fr auto; align-items: center; }
 .drop-zone-plain span { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+/* What's come in, over what the month counts on. */
+.drop-zone-plain .zone-figures { display: grid; gap: 0; justify-items: end; font-variant-numeric: tabular-nums; }
 .drop-zone-plain small { color: var(--text-muted); }
 .drop-zone .checklist-progress { margin: 0; }
 .drop-zone small { color: var(--text-muted); font-variant-numeric: tabular-nums; }
@@ -404,6 +391,11 @@ form + .spreadsheet-notes { margin-top: 1rem; }
   outline: none;
 }
 .drop-zone.is-landed { animation: pop 320ms var(--ease-spring); }
+/* The whole box opens its activity (its link covers it), except while a
+   transaction is held: then it's a place to put it. */
+.drop-zone:has(.envelope-name) { position: relative; cursor: pointer; }
+.is-filing .envelope-name { pointer-events: none; }
+.drop-zone:has(.envelope-name:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .envelope.is-must-pay { border-left: 4px solid var(--status-planned); }
 .envelope.is-over-plan .checklist-progress::after { background: var(--danger); }
 .envelope-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
@@ -411,7 +403,23 @@ form + .spreadsheet-notes { margin-top: 1rem; }
 .envelope-left { font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--text-muted); white-space: nowrap; }
 .envelope.is-over-plan .envelope-left { color: var(--danger); font-weight: 600; }
 
+/* What stopped a form from saving, above it. */
+.form-errors { display: flex; align-items: flex-start; gap: 0.625rem; margin-bottom: 1rem; }
+.form-errors p { margin: 0; color: inherit; }
+.form-errors > .icon { margin-top: 0.125rem; }
+/* Rails wraps the label of a field with a mistake; it's still a label. */
+.form-field > .field_with_errors > label:not([hidden]) { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 0.375rem; }
+
+/* A form's lesser choices, folded away. */
+.more-choices { margin-top: 0.75rem; }
+.more-choices summary { cursor: pointer; padding: 0.625rem 0; color: var(--text-muted); font-size: 0.9375rem; font-weight: 600; }
+
 /* ---------- Plan page ---------- */
+.plan-ahead { margin: 0 0 1rem; }
+.plan-steps .item-name .status-chip { margin-inline-start: 0.5rem; vertical-align: middle; }
+.plan-changes { margin-top: 1.5rem; }
+.plan-changes summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+.plan-changes .item-list { margin-top: 0.75rem; }
 .plan-steps { display: grid; gap: 1.25rem; margin-bottom: 1.5rem; }
 .plan-steps .form-actions { align-items: center; flex-wrap: wrap; }
 .plan-total { color: var(--text-muted); font-size: 0.9375rem; }
@@ -420,7 +428,6 @@ form + .spreadsheet-notes { margin-top: 1rem; }
 /* ---------- Activity ---------- */
 .filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 1rem; }
 .filter-chips .status-chip { text-decoration: none; }
-.filter-chips form { margin-left: auto; }
 .detail-list { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.25rem; margin: 0; }
 .detail-list dt { color: var(--text-muted); font-weight: 600; }
 .detail-list dd { margin: 0; overflow-wrap: anywhere; }
@@ -529,8 +536,9 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
   transition: border-color var(--fast) ease, background var(--fast) ease, transform var(--fast) var(--ease-out);
 }
 .sheet-zone .icon { width: 1rem; height: 1rem; }
-.sheet-zone.is-income, .sheet-zone:nth-child(2) { display: flex; align-items: center; gap: 0.375rem; }
+.sheet-zone.is-plain { display: flex; align-items: center; gap: 0.375rem; }
 .sheet-zone span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-zone.is-plain span { white-space: normal; overflow-wrap: anywhere; } /* "Dylan's paycheck" in full */
 .sheet-zone small { font-weight: 400; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .sheet-zone.is-must-pay { border-left: 3px solid var(--status-planned); }
 .sheet-zone.is-over-plan small { color: var(--danger); }
@@ -568,6 +576,14 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 .item-card .card-link { color: var(--text); }
 .item-card .card-link:hover { text-decoration: none; }
 .envelopes .month-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 0.25rem; }
+/* Figures to read, not places to drop: flat on the page with a line between,
+   where everything that takes a card is a raised box. */
+.envelopes .month-totals { gap: 0; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }
+.envelopes .total { padding-block: 0.25rem; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.envelopes .total:first-child { padding-inline-start: 0; }
+.envelopes .total + .total { border-inline-start: 1px solid var(--border); }
+/* Fades back further while a card is held, so the places stand out. */
+.is-filing .envelopes .month-totals { opacity: 0.5; }
 /* One transaction: header, details and filing in one column of one width. */
 .transaction-detail { display: grid; gap: 1rem; }
 .transaction-detail > .page-header { margin-bottom: 0.5rem; align-items: flex-start; }
@@ -604,6 +620,10 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
  * tray keeps a readable width, and the envelopes spread into as many
  * columns as fit. Same --shell as every page, so the edges line up. */
 .plain-zones { display: grid; gap: 0.75rem; }
+/* Other income and Transfer share the last row, however many incomes come
+   before them (in the sheet, the categories start a new one after). */
+:is(.drop-zone, .sheet-zone)[data-income-from="other"],
+.sheet-zone[data-as="transfer"] + .sheet-zone { grid-column-start: 1; }
 @media (min-width: 1200px) {
   .is-wide .month-board { grid-template-columns: minmax(22rem, 28rem) minmax(0, 1fr); gap: 2rem; }
   .is-wide .plain-zones { grid-template-columns: 1fr 1fr; }
@@ -647,6 +667,7 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 
 /* On the Month page: more came in than planned, or a lean month trimmed. */
 .income-extra,
+.plan-own,
 .income-lean {
   display: flex;
   flex-wrap: wrap;
@@ -659,9 +680,9 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
   border: 1px solid var(--status-completed-border);
   background: var(--status-completed-bg);
 }
-.income-extra p { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0; }
+:is(.income-extra, .plan-own) p { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0; }
 .income-lean { justify-content: flex-start; align-items: flex-start; flex-wrap: nowrap; }
-.income-extra .icon { color: var(--status-completed); flex: none; margin-top: 0.15rem; }
+:is(.income-extra, .plan-own) p .icon { color: var(--status-completed); flex: none; margin-top: 0.15rem; }
 .income-lean { border-color: var(--status-in_progress-border); background: var(--status-in_progress-bg); }
 .income-lean .icon { color: var(--status-in_progress); flex: none; margin-top: 0.15rem; }
 .item-meta.is-trimmed { color: var(--status-in_progress); }
@@ -744,7 +765,7 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 .file-sheet.is-beside {
   inset: auto;
   width: min(30rem, calc(100vw - 2rem));
-  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 48px); /* 24px clear above and below (placeBeside) */
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -756,6 +777,8 @@ input[type="checkbox"].switch:checked::after { translate: 1.125rem 0; }
 .file-sheet.is-beside .file-sheet-zones { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
 @media (hover: hover) {
   .sheet-zone:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .envelope:hover { border-block-color: var(--accent); border-inline-end-color: var(--accent); }
+  .drop-zone:has(.envelope-name):not(.is-must-pay):hover { border-color: var(--accent); }
 }
 
 /* Activity for one category: how it's doing, above its transactions. */
@@ -810,7 +833,7 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
    percent (each may carry over), or a bill every few months (which always
    carries, so no checkbox). */
 .form-card:has(.plan-type input[value="percent"]:checked) .plan-amount,
-.form-card:has(.plan-type input:not([value="percent"]):checked) .plan-percent,
+.form-card:has(.plan-type input:not([value="percent"]):checked) :is(.plan-percent, .plan-round),
 .form-card:has(.plan-type input:not([value="bill"]):checked) :is(.plan-bill, .plan-bill-label),
 .form-card:has(.plan-type input[value="bill"]:checked) :is(.plan-carry, .plan-month-label) { display: none; }
 .plan-amount input, .plan-percent input, .plan-bill input { max-width: 12rem; }
@@ -856,15 +879,17 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
   .table-wrap :is(thead th, tbody td) { padding-inline: 0.625rem; }
 }
 
-/* The category form's running "Left to plan" for this month. */
+/* The category form's running "Left to plan" for this month: planned income,
+   and unplanned under it when there's some. */
 .plan-left {
-  display: flex; align-items: baseline; gap: 0.375rem; flex-wrap: wrap;
+  display: grid; gap: 0.25rem;
   margin: 0 0 1.125rem; padding: 0.625rem 0.875rem;
   border-radius: var(--radius); background: var(--surface-sunken);
   color: var(--text-muted); font-size: 0.9375rem;
 }
+.plan-left p { display: flex; align-items: baseline; gap: 0.375rem; flex-wrap: wrap; margin: 0; }
 .plan-left strong { color: var(--text); font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
-.plan-left.is-short strong { color: var(--danger); }
+.plan-left .is-short strong { color: var(--danger); }
 
 /* ---------- Splitting one transaction ---------- */
 .split-chip .icon { width: 1rem; height: 1rem; }
@@ -889,12 +914,12 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
 .split-receipt { list-style: none; margin: 0.5rem 0 0; padding: 0; color: var(--text-muted); font-size: 0.8125rem; }
 .split-receipt li { display: flex; justify-content: space-between; gap: 1rem; }
 .split-refund { margin-top: 1rem; }
-.activity-search { width: 100%; margin-left: 0; }
+.activity-search { flex: 1 1 14rem; }
 .activity-search input { flex: 1; min-width: 8rem; }
 .tray-split { width: 100%; margin-bottom: 0.5rem; } /* the same step as the zones below */
 .file-sheet.is-editing-split :is(.file-sheet-zones, .file-sheet-remember, .tray-split) { display: none; }
 .file-sheet.is-loading-split .tray-split { cursor: progress; }
-.file-sheet.is-editing-split { max-height: 82vh; }
+.file-sheet.is-editing-split:not(.is-beside) { max-height: 82vh; }
 @media (max-width: 479px) {
   .split-row { padding: 0.75rem; }
   .split-amount-row { grid-template-columns: minmax(0, 1fr) 7rem; }

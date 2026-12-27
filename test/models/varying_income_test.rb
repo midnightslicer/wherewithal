@@ -81,7 +81,6 @@ class VaryingIncomeTest < ActiveSupport::TestCase
     income_in(@month.prev_month, 90_000)
     budget = Budget.find(@budget.id)
     assert_equal [ [ @month.prev_month, 90_000 ] ], budget.income_history(before: @month)
-    assert_nil budget.income_received_in(@month << 2)
   end
 
   test "a month the bank only reaches at its very end isn't in the history" do

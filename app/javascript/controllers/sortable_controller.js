@@ -1,5 +1,4 @@
 import { Controller } from "@hotwired/stimulus"
-import { markEntered, clearEntered } from "../lib/entered"
 
 // The Plan page: pick a category up and drag it where you want it in its
 // group (ported from Wishlists).
@@ -41,13 +40,11 @@ export default class extends Controller {
     this.onContextMenu = (e) => { if (this.drag || this.pending) e.preventDefault() }
     this.element.addEventListener("touchmove", this.onTouchMove, { passive: false })
     this.element.addEventListener("contextmenu", this.onContextMenu)
-    markEntered(this, "sortables-entered")
   }
 
   disconnect() {
     this.element.removeEventListener("touchmove", this.onTouchMove)
     this.element.removeEventListener("contextmenu", this.onContextMenu)
-    clearEntered(this, "sortables-entered")
     this.cancelPress()
     if (this.drag) this.finish(false)
   }

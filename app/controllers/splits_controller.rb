@@ -40,8 +40,8 @@ class SplitsController < ApplicationController
   end
 
   def set_editor
-    @categories = current_budget.categories.to_a
-    @removed_categories = current_budget.all_categories.where.not(archived_at: nil).index_by(&:id)
+    @categories = current_budget.timeline.categories_for(@transaction.occurred_on)
+    @other_categories = (current_budget.categories - @categories).index_by(&:id)
     @refund_candidates = refund_candidates
     @return_to = params[:return_to].to_s == "transaction" ? bank_transaction_path(@transaction) : root_path
     # The tray's sheet asks through its frame; the editor's own page doesn't.

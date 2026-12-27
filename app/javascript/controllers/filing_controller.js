@@ -1,9 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 import { Turbo } from "@hotwired/turbo-rails"
-import { markEntered, clearEntered } from "../lib/entered"
 
 // The Month page: pick a transaction up from the tray and drop it on a
-// category (or Income, or Transfer) to file it. With a mouse or pen, press
+// category (or an income box, or Transfer) to file it. With a mouse or pen, press
 // and move to drag it (near the top or bottom edge the page scrolls). On
 // touch there's no dragging at all, since it fights with scrolling: a tap
 // opens the sheet of places (below) and a second tap files it.
@@ -40,12 +39,10 @@ export default class extends Controller {
     this.element.addEventListener("contextmenu", this.onContextMenu)
     // On <html>, which a morph refresh leaves alone: the CSS hides the no-JavaScript menus.
     document.documentElement.classList.add("has-filing")
-    markEntered(this, "tray-entered")
   }
 
   disconnect() {
     this.element.removeEventListener("contextmenu", this.onContextMenu)
-    clearEntered(this, "tray-entered")
     this.cancelPress()
     if (this.drag) this.finish(null)
     this.drop()
@@ -400,6 +397,8 @@ export default class extends Controller {
       this.onResize ||= () => this.drop()
       window.addEventListener("scroll", this.onReflow, { capture: true, passive: true })
       window.addEventListener("resize", this.onResize)
+      this.sheetSize ||= new ResizeObserver(() => { if (this.sheetItem) this.placeBeside() }) // the split editor is taller
+      this.sheetSize.observe(this.sheetTarget)
     } else {
       this.keepClear(item)
     }
@@ -410,8 +409,9 @@ export default class extends Controller {
   placeBeside() {
     const sheet = this.sheetTarget
     const card = this.sheetItem.getBoundingClientRect()
-    const { width, height } = sheet.getBoundingClientRect()
-    const margin = 16
+    // Not getBoundingClientRect: it's smaller while the sheet grows in.
+    const { offsetWidth: width, offsetHeight: height } = sheet
+    const margin = 24 // as in .file-sheet.is-beside's max-height
     let left = card.right + 12
     if (left + width > window.innerWidth - margin) left = Math.max(margin, card.left - width - 12)
     const top = Math.min(Math.max(margin, card.top - 8), window.innerHeight - height - margin)
@@ -432,6 +432,7 @@ export default class extends Controller {
     this.sheetOpen = false
     window.removeEventListener("scroll", this.onReflow, { capture: true })
     window.removeEventListener("resize", this.onResize)
+    this.sheetSize?.disconnect()
     this.sheetItem = null
     this.sheetTarget.hidden = true
     if (this.hasBackdropTarget) this.backdropTarget.hidden = true
@@ -450,6 +451,7 @@ export default class extends Controller {
     const body = new FormData()
     body.append("as", zone.dataset.as)
     if (zone.dataset.categoryId) body.append("category_id", zone.dataset.categoryId)
+    if (zone.dataset.incomeFrom) body.append("income_from", zone.dataset.incomeFrom)
     body.append("remember", this.hasRememberTarget && this.rememberTarget.checked ? "1" : "0")
 
     // Out of the tray at once (on a phone it folds away, so what's below

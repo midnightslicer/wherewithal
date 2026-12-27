@@ -14,9 +14,11 @@ class FilingsController < ApplicationController
     as, category_id = target
     category = current_budget.categories.find_by(id: category_id) if as == "category"
     return not_found if as == "category" && category.nil?
+    income_from = income_box(category_id) if as == "income"
+    return not_found if as == "income" && category_id.present? && income_from.nil?
     return head(:unprocessable_content) unless BankTransaction::FILED_AS.include?(as)
 
-    @transaction.file!(as: as, category: category, by: current_user)
+    @transaction.file!(as: as, category: category, income_from: income_from, by: current_user)
     remembered = remember? && !@transaction.mixed_payee && FilingRule.learn(@transaction, by: current_user)
     also = remembered ? FilingRule.apply(current_budget, current_budget.unsorted_transactions.to_a) : 0
     BudgetAlerts.new(current_budget).after_filing
@@ -45,14 +47,19 @@ class FilingsController < ApplicationController
     @transaction = current_budget.bank_transactions.find_by(id: params[:id]) or not_found
   end
 
-  # Either `as` (+ `category_id`) from a drop, or `to` ("category-12",
-  # "income", "transfer") from the menu.
+  # An IncomeSource, :other, or nil.
+  def income_box(id)
+    id == "other" ? :other : current_budget.income_sources.find_by(id: id)
+  end
+
+  # Either `as` (+ `category_id`, or `income_from`: a source's id or "other")
+  # from a drop, or `to` (BankTransaction#filed_to) from the menu.
   def target
     if params[:to].present?
       as, id = params[:to].to_s.split("-", 2)
       [ as, id ]
     else
-      [ params[:as].to_s, params[:category_id] ]
+      [ params[:as].to_s, params[:as] == "income" ? params[:income_from] : params[:category_id] ]
     end
   end
 

@@ -17,10 +17,10 @@ class Budget < ApplicationRecord
   has_many :plaid_connections, dependent: :destroy
   has_many :income_sources, -> { order(:position, :id) }, dependent: :delete_all, inverse_of: :budget
   has_many :month_incomes, dependent: :delete_all
-  # `categories` are the ones in use; removing one with transactions
-  # archives it so they keep their name. `all_categories` include those.
-  has_many :all_categories, class_name: "Category", dependent: :delete_all
-  has_many :categories, -> { where(archived_at: nil).order(:position, :id) }, inverse_of: :budget
+  # Every one there's been, in the plan or not; `categories_in(month)` and
+  # `income_sources_in(month)` are a month's.
+  has_many :categories, -> { order(:position, :id) }, dependent: :delete_all, inverse_of: :budget
+  has_many :plan_changes, dependent: :delete_all
 
   # Its name or time zone changed: open pages show it.
   after_update_commit :broadcast_refresh
@@ -74,25 +74,19 @@ class Budget < ApplicationRecord
     MonthPlan.new(self, month)
   end
 
-  # Some income varies (contract work): the plan then fits itself to each
-  # month's income instead of assuming the same paycheck (MonthPlan).
-  def income_varies?
-    income_sources.any?(&:varies?)
-  end
+  # Everything planned, in every month, as it is right now.
+  def timeline = PlanTimeline.new(self)
 
-  # What was filed as income in `month`, or nil when the bank has nothing
-  # from that far back (so there's no month to go on).
-  def income_received_in(month)
-    month = month.to_date.beginning_of_month
-    income_received_by_month([ month ])[month]
-  end
+  def categories_in(month = Date.current) = timeline.categories(month.beginning_of_month)
+  def income_sources_in(month = Date.current) = timeline.income_sources(month.beginning_of_month)
 
-  # The same for several months in one go: { month => cents }, without the
-  # months the bank has nothing for.
-  def income_received_by_month(months)
-    first = first_transaction_on or return {}
-    months = months.select { |month| first <= month.end_of_month }
-    months.empty? ? {} : received_in(months)
+  # A new category called that, or the one that was once called that and
+  # isn't in the plan that month: Gifts each December is one category.
+  def category_to_add(name, month)
+    old = categories.named(name.to_s).first
+    return old.start_over(month) if old && !old.plan_history.on?(month)
+
+    categories.new(plan_month: month)
   end
 
   # The months before `month` (up to `count`, oldest first) that the bank

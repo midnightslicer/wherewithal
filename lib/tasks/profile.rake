@@ -69,9 +69,9 @@ class Profiler
     end
     accounts << @budget.bank_accounts.create!(mercury_connection: connection, mercury_id: "p-credit", name: "Card",
                                               account_type: "credit", current_balance_cents: -90_000)
-    3.times { |i| @budget.income_sources.create!(name: "Paycheck #{i + 1}", amount: "2,400", frequency: "biweekly") }
+    3.times { |i| @budget.income_sources.create!(plan_month: 1.year.ago, name: "Paycheck #{i + 1}", amount: "2,400", frequency: "biweekly") }
     categories = Array.new(24) do |i|
-      @budget.categories.create!(name: "Category #{i + 1}", essential: i < 6, plan_type: i % 5 == 4 ? "percent" : "amount",
+      @budget.categories.create!(plan_month: 1.year.ago, name: "Category #{i + 1}", essential: i < 6, plan_type: i % 5 == 4 ? "percent" : "amount",
                                  amount: (100 + i * 25).to_s, percent: "3")
     end
 

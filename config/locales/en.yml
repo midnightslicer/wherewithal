@@ -33,3 +33,22 @@ en:
     attributes:
       user:
         avatar: Photo
+      income_source: &money
+        amount_cents: Amount
+        set_aside_cents: Already set aside
+        percent_bps: Percent
+      month_income: *money
+      category: *money
+    errors:
+      models:
+        income_source: &money_errors
+          attributes:
+            amount_cents: &dollars
+              greater_than_or_equal_to: can't be less than $0
+              less_than: has to be less than $100,000,000
+              not_a_number: isn't an amount we can read (try 120 or $1,249.50)
+            set_aside_cents: *dollars
+            percent_bps:
+              in: has to be between 0% and 100%
+        month_income: *money_errors
+        category: *money_errors

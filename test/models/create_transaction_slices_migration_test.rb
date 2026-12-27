@@ -66,9 +66,8 @@ class CreateTransactionSlicesMigrationTest < ActiveSupport::TestCase
       VALUES (1, 1, 'a', 'Checking', 'checking', 1, datetime(), datetime())
     SQL
     @db.execute(<<~SQL)
-      INSERT INTO categories (id, budget_id, name, essential, plan_type, amount_cents, percent_bps, position,
-                              set_aside_cents, carry_over, created_at, updated_at)
-      VALUES (1, 1, 'Groceries', 0, 'fixed', 0, 0, 0, 0, 0, datetime(), datetime())
+      INSERT INTO categories (id, budget_id, name, position, created_at, updated_at)
+      VALUES (1, 1, 'Groceries', 0, datetime(), datetime())
     SQL
     @db.execute(<<~SQL)
       INSERT INTO bank_transactions (id, budget_id, bank_account_id, mercury_id, amount_cents, status,
