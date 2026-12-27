@@ -136,10 +136,13 @@ module BudgetHelper
 
   # What a change to the plan did: "$900 a month, was $800 a month".
   def plan_change_text(timeline, change)
-    now, was = [ timeline.after(change), timeline.before(change) ].map { |item| item && plan_item_text(item) }
+    now, was = timeline.after(change), timeline.before(change)
     return "Not in the plan" if now.nil?
+    return "Added: #{plan_item_text(now)}" if was.nil?
 
-    was ? "#{now}, was #{was}" : "Added: #{now}"
+    texts = [ now, was ].map { |item| plan_item_text(item).delete_suffix(", must pay") }
+    texts = [ now, was ].map { |item| plan_item_text(item) } if texts.uniq.one?
+    texts.uniq.one? ? texts.first : "#{texts.first}, was #{texts.last}"
   end
 
   def plan_item_text(item)

@@ -30,9 +30,12 @@ class IncomeTest < ActionDispatch::IntegrationTest
     assert_select ".income-history .form-hint", /Nothing has been filed as Income yet/
   end
 
-  test "the Plan page's plus opens a new category" do
-    get plan_path
-    assert_select "a.add-category[href=?][aria-label=?]", new_category_path, "Add a category"
+  test "a category's lesser choices are folded away until one is on" do
+    get edit_category_path(categories(:groceries))
+    assert_select "details.more-choices:not([open]) input[type=checkbox]", 3
+    categories(:groceries).update!(carry_over: true)
+    get edit_category_path(categories(:groceries))
+    assert_select "details.more-choices[open]"
   end
 
   test "the Month page's plus adds a category and comes back to that month" do

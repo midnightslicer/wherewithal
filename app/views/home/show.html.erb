@@ -135,7 +135,7 @@
       </div>
     <% end %>
     <% if @plan.lines.any? %>
-      <%= render "shared/add_category", back: month_param(@plan.month), month: month_key(@plan.month), inline: true %>
+      <%= render "shared/add_category", back: month_param(@plan.month), month: month_key(@plan.month) %>
     <% end %>
     <%# Syncing with the bank is an occasional thing (it happens by itself
         every two hours): a small button at the bottom of the

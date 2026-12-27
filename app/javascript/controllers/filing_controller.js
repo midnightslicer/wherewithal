@@ -1,6 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
 import { Turbo } from "@hotwired/turbo-rails"
-import { markEntered, clearEntered } from "../lib/entered"
 
 // The Month page: pick a transaction up from the tray and drop it on a
 // category (or an income box, or Transfer) to file it. With a mouse or pen, press
@@ -40,12 +39,10 @@ export default class extends Controller {
     this.element.addEventListener("contextmenu", this.onContextMenu)
     // On <html>, which a morph refresh leaves alone: the CSS hides the no-JavaScript menus.
     document.documentElement.classList.add("has-filing")
-    markEntered(this, "tray-entered")
   }
 
   disconnect() {
     this.element.removeEventListener("contextmenu", this.onContextMenu)
-    clearEntered(this, "tray-entered")
     this.cancelPress()
     if (this.drag) this.finish(null)
     this.drop()

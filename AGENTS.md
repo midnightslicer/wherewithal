@@ -81,6 +81,10 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   income varies or the month was set by hand, a lean month fills from the
   top and trims the rest (never must-pays, never below what's spent); a
   steady budget isn't trimmed, so over-planning shows as a shortfall.
+- **Keep it simple.** The everyday path is sort the tray, glance at the
+  month, change a number. A new option has to earn a place on it: prefer a
+  good default, then something folded away or on the budget's page, over
+  another control. Content never animates in.
 - **The plan by month.** A category's or income's row is only its name and
   place in the list. What it's planned at is dated `PlanChange`s (the
   `Planned` concern makes them read like columns for `plan_month`): from a

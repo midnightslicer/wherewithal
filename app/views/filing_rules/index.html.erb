@@ -29,7 +29,7 @@
       </tbody>
     </table>
   </div>
-  <p class="form-hint">Forgetting a rule leaves what it already filed where it is.</p>
+  <p class="form-hint">Forgetting a rule leaves what it already filed where it is. <%= link_to "See what rules filed this month", bank_transactions_path(show: "rule") %></p>
 <% end %>
 
 <% if @mixed_payees.any? %>

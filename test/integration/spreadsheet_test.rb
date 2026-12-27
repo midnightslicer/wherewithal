@@ -45,8 +45,8 @@ class SpreadsheetTest < ActionDispatch::IntegrationTest
     csv(rows.map { |row| row.dup.tap { |old| old[2], old[12] = old[12], old[2] } }, headers: headers)
   end
 
-  test "Activity links to the spreadsheet page, which has dates to choose" do
-    get bank_transactions_path
+  test "The budget page links to the spreadsheet page, which has dates to choose" do
+    get budget_path
     assert_select "a[href=?]", spreadsheet_path, text: /Spreadsheet/
 
     get spreadsheet_path(from: "2025-01-01", to: "2025-12-31")

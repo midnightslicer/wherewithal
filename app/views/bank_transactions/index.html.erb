@@ -15,8 +15,6 @@
   </div>
   <div class="header-actions">
     <%= link_to icon_label(:plus, "Add cash"), new_cash_transaction_path, class: "btn" %>
-    <%= link_to icon_label(:repeat, "Rules"), filing_rules_path, class: "btn btn-quiet" %>
-    <%= link_to icon_label(:download, "Spreadsheet"), spreadsheet_path, class: "btn btn-quiet" %>
   </div>
 </div>
 
@@ -54,7 +52,9 @@
 <% end %>
 
 <nav class="filter-chips" aria-label="Show">
+  <%# What rules and agents filed is linked from their own pages. %>
   <% { "all" => "Everything", "unsorted" => "To sort", "rule" => "Filed by a rule", "agent" => "Filed by an agent" }.each do |key, label| %>
+    <% next unless key.in?(%w[all unsorted]) || key == @filter %>
     <%= link_to label, bank_transactions_path(request.query_parameters.merge(show: key == "all" ? nil : key)),
                 class: "status-chip #{key == @filter ? 'status-planned' : 'status-undone'}", "aria-current": ("page" if key == @filter) %>
   <% end %>
@@ -73,7 +73,7 @@
       <%= hidden_field_tag :month, month_param(@month) %>
       <%= hidden_field_tag :show, params[:show] if params[:show].present? %>
       <%= hidden_field_tag :category, @category.id if @category %>
-    <%= hidden_field_tag :income, params[:income] if @income %>
+      <%= hidden_field_tag :income, params[:income] if @income %>
       <%= hidden_field_tag :q, @query if @query.present? %>
       <%= f.label :account, "Account", class: "visually-hidden" %>
       <%= f.select :account, options_for_select([ [ "All accounts", "" ] ] + @accounts.map { [ _1.label, _1.id ] }, @account&.id),

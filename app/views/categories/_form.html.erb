@@ -61,22 +61,26 @@
       <strong data-left-to-plan-target="output"><%= money(left.abs) %></strong>
       <span data-left-to-plan-target="note"><%= left.negative? ? "more than comes in, in #{plan.month.strftime('%B')}" : "left to plan in #{plan.month.strftime('%B')}" %></span>
     </p>
-    <label class="inline-check choice plan-round">
-      <%= f.check_box :round_up, data: { left_to_plan_target: "roundUp" } %>
-      <span><strong>Round up to the nearest $5</strong>
-        <small>$1,012.40 becomes $1,015.</small></span>
-    </label>
-    <label class="inline-check choice plan-carry">
-      <%= f.check_box :carry_over %>
-      <span><strong>Carry over what's left</strong>
-        <small>What isn't spent stays for next month; spending more comes out of next month.</small></span>
-    </label>
-    <label class="inline-check choice">
-      <%= f.check_box :essential %>
-      <span><strong>Must pay</strong>
-        <small>A bill that isn't up for debate. Planned first.</small></span>
-    </label>
     <%= render "plans/just_this_month", item: category, month: month %>
+    <%# Open when one is on, so nothing that's set is out of sight. %>
+    <%= tag.details class: "more-choices", open: category.round_up? || category.carry_over? || category.essential? do %>
+      <summary>More choices</summary>
+      <label class="inline-check choice plan-round">
+        <%= f.check_box :round_up, data: { left_to_plan_target: "roundUp" } %>
+        <span><strong>Round up to the nearest $5</strong>
+          <small>$1,012.40 becomes $1,015.</small></span>
+      </label>
+      <label class="inline-check choice plan-carry">
+        <%= f.check_box :carry_over %>
+        <span><strong>Carry over what's left</strong>
+          <small>What isn't spent stays for next month; spending more comes out of next month.</small></span>
+      </label>
+      <label class="inline-check choice">
+        <%= f.check_box :essential %>
+        <span><strong>Must pay</strong>
+          <small>A bill that isn't up for debate. Planned first.</small></span>
+      </label>
+    <% end %>
     <div class="form-actions">
       <%= f.submit category.new_record? ? "Add #{category.essential? ? 'must-pay' : 'category'}" : "Save #{category.name_was}", class: "btn btn-primary" %>
       <%= link_to "Never mind", (category.new_record? ? back_path : activity_path) || plan_path(month: month_key(month)), class: "btn btn-quiet" %>
