@@ -97,4 +97,28 @@ class IncomeBoxesPagesTest < ActionDispatch::IntegrationTest
     assert_equal side, check.reload.income_source
     assert gift.reload.other_income
   end
+
+  test "each income box opens the activity filed there, and only that" do
+    money(300_000).file!(as: "income", income_from: side)
+    money(10_000, payee: "Grandma").file!(as: "income", income_from: :other)
+    month = Date.current.strftime("%Y-%m")
+    get root_path
+    assert_select ".plain-zones a[href=?]", bank_transactions_path(month: month, income: side.id), "Side business"
+    assert_select ".plain-zones a[href=?]", bank_transactions_path(month: month, income: "other"), "Other income"
+
+    get bank_transactions_path(month: month, income: side.id)
+    assert_select "h1", "Side business"
+    assert_equal [ "GIS hosting" ], css_select(".item-name").map { _1.text.strip }
+    assert_select ".category-summary p", /\$3,000\s+received\z/
+    assert_select "input[type=hidden][name=income][value='#{side.id}']"
+    get bank_transactions_path(month: month, income: "other")
+    assert_equal [ "Grandma" ], css_select(".item-name").map { _1.text.strip }
+    get bank_transactions_path(month: month, income: @paycheck.id)
+    assert_select ".category-summary p", /received of \$3,000 expected/
+    assert_select ".empty-state", /Nothing filed under #{Regexp.escape(@paycheck.name)}/
+
+    theirs = budgets(:joneses).income_sources.create!(name: "Theirs", amount: "5", frequency: "monthly")
+    get bank_transactions_path(income: theirs.id)
+    assert_response :not_found
+  end
 end

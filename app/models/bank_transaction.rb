@@ -40,6 +40,8 @@ class BankTransaction < ApplicationRecord
   scope :in_month, ->(month) { where(occurred_on: month.beginning_of_month..month.end_of_month) }
   scope :spending, -> { where(filed_as: "category") }
   scope :with_category, ->(id) { spending.where(id: TransactionSlice.where(category_id: id).select(:bank_transaction_id)) }
+  # An IncomeSource, or :other for other income.
+  scope :income_from, ->(from) { where(filed_as: "income").where(from == :other ? { other_income: true } : { income_source_id: from.id }) }
   scope :search, ->(term) {
     term = term.to_s.strip
     return none if term.blank?

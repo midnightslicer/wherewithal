@@ -1,6 +1,7 @@
 # Activity: every transaction in a month, newest first, filterable by
-# account, by how it was filed and by category (a category's card on the
-# Month page opens its list), each refilable from its own page.
+# account, by how it was filed and by category or income (a category's or
+# income's box on the Month page opens its list), each refilable from its
+# own page.
 class BankTransactionsController < ApplicationController
   include BudgetScoped
 
@@ -19,6 +20,12 @@ class BankTransactionsController < ApplicationController
       @category = current_budget.all_categories.find_by(id: params[:category]) or return not_found
       scope = scope.with_category(@category.id)
       @line = current_budget.plan(@month).lines.find { _1.category == @category }
+    elsif params[:income].present?
+      @income = params[:income] == "other" ? :other : current_budget.income_sources.find_by(id: params[:income])
+      return not_found unless @income
+
+      scope = scope.income_from(@income)
+      @plan = current_budget.plan(@month)
     end
     @filter = params[:show].presence_in(%w[unsorted rule agent]) || "all"
     scope = case @filter

@@ -101,13 +101,13 @@
     <div class="plain-zones">
     <% current_budget.income_sources.each do |source| %>
       <div class="drop-zone drop-zone-plain" data-filing-target="zone" data-as="income" data-income-from="<%= source.id %>" data-label="<%= source.name %>">
-        <span><%= icon(:download) %> <%= source.name %></span>
+        <span><%= icon(:download) %> <%= link_to source.name, bank_transactions_path(month: month_param(@plan.month), income: source.id), class: "envelope-name card-link" %></span>
         <span class="zone-figures"><strong><%= money(@plan.income_received_from(source)) %></strong>
           <% if (counted_on = @plan.income_counted_on(source)).positive? %><small>of <%= money(counted_on) %></small><% end %></span>
       </div>
     <% end %>
     <div class="drop-zone drop-zone-plain" data-filing-target="zone" data-as="income" data-income-from="other" data-label="Other income">
-      <span><%= icon(:download) %> Other income</span>
+      <span><%= icon(:download) %> <%= link_to "Other income", bank_transactions_path(month: month_param(@plan.month), income: "other"), class: "envelope-name card-link" %></span>
       <span class="zone-figures"><strong><%= money(@plan.other_income_cents) %></strong></span>
     </div>
     <div class="drop-zone drop-zone-plain" data-filing-target="zone" data-as="transfer" data-label="Transfer">
