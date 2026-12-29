@@ -122,7 +122,7 @@ module Plaid
     rescue JSON::ParserError
       raise Error, "Plaid sent something we couldn't read."
     rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError => error
-      raise Error, "Couldn't reach Plaid (#{error.class.name.demodulize})."
+      raise Error, "Couldn't reach Plaid."
     end
 
     def error_from(answer, status)
@@ -133,7 +133,7 @@ module Plaid
                          "the address is in Admin > Settings.", code: code)
       end
 
-      Error.new(answer["display_message"].presence || "Plaid answered #{code || status}.", code: code)
+      Error.new(answer["display_message"].presence || "Plaid turned that down.", code: code)
     end
 
     def perform(request, uri)
