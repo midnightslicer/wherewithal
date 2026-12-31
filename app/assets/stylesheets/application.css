@@ -907,7 +907,12 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
 .split-items-readonly .status-chip { max-width: 100%; gap: 0.5rem; font-variant-numeric: tabular-nums; }
 .split-items-readonly .status-chip > span { overflow-wrap: anywhere; }
 .split-row .form-hint { margin: 0.25rem 0 0.5rem; }
-.split-total { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin-top: 1rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-sunken); font-variant-numeric: tabular-nums; }
+/* Stuck to the bottom of whatever scrolls (the page, or the filing sheet)
+   while parts are typed in, so the running total never scrolls away. Above
+   the phone tab bar; in the sheet the tab bar is hidden and the sheet's own
+   padding already clears the safe area, so it sits at the sheet's bottom. */
+.split-total { position: sticky; z-index: 5; bottom: calc(var(--tab-bar-h, 0px) + 0.75rem); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin-top: 1rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-sunken); box-shadow: var(--shadow-sm); font-variant-numeric: tabular-nums; }
+.file-sheet .split-total { bottom: 0; }
 .split-total > span:last-child { color: var(--text-muted); }
 .split-total > span:last-child:not(:first-child) { font-weight: 500; }
 .split-display { margin: 0.75rem 0 1rem; }
