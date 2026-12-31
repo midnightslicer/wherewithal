@@ -66,6 +66,9 @@ class PlaidConnectionsController < ApplicationController
     end
   rescue Plaid::Client::Error => error
     redirect_to bank_accounts_path, alert: "#{error.message} Nothing was connected."
+  rescue ActiveRecord::RecordInvalid
+    # `keep` has already handed the new token back to Plaid.
+    redirect_to bank_accounts_path, alert: "That bank is already connected here. Nothing was added."
   end
 
   def update
@@ -78,6 +81,8 @@ class PlaidConnectionsController < ApplicationController
     end
   rescue Plaid::Client::Error => error
     redirect_to bank_accounts_path, alert: "#{error.message} Nothing changed."
+  rescue ActiveRecord::RecordInvalid
+    redirect_to bank_accounts_path, alert: "That bank is already connected here. Nothing changed."
   end
 
   # Drops its accounts and their transactions from the budget, as

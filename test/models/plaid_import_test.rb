@@ -86,6 +86,21 @@ class PlaidImportTest < ActiveSupport::TestCase
     assert_equal Plaid::Client::MAX_STARTS, fake.asked("/transactions/sync").size
   end
 
+  test "an account with no balances is read, with no balance, not a crash" do
+    accounts = { "accounts" => [ { "account_id" => "chk", "name" => "Chk", "mask" => "0000", "type" => "depository", "subtype" => "checking", "balances" => nil } ] }
+    import(sync, "/accounts/get" => accounts)
+    assert @import.ok?, @import.error
+    account = @connection.bank_accounts.find_by!(mercury_id: "chk")
+    assert_nil account.current_balance_cents
+  end
+
+  test "a date Plaid couldn't be read fails the read cleanly, cursor unsaved" do
+    import(sync(added: [ row("t-bad", 5).merge("date" => "not-a-date") ]))
+    assert_not @import.ok?
+    assert_nil found("t-bad")
+    assert_nil @connection.reload.sync_cursor
+  end
+
   test "the cursor isn't saved when a change can't be" do
     import(sync(added: [ row("t-1", 10), row("t-2", "lots") ]))
     assert_not @import.ok?

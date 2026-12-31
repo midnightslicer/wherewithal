@@ -8,6 +8,11 @@ class PlaidForgetJob < ApplicationJob
   ALREADY_GONE = %w[ITEM_NOT_FOUND ITEM_CONCURRENTLY_DELETED].freeze
 
   retry_on Plaid::Client::Error, wait: :polynomially_longer, attempts: 15
+  # A token encrypted under other keys can never be read here, so retrying
+  # would only keep it in the queue: drop it instead of failing forever.
+  discard_on ActiveRecord::Encryption::Errors::Base do |_job, _error|
+    Rails.logger.warn("PlaidForgetJob dropped: the token couldn't be read under this server's keys.")
+  end
 
   def self.forget(access_token)
     perform_later(ActiveRecord::Encryption.encryptor.encrypt(access_token))

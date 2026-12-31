@@ -110,7 +110,8 @@ class PlaidConnectionsTest < ActionDispatch::IntegrationTest
     assert_enqueued_with(job: PlaidForgetJob) do
       FakePlaid.new.install { post plaid_connections_path, params: { budget_id: @budget.id, public_token: "p" } }
     end
-    assert_response :unprocessable_content
+    assert_redirected_to bank_accounts_path
+    assert_match "already connected", flash[:alert]
   end
 
   test "coming back from the bank's own page carries on with the same token" do
@@ -205,6 +206,11 @@ class PlaidConnectionsTest < ActionDispatch::IntegrationTest
     end
     clear_enqueued_jobs
     FakePlaid.new("/item/remove" => "ITEM_NOT_FOUND").install { PlaidForgetJob.perform_now(ActiveRecord::Encryption.encryptor.encrypt("a")) }
+    assert_no_enqueued_jobs only: PlaidForgetJob
+  end
+
+  test "a forget job for a token encrypted under other keys is dropped, not retried" do
+    PlaidForgetJob.perform_now("not-a-real-ciphertext")
     assert_no_enqueued_jobs only: PlaidForgetJob
   end
 

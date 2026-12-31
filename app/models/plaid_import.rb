@@ -91,7 +91,7 @@ class PlaidImport
     end
     return unless (problem = item["error"])
 
-    raise Plaid::Client::Error.new(problem["display_message"].presence || "Plaid answered #{problem['error_code']}.", code: problem["error_code"])
+    raise Plaid::Client::Error.new(problem["display_message"].presence || "Plaid turned that down.", code: problem["error_code"])
   end
 
   def save(account_rows, changes, started_at)
@@ -127,7 +127,7 @@ class PlaidImport
         account = known
       end
       account ||= new_account(type, last_four)
-      balances = row["balances"]
+      balances = row["balances"] || {}
       current = Money.from_dollars(balances["current"])
       account.update!(mercury_id: id, name: row["name"].presence || "Account", kind: row["subtype"], account_type: type, last_four: last_four,
                       current_balance_cents: type == "credit" && current ? -current : current,
@@ -195,7 +195,11 @@ class PlaidImport
   end
 
   def attributes_from(row)
-    date = Date.iso8601(row["date"])
+    date = begin
+      Date.iso8601(row["date"])
+    rescue Date::Error
+      raise Plaid::Client::Error, "Plaid sent a date we couldn't read."
+    end
     noon = date.in_time_zone(@budget.zone || Time.zone).change(hour: 12)
     amount = Money.from_dollars(row["amount"]) or raise Plaid::Client::Error, "Plaid sent an amount we couldn't read."
     {
@@ -242,5 +246,6 @@ class PlaidImport
   end
 
   # Plaid names one kind of currency code or the other, never both.
-  def dollars?(row) = row["iso_currency_code"] == "USD" || row.values_at("iso_currency_code", "unofficial_currency_code").none?
+  # No balances at all says nothing against it, like no currency code.
+  def dollars?(row) = row.nil? || row["iso_currency_code"] == "USD" || row.values_at("iso_currency_code", "unofficial_currency_code").none?
 end
