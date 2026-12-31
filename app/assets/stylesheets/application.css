@@ -173,30 +173,15 @@ form + .spreadsheet-notes { margin-top: 1rem; }
 }
 .form-field:has(#notifications_quiet_hours:not(:checked)) .quiet-hours { opacity: 0.55; }
 .push-steps li { margin: 0.25rem 0; }
-.budget-switch {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.budget-switch select {
-  width: auto;
-  min-width: 10rem;
-  min-height: 36px;
-  padding: 0.25rem 0.625rem;
-  font-size: 0.9375rem;
-  background: var(--surface-sunken);
-}
+/* The budget switcher, at the top of the avatar menu. */
+.user-menu-panel .budget-switch { display: block; padding: 0.25rem 0.625rem 0.625rem; }
+.user-menu-panel .budget-switch-label { display: block; margin-bottom: 0.375rem; padding-inline: 0.125rem; font-size: 0.8125rem; font-weight: 600; color: var(--text-muted); }
+.user-menu-panel .budget-switch select { background: var(--surface-sunken); }
 .avail-busy { color: var(--danger);             background: var(--danger-bg);             border-color: var(--danger-border); }
 .avail-options .kind-option.avail-busy:has(input:checked) { color: var(--danger);             background: var(--danger-bg);             border-color: var(--danger); }
 .status-bar .where-chip.avail-busy .icon { color: var(--danger); }
 .status-bar .where-chip.avail-busy.is-current { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
 .status-bar .where-chip.avail-busy.is-auto { color: var(--danger); border-color: var(--danger); }
-@media (max-width: 719px) {
-  .budget-switch { order: 4; width: 100%; }
-}
-@media (max-width: 719px) {
-  .budget-switch select { width: 100%; }
-}
 .changelog-dialog {
   width: min(32rem, calc(100vw - 2rem));
   max-height: min(40rem, calc(100dvh - 2rem));

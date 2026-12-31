@@ -19,6 +19,19 @@ class AccountMenuTest < ActionDispatch::IntegrationTest
     assert_select ".nav-links a[href=?]", admin_root_path, count: 0
   end
 
+  test "the budget switcher lives in the avatar menu, only when there is another budget" do
+    sign_in users(:member)
+    get root_path
+    assert_select ".budget-switch", count: 0
+
+    users(:member).budgets << Budget.create!(name: "Second budget")
+    get root_path
+    assert_select ".user-menu-panel form.budget-switch[action='#{switch_budget_path}']"
+    assert_select ".nav-inner > .budget-switch", count: 0
+    assert_select ".user-menu-panel .budget-switch select[name='budget_id'] option", 2
+    assert_select ".user-menu-panel .budget-switch select[name='budget_id'] option[selected]", text: "The Smiths"
+  end
+
   test "the main pages are in the top nav and, for phones, the tab bar, with the current one marked" do
     sign_in users(:member)
     get plan_path
