@@ -55,7 +55,7 @@
             <% if slice.items.any? %>
               <ul class="split-receipt">
                 <% slice.items.each do |item| %>
-                  <li><span><%= item["name"] %></span><span><%= money(item["amount_cents"]) if item["amount_cents"] %></span></li>
+                  <li><span><%= item["name"] %></span><span><%= money(item["amount_cents"], abs: true) if item["amount_cents"] %></span></li>
                 <% end %>
               </ul>
             <% end %>

@@ -130,8 +130,10 @@ export default class extends Controller {
   }
 
   money(cents) {
+    // Parts are shown unsigned: the charge's direction is already clear
+    // from its own amount, and a minus on every part just confuses.
     const dollars = Math.abs(cents) / 100
-    return `${cents < 0 ? "-" : ""}$${dollars.toLocaleString("en-US", { minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`
+    return `$${dollars.toLocaleString("en-US", { minimumFractionDigits: Math.abs(cents) % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`
   }
 
   plain(cents) {

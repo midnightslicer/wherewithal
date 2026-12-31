@@ -33,7 +33,7 @@ end %>
               <% Array(slice[:items]).each_with_index do |item, item_index| %>
                 <li class="status-chip status-undone" data-splits-target="item">
                   <span><%= item[:name] %></span>
-                  <span class="tabular-nums"><%= money(item[:amount_cents]) if item[:amount_cents] %></span>
+                  <span class="tabular-nums"><%= money(item[:amount_cents], abs: true) if item[:amount_cents] %></span>
                   <%= hidden_field_tag "slices[#{index}][items][#{item_index}][name]", item[:name] %>
                   <%= hidden_field_tag "slices[#{index}][items][#{item_index}][amount_cents]", item[:amount_cents] %>
                 </li>
@@ -75,7 +75,7 @@ end %>
     <% end %>
 
     <div class="split-total" role="status" aria-live="polite">
-      <span>Parts: <strong data-splits-target="sum"><%= money(@slices.sum { _1[:amount_cents].to_i }) %></strong> of <%= money(@transaction.amount_cents) %></span>
+      <span>Parts: <strong data-splits-target="sum"><%= money(@slices.sum { _1[:amount_cents].to_i }, abs: true) %></strong> of <%= money(@transaction.amount_cents, abs: true) %></span>
       <span data-splits-target="remainder"><%= remainder_text(@slices.sum { _1[:amount_cents].to_i }, @transaction.amount_cents) %></span>
     </div>
     <div class="form-actions">
