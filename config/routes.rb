@@ -22,6 +22,12 @@ Rails.application.routes.draw do
   get "transactions/:transaction_id/splits/edit", to: "splits#edit", as: :edit_transaction_split
   patch "transactions/:transaction_id/splits", to: "splits#update"
   post "transactions/:id/mixed_payee", to: "mixed_payees#create", as: :transaction_mixed_payee
+  # Who is paying back part of a charge (Payback): added from the charge's
+  # page, changed on a page of its own.
+  post "transactions/:transaction_id/paybacks", to: "paybacks#create", as: :transaction_paybacks
+  get "transactions/:transaction_id/paybacks/:id/edit", to: "paybacks#edit", as: :edit_transaction_payback
+  patch "transactions/:transaction_id/paybacks/:id", to: "paybacks#update", as: :transaction_payback
+  delete "transactions/:transaction_id/paybacks/:id", to: "paybacks#destroy"
   delete "mixed_payees/:id", to: "mixed_payees#destroy", as: :mixed_payee
   get "activity", to: "bank_transactions#index", as: :bank_transactions
   # The transactions as a CSV between two dates, and importing one back

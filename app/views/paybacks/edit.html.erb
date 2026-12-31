@@ -1,0 +1,25 @@
+<% content_for :title, "Change #{@payback.name}'s payback" %>
+<%= render "shared/live" %>
+
+<div class="transaction-detail">
+  <div class="page-header">
+    <div>
+      <h1>Change <%= @payback.name %>'s payback</h1>
+      <p>For <%= link_to @transaction.payee, bank_transaction_path(@transaction) %>: <%= signed_money(@transaction.amount_cents) %>.</p>
+    </div>
+    <div class="header-actions">
+      <%= link_to "Back to the charge", bank_transaction_path(@transaction), class: "btn btn-quiet" %>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <%= render "paybacks/form", charge: @transaction, payback: @payback, payment_candidates: @payment_candidates %>
+  </div>
+
+  <div class="danger-zone">
+    <h2>Remove it</h2>
+    <p>Take <%= @payback.name %> off this charge.<%= " Their #{money(@payback.payment_transaction.amount_cents.abs)} goes back in the tray to sort." if @payback.payment_transaction %></p>
+    <%= button_to "Remove #{@payback.name}'s payback", transaction_payback_path(@transaction, @payback), method: :delete, class: "btn btn-danger",
+                  form: { data: { turbo_confirm: "Remove #{@payback.name}'s payback for #{@transaction.payee}?#{' Their payment goes back in the tray.' if @payback.payment_transaction}" } } %>
+  </div>
+</div>

@@ -1,0 +1,66 @@
+<%# One payback: who owes what on a charge, and how it's paid back.
+    Locals: charge, payback, payment_candidates. %>
+<%
+  typed = ->(key) { @form&.dig(key.to_s) }
+  owed_value = typed.(:owed) || Money.format_plain(payback.owed_cents)
+  paid_value = typed.(:paid) || Money.format_plain(payback.paid_cents)
+  method_value = typed.(:method) || payback.method
+  date_value = typed.(:occurred_on) || (payback.payment_transaction&.occurred_on&.iso8601 || Date.current.to_s)
+  payment_value = typed.(:payment_transaction_id) || payback.payment_transaction_id&.to_s
+  choices = payment_candidates.to_a
+  if payback.payment_transaction && choices.exclude?(payback.payment_transaction)
+    choices = [ payback.payment_transaction, *choices ]
+  end
+  payment_choices = [ [ "None — just keep track", "" ] ] + choices.map do |payment|
+    [ "#{payment.payee} · #{short_date(payment.occurred_on)} · #{money(payment.amount_cents, abs: true)}#{' (cash)' if payment.cash?}", payment.id ]
+  end
+  method_choices = [ [ "Not paid yet", "" ] ] + Payback::METHODS.map { |method| [ Payback::METHOD_LABELS[method], method ] }
+%>
+<%= render "shared/form_errors", object: payback %>
+<%= form_with scope: :payback,
+              url: payback.persisted? ? transaction_payback_path(charge, payback) : transaction_paybacks_path(charge),
+              method: payback.persisted? ? :patch : :post, class: "payback-form" do |f| %>
+  <div class="form-row is-even">
+    <div class="form-field">
+      <%= f.label :name, "Who owes you" %>
+      <%= f.text_field :name, value: typed.(:name) || payback.name, required: true, maxlength: 80, placeholder: "e.g. Priya", autocomplete: "off" %>
+    </div>
+    <div class="form-field">
+      <%= f.label :owed, "They owe" %>
+      <%= f.text_field :owed, value: owed_value, inputmode: "decimal", autocomplete: "off", required: true, placeholder: "$0" %>
+    </div>
+  </div>
+  <div class="form-row is-even">
+    <div class="form-field">
+      <%= f.label :paid, "Paid so far" %>
+      <%= f.text_field :paid, value: paid_value, inputmode: "decimal", autocomplete: "off", placeholder: "0" %>
+    </div>
+    <div class="form-field">
+      <%= f.label :method, "How they paid" %>
+      <%= f.select :method, options_for_select(method_choices, method_value) %>
+    </div>
+  </div>
+  <div class="form-field">
+    <%= f.label :payment_transaction_id, "Payment already in the tray (optional)" %>
+    <%= f.select :payment_transaction_id, options_for_select(payment_choices, payment_value) %>
+    <small class="form-hint">Pick the Zelle or bank payment that's waiting to be sorted<% if charge.split? %> and we'll leave it in the tray to file by hand — this charge is split, so there's no one category to offset it against.<% else %> and we'll file it under <%= charge.single_category&.name %>, so only your share counts.<% end %> A cash payment has no tray card: tick the box below instead.</small>
+  </div>
+  <% unless payback.payment_transaction %>
+    <label class="inline-check"><%= f.check_box :add_cash_payment, checked: typed.(:add_cash_payment).to_s.in?(%w[1 true]) %> They paid cash — add a cash payment for the amount above</label>
+  <% else %>
+    <p class="form-hint">This one is linked to <%= link_to payback.payment_transaction.payee, bank_transaction_path(payback.payment_transaction) %> (<%= money(payback.payment_transaction.amount_cents, abs: true) %>). Pick a different payment above, or clear it to keep track by hand.</p>
+  <% end %>
+  <div class="form-field">
+    <%= f.label :occurred_on, "When they paid" %>
+    <%= f.date_field :occurred_on, value: date_value, max: Date.current %>
+    <small class="form-hint">Only used when adding a cash payment.</small>
+  </div>
+  <div class="form-field">
+    <%= f.label :note, "Note (optional)" %>
+    <%= f.text_field :note, value: typed.(:note) || payback.note, maxlength: 500 %>
+  </div>
+  <div class="form-actions">
+    <%= f.submit payback.persisted? ? "Save" : "Add payback", class: "btn btn-primary" %>
+    <%= link_to "Never mind", bank_transaction_path(charge), class: "btn btn-quiet" %>
+  </div>
+<% end %>

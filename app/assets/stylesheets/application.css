@@ -876,6 +876,14 @@ fieldset.form-field > .segment { display: grid; margin: 0; }
 .plan-left strong { color: var(--text); font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
 .plan-left .is-short strong { color: var(--danger); }
 
+/* ---------- Who's paying you back (Payback) ---------- */
+.payback-panel > h3 { margin: 1.5rem 0 0.75rem; }
+.payback-totals { margin: 0 0 0.75rem; color: var(--text-muted); }
+.payback-totals strong { color: var(--text); }
+.payback-list { margin-bottom: 0.5rem; }
+.payback-list .item-card > strong { flex: none; align-self: center; }
+.payback-form { margin-top: 0.75rem; }
+
 /* ---------- Splitting one transaction ---------- */
 .split-chip .icon { width: 1rem; height: 1rem; }
 .split-parts, .split-category-amount { color: var(--text-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }

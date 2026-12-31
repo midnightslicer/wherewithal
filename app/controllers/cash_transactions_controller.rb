@@ -34,7 +34,13 @@ class CashTransactionsController < ApplicationController
   end
 
   def destroy
-    @transaction.destroy!
+    BankTransaction.transaction do
+      # A cash payment linked to a payback: removing it means it didn't
+      # come back after all, so the payback goes back to owing it.
+      Payback.where(payment_transaction_id: @transaction.id)
+             .update_all(payment_transaction_id: nil, paid_cents: 0, method: nil)
+      @transaction.destroy!
+    end
     current_budget.broadcast_refresh
     redirect_to bank_transactions_path(month: helpers.month_param(@transaction.occurred_on)), status: :see_other,
                 notice: "Removed #{@transaction.payee} (#{helpers.money(@transaction.amount_cents.abs)} cash)."

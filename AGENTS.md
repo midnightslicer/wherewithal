@@ -132,6 +132,17 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   which `split!` keeps unless told otherwise.
   The splits API is how a person's agent files receipt detail; the app
   itself runs no AI and reads no email.
+- **Paybacks.** A charge filed under one category can carry `Payback`s:
+  people paying you back for their share (four movie tickets on your
+  card, then cash and Zelle coming back). A payback is owed/paid/method
+  plus, when linked, the actual money-in transaction (`payment_transaction`,
+  `PaybacksController`); linking files it under the charge's category so
+  the month counts only your share, never income, and a cash payment is
+  added as a cash entry the same way. Unpaid rows move no money: they are
+  the "who still owes" list on the charge's page. Total owed can't exceed
+  the charge, one payment belongs to one payback, and unlinking/removing
+  puts the payment back in the tray. A split charge has no one category to
+  offset into, so its payments stay in the tray to file by hand.
 - **Spreadsheet** (Activity > Spreadsheet, `SpreadsheetsController`,
   `TransactionsCsv`). Anyone on the budget downloads its transactions as
   a CSV between two dates (one account or all; cancelled and failed left

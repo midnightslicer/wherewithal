@@ -50,9 +50,21 @@ class BankTransactionsController < ApplicationController
     @rule = current_budget.filing_rules.find_by(match: @transaction.match_key)
     @mixed_payee = @transaction.mixed_payee
     @return_to = bank_transaction_path(@transaction)
+    @paybacks = @transaction.paybacks.includes(:payment_transaction).to_a
+                .sort_by { |payback| [ payback.paid? ? 1 : 0, payback.name.to_s.downcase ] }
+    @payback = Payback.new
+    @payment_candidates = Payback.chargeable?(@transaction) ? payment_candidates : []
   end
 
   private
+
+  def payment_candidates
+    current_budget.bank_transactions.counted.unsorted.where(amount_cents: 1..)
+              .where(occurred_on: (@transaction.occurred_on - 7.days)..(Date.current + 1.day))
+              .where.not(id: @transaction.id)
+              .where.not(id: current_budget.paybacks.where.not(payment_transaction_id: nil).pluck(:payment_transaction_id))
+              .newest_first.limit(50).to_a
+  end
 
   def month_param
     # Four digits: planning up to the year 200000 would tie the server up.

@@ -29,6 +29,11 @@ class BankTransaction < ApplicationRecord
   has_many :slices, -> { order(:position, :id) }, class_name: "TransactionSlice", dependent: :delete_all,
            inverse_of: :bank_transaction, autosave: true
   has_many :returns, class_name: "BankTransaction", foreign_key: :refund_of_id, dependent: :nullify
+  # People paying back part of this charge, and the payback this one is
+  # the payment for (a linked cash or bank payment).
+  has_many :paybacks, dependent: :delete_all, inverse_of: :bank_transaction
+  has_one :payback_as_payment, class_name: "Payback", foreign_key: :payment_transaction_id, dependent: :nullify,
+           inverse_of: :payment_transaction
 
   validates :mercury_id, presence: true, uniqueness: { scope: :budget_id }
   validates :filed_as, inclusion: { in: FILED_AS }, allow_nil: true
@@ -259,6 +264,11 @@ class BankTransaction < ApplicationRecord
   end
 
   def slices_left_cents = amount_cents - slices.sum(&:amount_cents)
+
+  # What the paybacks on this charge add up to, in magnitudes.
+  def paybacks_owed_cents = paybacks.sum(:owed_cents)
+  def paybacks_paid_cents = paybacks.sum(:paid_cents)
+  def paybacks_still_cents = paybacks_owed_cents - paybacks_paid_cents
 
   private
 

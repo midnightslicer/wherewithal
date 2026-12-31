@@ -39,6 +39,9 @@
       <% if @transaction.refund_of_id && (original = current_budget.bank_transactions.find_by(id: @transaction.refund_of_id)) %>
         Refund of <%= link_to original.payee, bank_transaction_path(original) %>
       <% end %>
+      <% if (payback = @transaction.payback_as_payment) %>
+        Payback from <%= payback.name %> for <%= link_to payback.bank_transaction.payee, bank_transaction_path(payback.bank_transaction) %>.
+      <% end %>
     </dd>
   </dl>
 </div>
@@ -65,6 +68,46 @@
       <% end %>
     </ul>
     <%= link_to icon_label(:pencil, "Change the split"), edit_transaction_split_path(@transaction, return_to: "transaction"), class: "btn" %>
+  </div>
+<% end %>
+
+<% if @paybacks.any? || Payback.chargeable?(@transaction) %>
+  <div class="panel payback-panel">
+    <h2><%= icon(:users) %> Who's paying you back</h2>
+    <% if @paybacks.any? %>
+      <p class="payback-totals">
+        <strong><%= money(@transaction.paybacks_owed_cents) %></strong> owed
+        · <strong><%= money(@transaction.paybacks_paid_cents) %></strong> paid
+        · <strong class="<%= 'is-negative' if @transaction.paybacks_still_cents.positive? %>"><%= money(@transaction.paybacks_still_cents) %></strong> still to come
+      </p>
+      <ul class="item-list payback-list">
+        <% @paybacks.each do |payback| %>
+          <li class="item-card" id="<%= dom_id(payback) %>">
+            <div class="item-main">
+              <p class="item-name"><%= payback.name %></p>
+              <div class="item-meta">
+                <span class="status-chip <%= payback.paid? ? 'status-completed' : (payback.partly_paid? ? 'status-in_progress' : 'status-undone') %>"><%= payback.status_text %></span>
+                <% if payback.method_label %><span><%= payback.method_label %></span><% end %>
+                <% if payback.payment_transaction %><span>· <%= link_to "#{payback.payment_transaction.payee} · #{short_date(payback.payment_transaction.occurred_on)}", bank_transaction_path(payback.payment_transaction) %></span><% end %>
+                <% if payback.note.present? %><span><%= payback.note %></span><% end %>
+              </div>
+            </div>
+            <strong class="tabular-nums"><%= money(payback.owed_cents) %></strong>
+            <div class="item-actions">
+              <%= link_to "Change", edit_transaction_payback_path(@transaction, payback), class: "btn btn-quiet btn-small" %>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="form-hint">You paid for everyone? Add who owes you, and what they've paid back, right here. A payment picked from the tray is filed under <%= @transaction.single_category&.name || "the charge's category" %>, so the month counts only your share — not income.</p>
+    <% end %>
+    <% if Payback.chargeable?(@transaction) %>
+      <h3>Add a payback</h3>
+      <%= render "paybacks/form", charge: @transaction, payback: @payback, payment_candidates: @payment_candidates %>
+    <% elsif @paybacks.any? %>
+      <p class="form-hint">It's not filed under a category now, so no new paybacks — file it first, then add who owes you.</p>
+    <% end %>
   </div>
 <% end %>
 

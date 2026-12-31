@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_26_000400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_000100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -258,6 +258,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_000400) do
     t.index ["user_id"], name: "index_passkeys_on_user_id"
   end
 
+  create_table "paybacks", force: :cascade do |t|
+    t.integer "budget_id", null: false
+    t.integer "bank_transaction_id", null: false
+    t.integer "payment_transaction_id"
+    t.string "name", null: false
+    t.integer "owed_cents", null: false
+    t.integer "paid_cents", default: 0, null: false
+    t.string "method"
+    t.string "note", limit: 500
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bank_transaction_id"], name: "index_paybacks_on_bank_transaction_id"
+    t.index ["budget_id"], name: "index_paybacks_on_budget_id"
+    t.index ["payment_transaction_id"], name: "index_paybacks_on_payment_transaction_id", unique: true
+  end
+
   create_table "plaid_connections", force: :cascade do |t|
     t.integer "budget_id", null: false
     t.integer "added_by_id"
@@ -401,6 +417,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_000400) do
   add_foreign_key "month_incomes", "budgets"
   add_foreign_key "notification_preferences", "users"
   add_foreign_key "passkeys", "users"
+  add_foreign_key "paybacks", "bank_transactions", column: "payment_transaction_id", on_delete: :nullify
+  add_foreign_key "paybacks", "bank_transactions", on_delete: :cascade
+  add_foreign_key "paybacks", "budgets", on_delete: :cascade
   add_foreign_key "plaid_connections", "budgets"
   add_foreign_key "plaid_connections", "users", column: "added_by_id", on_delete: :nullify
   add_foreign_key "plan_changes", "budgets", on_delete: :cascade
