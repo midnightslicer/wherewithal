@@ -100,13 +100,17 @@
         <% end %>
       </ul>
     <% else %>
-      <p class="form-hint">You paid for everyone? Add who owes you, and what they've paid back, right here. A payment picked from the tray is filed under <%= @transaction.single_category&.name || "the charge's category" %>, so the month counts only your share — not income.</p>
+      <% if @transaction.sorted? %>
+        <p class="form-hint">You paid for everyone? Add who owes you, and what they've paid back, right here. A payment picked from the tray is filed under <%= @transaction.single_category&.name %>, so the month counts only your share — not income.</p>
+      <% else %>
+        <p class="form-hint">You paid for everyone? Add who owes you, and what they've paid back, right here — it can wait in the tray until everyone's paid. When you sort it under a category, any payments linked here go there with it.</p>
+      <% end %>
     <% end %>
     <% if Payback.chargeable?(@transaction) %>
       <h3>Add a payback</h3>
       <%= render "paybacks/form", charge: @transaction, payback: @payback, payment_candidates: @payment_candidates %>
     <% elsif @paybacks.any? %>
-      <p class="form-hint">It's not filed under a category now, so no new paybacks — file it first, then add who owes you.</p>
+      <p class="form-hint">It's filed as income or a transfer now, so no new paybacks — put it back in the tray to add who owes you.</p>
     <% end %>
   </div>
 <% end %>

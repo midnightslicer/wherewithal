@@ -85,7 +85,8 @@ module Api
       # changes which payees are mixed.
       def load_transactions(ids)
         @mixed_payees ||= current_budget.mixed_payees.pluck(:match).to_set
-        current_budget.bank_transactions.includes(:bank_account, :income_source, :filed_by, :entered_by, slices: :category)
+        current_budget.bank_transactions.includes(:bank_account, :income_source, :filed_by, :entered_by, slices: :category,
+                                                paybacks: :payment_transaction)
                       .where(id: ids).each { _1.mixed_payee_matches = @mixed_payees }.index_by(&:id)
       end
 

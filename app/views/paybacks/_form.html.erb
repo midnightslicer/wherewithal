@@ -43,7 +43,7 @@
   <div class="form-field">
     <%= f.label :payment_transaction_id, "Payment already in the tray (optional)" %>
     <%= f.select :payment_transaction_id, options_for_select(payment_choices, payment_value) %>
-    <small class="form-hint">Pick the Zelle or bank payment that's waiting to be sorted<% if charge.split? %> and we'll leave it in the tray to file by hand — this charge is split, so there's no one category to offset it against.<% else %> and we'll file it under <%= charge.single_category&.name %>, so only your share counts.<% end %> A cash payment has no tray card: tick the box below instead.</small>
+    <small class="form-hint">Pick the Zelle or bank payment that's waiting to be sorted<% if charge.split? %> and we'll leave it in the tray to file by hand — this charge is split, so there's no one category to offset it against.<% elsif charge.filed_as.nil? %> and we'll leave it in the tray with the charge, until you sort the charge under a category — then it goes there with it.<% else %> and we'll file it under <%= charge.single_category&.name %>, so only your share counts.<% end %> A cash payment has no tray card: tick the box below instead.</small>
   </div>
   <% unless payback.payment_transaction %>
     <label class="inline-check"><%= f.check_box :add_cash_payment, checked: typed.(:add_cash_payment).to_s.in?(%w[1 true]) %> They paid cash — add a cash payment for the amount above</label>

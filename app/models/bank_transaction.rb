@@ -147,6 +147,8 @@ class BankTransaction < ApplicationRecord
         self.slices = []
       end
       save!
+      file_payback_payments(category, by: by) if as == "category"
+      self
     end
   end
 
@@ -177,6 +179,10 @@ class BankTransaction < ApplicationRecord
       save!
       MixedPayee.mark!(self, by: by, agent: agent) if split?
       reload
+      # One slice is an ordinary filing: linked payments go with it. A
+      # split has no one category to offset them against.
+      file_payback_payments(single_category, by: by) unless split?
+      self
     end
   end
 
@@ -186,6 +192,7 @@ class BankTransaction < ApplicationRecord
   def unfile!
     transaction do
       read_again
+      was_under = single_category
       self.slices = [] unless split?
       self.filed_as = nil
       settle_income(nil, nil)
@@ -195,6 +202,8 @@ class BankTransaction < ApplicationRecord
       self.filed_at = nil
       self.refund_of = nil
       save!
+      # Payments that went under that category with this charge wait with it.
+      unfile_payback_payments(was_under)
     end
   end
 
@@ -271,6 +280,40 @@ class BankTransaction < ApplicationRecord
   def paybacks_still_cents = paybacks_owed_cents - paybacks_paid_cents
 
   private
+
+  # Preloaded when a caller reads many transactions at once (the API's
+  # batch filing), so filing a batch costs one query, not one per row.
+  def each_payback(&block)
+    records = paybacks.loaded? ? paybacks.to_a : paybacks.includes(:payment_transaction).to_a
+    records.each(&block)
+  end
+
+  # Linked payback payments still in the tray go under this charge's one
+  # category with it, so sorting the charge sorts them too. Payments a
+  # person filed by hand already (or a split charge's) stay as they are.
+  def file_payback_payments(category, by: nil)
+    return if category.nil?
+
+    each_payback do |payback|
+      payment = payback.payment_transaction
+      next if payment.nil? || payment.filed_as.present? || payment.void?
+
+      payment.file!(as: "category", category: category, by: by)
+    end
+  end
+
+  # The mirror of file_payback_payments: a payment filed under the
+  # category this charge was just taken out of waits in the tray again.
+  def unfile_payback_payments(category)
+    return if category.nil?
+
+    each_payback do |payback|
+      payment = payback.payment_transaction
+      next unless payment&.filed_as == "category" && !payment.split? && payment.single_category == category
+
+      payment.unfile!
+    end
+  end
 
   # It may have been filed, or its amount changed, since this was loaded (two
   # people, or a person and an agent). Filing replaces the slices it knows of,

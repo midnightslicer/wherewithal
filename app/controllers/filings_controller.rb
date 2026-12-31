@@ -44,7 +44,7 @@ class FilingsController < ApplicationController
   private
 
   def set_transaction
-    @transaction = current_budget.bank_transactions.find_by(id: params[:id]) or not_found
+    @transaction = current_budget.bank_transactions.includes(:paybacks).find_by(id: params[:id]) or not_found
   end
 
   # An IncomeSource, :other, or nil.

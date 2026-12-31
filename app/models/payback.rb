@@ -2,9 +2,12 @@
 # tickets on your card, then Priya in cash, Sam by Zelle, and Jordan still
 # to come. A row is a share of the charge, not the money itself: `owed_cents`
 # is what the person owes, `paid_cents` what has come back so far, and
-# `payment_transaction` (when linked) is the actual money-in transaction,
-# filed under the charge's category so the month counts only your share.
-# Expected-but-unpaid rows move no money; they just keep the list honest.
+# `payment_transaction` (when linked) is the actual money-in transaction.
+# The charge stays in the tray until everyone's paid back; while it's
+# unsorted, linked payments stay in the tray too, and filing the charge
+# under one category files them with it, so the month counts only your
+# share. Expected-but-unpaid rows move no money; they just keep the list
+# honest, across months if a payment comes in January.
 class Payback < ApplicationRecord
   include RefreshesBudget
 
@@ -47,11 +50,13 @@ class Payback < ApplicationRecord
     "Not paid yet"
   end
 
-  # Whether a charge may take paybacks at all: money out, filed under a
-  # category (so a linked payment has somewhere to offset), and counting.
+  # Whether a charge may take paybacks at all: money out, counting, and
+  # either still waiting in the tray (the usual case: sort it once
+  # everyone's paid back) or filed under a category. Filed as income or a
+  # transfer, it's not a charge anyone is paying back.
   def self.chargeable?(transaction)
-    transaction.amount_cents.negative? && !transaction.void? && transaction.filed_as == "category" &&
-      transaction.bank_account&.included?
+    transaction.amount_cents.negative? && !transaction.void? &&
+      transaction.filed_as.in?([ nil, "category" ]) && transaction.bank_account&.included?
   end
 
   private

@@ -1,7 +1,8 @@
 # Who is paying back part of a charge you paid for everyone (Payback):
 # added from the charge's page, changed on a page of its own. A payback
-# moves no money by itself; linking it to a payment already in the tray
-# (or adding one as cash) files that payment under the charge's category,
+# moves no money by itself, and the charge can stay in the tray while
+# people pay back: linked payments wait with it there, and filing the
+# charge under one category files them with it (BankTransaction#file!),
 # so the month counts only your share. Until then, or when nothing is
 # paid, it just keeps the list of who still owes you.
 class PaybacksController < ApplicationController
@@ -68,7 +69,7 @@ class PaybacksController < ApplicationController
     return if Payback.chargeable?(@transaction)
 
     redirect_to bank_transaction_path(@transaction), status: :see_other,
-                  notice: "File #{@transaction.payee} under a category first, then add who is paying you back."
+                  notice: "Paybacks go on charges waiting in the tray or filed under a category, not on #{@transaction.payee} as it stands."
   end
 
   def done(payback)
@@ -160,8 +161,8 @@ class PaybacksController < ApplicationController
   end
 
   # A cash payment, typed in as money received from this person. Filed
-  # under the charge's one category, or left in the tray when the charge
-  # is split (there's no one category to offset).
+  # under the charge's one category when the charge is filed, or left in
+  # the tray with it when it isn't (or is split: no one category to offset).
   def create_cash_payment(payback, paid_cents, date)
     entry = CashEntry.new(budget: current_budget, payee: payback.name.to_s, amount: Money.format_plain(paid_cents),
                           direction: "in", occurred_on: date,
@@ -174,8 +175,8 @@ class PaybacksController < ApplicationController
   end
 
   # A picked payment that is still in the tray goes under the charge's one
-  # category, so it offsets the charge in the month. A split charge leaves
-  # it to be filed by hand, as before.
+  # category, so it offsets the charge in the month — when the charge is
+  # filed. An unsorted or split charge leaves it in the tray until then.
   def file_linked_payment(payment)
     return if payment.nil? || payment.filed_as.present? || @transaction.single_category.nil?
 

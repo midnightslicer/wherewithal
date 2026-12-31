@@ -30,30 +30,92 @@ class PaybacksTest < ActionDispatch::IntegrationTest
     budgets(:smiths).plan(Date.current.beginning_of_month).lines.find { _1.category == categories(:groceries) }.spent_cents
   end
 
-  test "the paybacks section appears only on a charge filed under a category" do
-    unfiled = amc_charge(filed: false)
-    get bank_transaction_path(unfiled)
-    assert_select ".payback-panel", 0
-
-    charge = amc_charge
+  test "the paybacks section appears on a charge waiting in the tray, not on money in" do
+    charge = amc_charge(filed: false)
     get bank_transaction_path(charge)
     assert_select ".payback-panel", 1
     assert_select "h2", text: /Who's paying you back/
+    assert_select "form[action=?]", transaction_paybacks_path(charge)
+
+    get bank_transaction_path(money_in("Zelle from Sam", 2000))
+    assert_select ".payback-panel", 0
+  end
+
+  test "a payback on an unsorted charge leaves it in the tray and moves no money" do
+    charge = amc_charge(filed: false)
     add_payback(charge, name: "Priya", owed: "20")
     assert_redirected_to bank_transaction_path(charge)
+    assert_nil charge.reload.filed_as
     get bank_transaction_path(charge)
     assert_select ".payback-list", /Priya/
     assert_select ".payback-list", /Not paid yet/
     assert_select ".payback-totals", /\$20 still to come/
-    assert_equal 8000, spent_in_groceries, "expecting a payment moves no money"
+    assert_equal 0, spent_in_groceries, "an unsorted charge isn't spent yet"
   end
 
-  test "adding a payback to an unfiled charge sends you back to file it first" do
+  test "linking a Zelle payment while unsorted keeps it in the tray until the charge is sorted" do
     charge = amc_charge(filed: false)
-    add_payback(charge)
+    zelle = money_in("Zelle from Sam", 2000)
+    add_payback(charge, name: "Sam", owed: "20", method: "zelle", payment_transaction_id: zelle.id.to_s)
     assert_redirected_to bank_transaction_path(charge)
-    assert_match(/File AMC Theatres under a category first/, flash[:notice])
-    assert_empty charge.reload.paybacks
+    assert charge.reload.paybacks.sole.paid?
+    assert_nil zelle.reload.filed_as, "the payment waits with the charge"
+
+    post transaction_filing_path(charge), params: { to: "category-#{categories(:groceries).id}" }
+    assert_redirected_to root_path
+    assert_equal categories(:groceries), charge.reload.single_category
+    assert_equal categories(:groceries), zelle.reload.single_category, "sorting the charge sorts its payments"
+    assert_equal 6000, spent_in_groceries
+  end
+
+  test "a cash payment added while unsorted also waits, then files with the charge" do
+    charge = amc_charge(filed: false)
+    add_payback(charge, name: "Priya", owed: "20", paid: "20", method: "cash", add_cash_payment: "1")
+    assert_redirected_to bank_transaction_path(charge)
+    cash = budgets(:smiths).bank_transactions.where(counterparty_name: "Priya").sole
+    assert_nil cash.reload.filed_as
+
+    post transaction_filing_path(charge), params: { to: "category-#{categories(:groceries).id}" }
+    assert_equal categories(:groceries), cash.reload.single_category
+    assert_equal 6000, spent_in_groceries
+  end
+
+  test "putting a sorted charge back in the tray sends its linked payments back too" do
+    charge = amc_charge(filed: false)
+    zelle = money_in("Zelle from Sam", 2000)
+    add_payback(charge, name: "Sam", owed: "20", method: "zelle", payment_transaction_id: zelle.id.to_s)
+    post transaction_filing_path(charge), params: { to: "category-#{categories(:groceries).id}" }
+    assert_equal categories(:groceries), zelle.reload.single_category
+
+    delete transaction_filing_path(charge)
+    assert_nil charge.reload.filed_as
+    assert_nil zelle.reload.filed_as
+  end
+
+  test "a payment that arrives next month can still be linked, and files with the charge then" do
+    charge = amc_charge(filed: false)
+    january = Date.current.next_month.beginning_of_month + 2.days
+    travel_to(january.change(hour: 12).to_time) do
+      zelle = budgets(:smiths).bank_transactions.create!(
+        bank_account: bank_accounts(:smiths_checking), mercury_id: "txn-zelle-january",
+        amount_cents: 2000, status: "sent", counterparty_name: "Zelle from Sam",
+        occurred_at: january.change(hour: 12).to_time, occurred_on: january)
+      get bank_transaction_path(charge)
+      assert_select "select[name='payback[payment_transaction_id]'] option[value=?]", zelle.id.to_s
+
+      add_payback(charge, name: "Sam", owed: "20", method: "zelle", payment_transaction_id: zelle.id.to_s,
+                  occurred_on: january.to_s)
+      assert_redirected_to bank_transaction_path(charge)
+      assert charge.reload.paybacks.sole.paid?
+
+      post transaction_filing_path(charge), params: { to: "category-#{categories(:groceries).id}" }
+      assert_equal categories(:groceries), zelle.reload.single_category
+    end
+    # Each month counts what happened in it: the charge in its month, the
+    # January payment in January's.
+    assert_equal 8000, spent_in_groceries
+    january_line = budgets(:smiths).plan(Date.current.next_month.beginning_of_month).lines.find { _1.category == categories(:groceries) }
+    assert_equal(-2000, january_line.spent_cents)
   end
 
   test "linking a Zelle payment files it under the charge's category and nets the month" do

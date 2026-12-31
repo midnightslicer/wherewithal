@@ -29,7 +29,7 @@ class SplitsController < ApplicationController
   private
 
   def set_transaction
-    @transaction = current_budget.bank_transactions.find_by(id: params[:transaction_id]) or not_found
+    @transaction = current_budget.bank_transactions.includes(:paybacks).find_by(id: params[:transaction_id]) or not_found
   end
 
   def refuse_cash
