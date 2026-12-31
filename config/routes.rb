@@ -78,6 +78,10 @@ Rails.application.routes.draw do
   get "agents", to: "agents#show", as: :agents
   get "agents/skill", to: "agents#skill", as: :agent_skill
 
+  # The same, as an MCP server (McpController): one endpoint, same keys,
+  # for clients that speak MCP (Gemini, Claude…). No sign-in, no CSRF.
+  match "mcp", to: "mcp#show", via: [ :get, :post, :delete ], as: :mcp
+
   # The API an agent uses (Api::V1, a key in the Authorization header).
   # JSON in, JSON out; the skill's reference (app/views/agents/skill)
   # describes every route here.

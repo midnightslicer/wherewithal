@@ -71,6 +71,17 @@
       <p>Your agent has to be able to reach <code><%= api_url %></code> on the internet (or your network).</p>
     </details>
   </section>
+
+  <section class="panel" aria-labelledby="mcp-title">
+    <h2 id="mcp-title"><%= icon(:link) %> Or connect by MCP</h2>
+    <p>
+      Apps that speak MCP — Gemini, Claude, Cursor — can use the same keys, at
+      <code><%= api_url.delete_suffix("/api/v1") %>/mcp</code>. Add it as a remote MCP server
+      (Streamable HTTP) and send the key as <code>Authorization: Bearer …</code>.
+      The tools there are live, so there's no skill to keep up to date; the skill itself
+      is also there as a resource.
+    </p>
+  </section>
 </div>
 
 <h2 class="section-title">Agents on <%= current_budget.name %></h2>

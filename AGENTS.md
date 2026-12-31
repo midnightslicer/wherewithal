@@ -177,6 +177,12 @@ Thruster, Docker + Kamal. Ruby and Node versions are pinned in
   refresh, and the skill itself. It goes through the same models and
   validations as the pages, never banks' tokens, members, invitations or
   accounts. A key stops working when its person leaves the budget.
+- **MCP** (`Mcp`, `Mcp::Tools::*`, `McpController` at `/mcp`): the same
+  `ww_…` keys as an MCP server (Streamable HTTP, `mcp` gem, built per
+  request), for clients that speak MCP (Gemini, Claude, Cursor…). Tools
+  reuse the models directly (via `Mcp::Context`, mirroring
+  `Api::V1::BaseController`), and the skill is also a resource
+  (`skill://wherewithal/SKILL.md`). Stateless, so no session to keep.
 - **The skill** (`AgentSkill`, `app/views/agents/skill/*.text.erb`):
   SKILL.md and an API reference with this server's API address in them
   and no key, downloaded as a zip from the Agents page or fetched with a
