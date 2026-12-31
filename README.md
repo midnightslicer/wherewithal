@@ -11,13 +11,20 @@ sends notifications.
 - Other banks and cards too, if you give the server its own
   [Plaid](https://plaid.com) keys. Without them it's Mercury only.
 - Plan the month from your income (one check and how often it comes):
-  must-pays first, then percentages, then everything else.
+  must-pays first, then percentages, then everything else. File a paycheck
+  onto its income box (or a gift as other income) and what comes in beyond
+  what the month counted on grows the month, percentages included.
+  Changes go forward from a month on, or for one month alone; earlier
+  months stay as they were.
 - Contract or commission income? Choose "It varies" and plan on a month
   you can count on, or on what came in the month before. Lean months trim
   the plan from the bottom, extra income is one tap to plan on, and any
   month can be set by hand.
 - Cash too: type in what was spent (or received) in cash, and file the
   ATM withdrawal as a transfer so it counts once.
+- Paybacks: a charge can carry who is paying you back for their share
+  (cash, Zelle, or a bank payment). Link the payment and filing the
+  charge files the payment with it, so the month counts only your share.
 - New transactions wait in a tray; drag each onto where it goes (or tap it
   on a phone). Tick "Remember" and later ones from the same place file
   themselves.

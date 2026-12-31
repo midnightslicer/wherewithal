@@ -254,7 +254,10 @@ because they come from the bank. You can only change their filing.
   payee's other waiting transactions now, and later ones as they arrive.
   It is ignored for a `mixed_payee` (the message says so): split that
   payee's transactions instead. A normal filing replaces any previous split
-  with one slice.
+  with one slice. Filing under a category also files any linked payback
+  payments (people paying back their share of the charge, added on the
+  charge's page in the app) under that category, so the month counts
+  only your share.
 
 Returns `message`, `transaction`, and `also_filed` (how many others the new
 rule filed).
@@ -264,7 +267,8 @@ rule filed).
 Puts the transaction back in the tray: `filed_as` and `filed_under` become
 null. A split's slices stay on it as a draft, still described by `slices`
 and `split`; a one-category filing leaves none. File it under one category, income or
-transfer to replace that draft.
+transfer to replace that draft. Unfiling also sends any linked payback
+payments filed under that category back to the tray.
 
 ### PUT /transactions/{id}/splits
 
@@ -305,7 +309,9 @@ separate purchases. A split cannot be filed as income or a transfer.
 Returns `message`, `transaction`, and, when linked, the refund notice in the
 message. The message names every category and amount. Splitting one payee
 across categories marks the payee mixed and removes its one-category filing
-rule; `mixed_payee: true` and the message say when that happens.
+rule; `mixed_payee: true` and the message say when that happens. A
+split leaves any linked payback payments in the tray to file by hand:
+there is no one category to offset them against.
 
 ### POST /filings
 

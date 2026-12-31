@@ -1,6 +1,6 @@
 ---
 name: wherewithal
-description: Read and manage the user's household budget in Wherewithal, a budgeting app that reads their bank accounts (at <%= api_url.delete_suffix("/api/v1") %>). Use it whenever the user asks about their budget, this month's spending, what's left in a category, bills, income, cash they spent, sorting (filing) new bank transactions into categories, splitting a receipt across categories, linking a refund to its purchase, or filing rules for mixed payees, and when they want to change the plan, such as adding a category, changing an amount, or setting a month's income.
+description: Read and manage the user's household budget in Wherewithal, a budgeting app that reads their bank accounts (at <%= api_url.delete_suffix("/api/v1") %>). Use it whenever the user asks about their budget, this month's spending, what's left in a category, bills, income, cash they spent, sorting (filing) new bank transactions into categories, splitting a receipt across categories, linking a refund to its purchase, who is paying you back for part of a charge, or filing rules for mixed payees, and when they want to change the plan, such as adding a category, changing an amount, or setting a month's income.
 ---
 
 # Wherewithal
@@ -104,6 +104,15 @@ curl -s -X PUT -H "Authorization: Bearer $WHEREWITHAL_API_KEY" -H "Content-Type:
   `income`, as a `transfer` between the family's own accounts (card
   payments, moving money to savings, ATM cash), or not at all (still in the
   tray). Only filed spending counts against categories.
+- **Paybacks**: a money-out charge can carry paybacks — people paying
+  back their share (cash, Zelle, or a bank payment). They are added on
+  the charge's page in the app; there is no API route for them yet, and
+  the API does not list them. A payback by itself moves no money. A
+  linked money-in payment waits in the tray with an unsorted charge;
+  filing the charge under one category files the linked payments under
+  that category too (a split leaves them to file by hand), and
+  unfiling sends them back. So the month counts only your share, never
+  income.
 - **Splits**: a bank purchase can be divided into 2–30 category slices. Each
   slice may carry a note and up to 100 receipt items. The slices add up to
   the whole transaction and all have its sign. A refund can link back to the
